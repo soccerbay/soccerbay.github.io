@@ -210,6 +210,16 @@ body.anno-clean .anno-box .ah{display:none}
 .subrow input[aria-invalid="true"]{border-color:#b3261e;background:#fdecea}
 .crnote{padding:0 10px 7px 40px;font-size:12px;line-height:1.5;color:#8a4b00;background:#fffbe6;border-bottom:1px solid var(--rule-soft)}
 .crnote[hidden]{display:none}
+/* 農漁業用地圖樣面板（接在蔗田之後） */
+.farmopt{display:grid;grid-template-columns:58px minmax(0,1fr) 48px;align-items:center;gap:4px 8px;padding:6px 10px 8px 40px;border-bottom:1px solid var(--rule-soft);font-size:13px;color:var(--muted)}
+.farmopt[hidden]{display:none}
+.farmopt.on{color:var(--ink);background:#fffbe6}
+.farmopt .fo-head{grid-column:1/-1;display:flex;align-items:center;gap:6px;color:var(--ink);font-weight:600}
+.farmopt .fo-head button{margin-left:auto;height:24px;padding:0 8px;border:1px solid #9fb0bf;border-radius:4px;background:#fff;color:var(--ink);font:inherit;font-size:12px;font-weight:400;cursor:pointer}
+.farmopt label{cursor:pointer;white-space:nowrap}
+.farmopt input[type=range]{width:100%;min-width:0;margin:0;accent-color:#1c2731}
+.farmopt output{font-size:11px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.farmopt .fo-note{grid-column:1/-1;margin:2px 0 0;font-size:11.5px;line-height:1.5}
 .row output{font-size:11px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
 .row.anno{grid-template-columns:18px minmax(0,1fr) auto}
 .row.anno small{color:var(--muted);font-size:11px;text-align:right;max-width:120px;line-height:1.3}
@@ -996,36 +1006,48 @@ function endFlares(c, F, e, half, len, w, color) {
 /* ---------- 面狀符號的填滿圖樣 ---------- */
 function mod(a, n) { return ((a % n) + n) % n; }
 const PATTERNS = {
-  paddy: { cell: 24, draw(c, u) { for (const [x, y] of [[6, 7], [18, 19]]) { c.beginPath();
-    c.moveTo((x - 2.6) * u, (y + 0.8) * u); c.lineTo((x + 2.6) * u, (y + 0.8) * u);
-    c.moveTo((x - 1.3) * u, (y + 0.8) * u); c.lineTo((x - 1.3) * u, (y - 2.2) * u);
-    c.moveTo((x + 1.3) * u, (y + 0.8) * u); c.lineTo((x + 1.3) * u, (y - 2.2) * u);
-    c.moveTo((x - 3.4) * u, (y + 2.7) * u); c.lineTo((x + 3.4) * u, (y + 2.7) * u); c.stroke(); } } },
-  dry: { cell: 24, draw(c, u) { for (const [x, y] of [[6, 7], [18, 19]]) { c.beginPath();
-    c.moveTo((x - 2.6) * u, (y + 1.6) * u); c.lineTo((x + 2.6) * u, (y + 1.6) * u);
-    c.moveTo((x - 1.3) * u, (y + 1.6) * u); c.lineTo((x - 1.3) * u, (y - 1.6) * u);
-    c.moveTo((x + 1.3) * u, (y + 1.6) * u); c.lineTo((x + 1.3) * u, (y - 1.6) * u); c.stroke(); } } },
-  orchard: { cell: 16, draw(c, u) { for (const [x, y] of [[4, 4.5], [12, 12.5]]) { c.beginPath(); c.arc(x * u, (y + 0.8) * u, 1.4 * u, 0, Math.PI * 2);
-    c.moveTo(x * u, (y - 0.6) * u); c.lineTo(x * u, (y - 2.6) * u); c.stroke(); } } },
-  tea: { cell: 24, draw(c, u) { const caret = (cx, cy) => { c.moveTo((cx - 1.4) * u, (cy + 1) * u); c.lineTo(cx * u, (cy - 0.9) * u); c.lineTo((cx + 1.4) * u, (cy + 1) * u); };
-    for (const [x, y] of [[6, 7], [18, 19]]) { c.beginPath(); caret(x, y - 1.6); caret(x - 1.8, y + 1.4); caret(x + 1.8, y + 1.4); c.stroke(); } } },
-  cane: { cell: 24, draw(c, u) { for (const [x, y] of [[6, 7], [18, 19]]) { c.beginPath();
-    c.moveTo(x * u, (y + 3) * u); c.lineTo(x * u, (y - 3) * u);
-    c.moveTo(x * u, (y + 0.4) * u); c.lineTo((x - 2.2) * u, (y - 1.8) * u);
-    c.moveTo(x * u, (y - 0.8) * u); c.lineTo((x + 2.2) * u, (y - 3) * u); c.stroke(); } } },
+  // 農地符號：at 為符號在一格內的位置（兩個交錯），sym(c, u, X, Y) 在像素位置 X、Y 畫一個符號；位置隨「圖案間距」、符號隨「圖案大小」縮放
+  paddy: { cell: 24, at: [[6, 7], [18, 19]], sym(c, u, X, Y) {
+    c.moveTo(X - 2.6 * u, Y + 0.8 * u); c.lineTo(X + 2.6 * u, Y + 0.8 * u);
+    c.moveTo(X - 1.3 * u, Y + 0.8 * u); c.lineTo(X - 1.3 * u, Y - 2.2 * u);
+    c.moveTo(X + 1.3 * u, Y + 0.8 * u); c.lineTo(X + 1.3 * u, Y - 2.2 * u);
+    c.moveTo(X - 3.4 * u, Y + 2.7 * u); c.lineTo(X + 3.4 * u, Y + 2.7 * u); } },
+  dry: { cell: 24, at: [[6, 7], [18, 19]], sym(c, u, X, Y) {
+    c.moveTo(X - 2.6 * u, Y + 1.6 * u); c.lineTo(X + 2.6 * u, Y + 1.6 * u);
+    c.moveTo(X - 1.3 * u, Y + 1.6 * u); c.lineTo(X - 1.3 * u, Y - 1.6 * u);
+    c.moveTo(X + 1.3 * u, Y + 1.6 * u); c.lineTo(X + 1.3 * u, Y - 1.6 * u); } },
+  orchard: { cell: 16, at: [[4, 4.5], [12, 12.5]], sym(c, u, X, Y) { c.arc(X, Y + 0.8 * u, 1.4 * u, 0, Math.PI * 2);
+    c.moveTo(X, Y - 0.6 * u); c.lineTo(X, Y - 2.6 * u); } },
+  tea: { cell: 24, at: [[6, 7], [18, 19]], sym(c, u, X, Y) { const caret = (cx, cy) => { c.moveTo(X + (cx - 1.4) * u, Y + (cy + 1) * u); c.lineTo(X + cx * u, Y + (cy - 0.9) * u); c.lineTo(X + (cx + 1.4) * u, Y + (cy + 1) * u); };
+    caret(0, -1.6); caret(-1.8, 1.4); caret(1.8, 1.4); } },
+  cane: { cell: 24, at: [[6, 7], [18, 19]], sym(c, u, X, Y) {
+    c.moveTo(X, Y + 3 * u); c.lineTo(X, Y - 3 * u);
+    c.moveTo(X, Y + 0.4 * u); c.lineTo(X - 2.2 * u, Y - 1.8 * u);
+    c.moveTo(X, Y - 0.8 * u); c.lineTo(X + 2.2 * u, Y - 3 * u); } },
   landslide: { cell: 18, draw(c, u) { const pts = [[2, 3], [7, 1.5], [12, 4], [16, 2], [4, 8], [9.5, 7.5], [14.5, 9], [1.5, 13], [6.5, 12.5], [11, 13.5], [16, 14], [4, 17], [9, 16.6], [13.5, 17.2]];
     for (const [x, y] of pts) { c.beginPath(); c.arc(x * u, y * u, 0.75 * u, 0, Math.PI * 2); c.fill(); } } },
   marine: { cell: 12, draw(c, u) { c.beginPath(); c.moveTo(1 * u, 3 * u); c.lineTo(7 * u, 3 * u); c.moveTo(7 * u, 9 * u); c.lineTo(12 * u, 9 * u); c.moveTo(0, 9 * u); c.lineTo(1 * u, 9 * u); c.stroke(); } },
 };
 const _patCache = new Map();
-function patternStyle(c, name, e) {
-  const P = PATTERNS[name], g = Math.round(e.g), key = name + '|' + g + '|' + e.k.toFixed(3);
+/**
+ * 圖樣填滿的 pattern。fm（農漁業用地圖樣設定，可省略）= { size, gap }（百分比）：
+ * gap 放大整格（疏密），size 放大符號與線寬；養殖池只有橫線，size 即線的粗細。
+ */
+function patternStyle(c, name, e, fm) {
+  const P = PATTERNS[name], g = Math.round(e.g);
+  const size = fm ? fm.size / 100 : 1, gap = fm ? fm.gap / 100 : 1;
+  const key = name + '|' + g + '|' + e.k.toFixed(3) + '|' + size + '|' + gap;
   let entry = _patCache.get(key);
   if (!entry) {
-    const cell = Math.max(4, Math.round(P.cell * e.k)), u = cell / P.cell;
+    const cell = Math.max(4, Math.round(P.cell * e.k * gap)), u = cell / P.cell, us = u / gap * size;   // u：位置的單位；us：符號與線寬的單位
     const cv = document.createElement('canvas'); cv.width = cv.height = cell;
-    const pc = cv.getContext('2d'); pc.strokeStyle = pc.fillStyle = gs(g); pc.lineWidth = Math.max(0.6, 0.9 * u); pc.lineCap = 'round'; pc.lineJoin = 'round';
-    P.draw(pc, u);
+    const pc = cv.getContext('2d'); pc.strokeStyle = pc.fillStyle = gs(g); pc.lineWidth = Math.max(0.6, 0.9 * us); pc.lineCap = 'round'; pc.lineJoin = 'round';
+    if (P.at) {
+      // 符號跨過格子邊界時，在對邊補畫，鋪排後才不會被切掉
+      for (const [x, y] of P.at) for (const dx of [-cell, 0, cell]) for (const dy of [-cell, 0, cell]) {
+        pc.beginPath(); P.sym(pc, us, x * u + dx, y * u + dy); pc.stroke();
+      }
+    } else P.draw(pc, u);
     entry = { cv, cell };
     _patCache.set(key, entry);
     if (_patCache.size > 200) _patCache.delete(_patCache.keys().next().value);
@@ -1033,6 +1055,28 @@ function patternStyle(c, name, e) {
   const pat = c.createPattern(entry.cv, 'repeat');
   pat.setTransform(new DOMMatrix([1, 0, 0, 1, mod(e.pat.x, entry.cell), mod(e.pat.y, entry.cell)]));
   return pat;
+}
+
+/* ---------- 農漁業用地（養殖池、水田、旱田、果園、茶園、蔗田）：圖案大小、間距、底色可調整；養殖池固定有外框 ---------- */
+const FARM_IDS = ['MarinelandA', 'OrchardA_csp41', 'OrchardA_csp51', 'OrchardA_csp21', 'OrchardA_csp31', 'OrchardA_csp22'];
+const FARM_DEFAULT = Object.freeze({ size: 100, gap: 100, bg: 0 });   // 大小、間距（%）、底色（0 全白～50 即 50% 灰）
+const FARM_LIMITS = { size: [50, 250], gap: [50, 300], bg: [0, 50] };
+/** 檢查並補齊設定（偏好設定、存檔讀回時使用） */
+function normFarm(f) {
+  const o = f && typeof f === 'object' ? f : {}, r = {};
+  for (const k in FARM_LIMITS) {
+    const v = typeof o[k] === 'number' ? o[k] : (typeof o[k] === 'string' && o[k].trim() !== '' ? Number(o[k]) : NaN);
+    r[k] = Number.isFinite(v) ? Math.min(FARM_LIMITS[k][1], Math.max(FARM_LIMITS[k][0], Math.round(v))) : FARM_DEFAULT[k];
+  }
+  return r;
+}
+function farmBgGray(bg) { return Math.round(255 * (1 - bg / 100)); }
+/** 圖例小圖示：間距最多畫到 150%，小方格內才看得到符號 */
+function legendFarm(f) { return f ? { ...f, gap: Math.min(f.gap, 150) } : FARM_DEFAULT; }
+function farmFill(c, F, e, name) {
+  const fm = (e.o && e.o.farm) || FARM_DEFAULT;
+  fillPolys(c, F, e, gs(farmBgGray(fm.bg)));          // 不透明底色：下方圖層不會從符號間透出
+  fillPolys(c, F, e, patternStyle(c, name, e, fm));
 }
 
 /* ============================================================
@@ -1113,13 +1157,13 @@ const LAYER_DEFS = [
   { id: 'BuildA', group: 'polygon', label: '獨立房屋', src: ['BuildA'], gray: 50, draw(c, F, e) { fillPolys(c, F, e, gs(e.g)); } },
   { id: 'waterbody', group: 'polygon', label: '水體（河川、湖泊、水庫、水池）', src: ['waterbody'], gray: 150, noFrame: true, draw(c, F, e) { fillPolys(c, F, e, gs(e.g)); } },
   { id: 'CoastA', group: 'polygon', label: '海洋', src: ['CoastA'], gray: 150, noFrame: true, draw(c, F, e) { fillPolys(c, F, e, gs(e.g)); } },
-  { id: 'MarinelandA', group: 'polygon', label: '養殖池', src: ['MarinelandA'], gray: 90, draw(c, F, e) { fillPattern(c, F, e, 'marine'); strokePolys(c, F, e, 0.8 * e.k, gs(e.g)); } },
+  { id: 'MarinelandA', group: 'polygon', label: '養殖池', src: ['MarinelandA'], gray: 90, draw(c, F, e) { farmFill(c, F, e, 'marine'); strokePolys(c, F, e, 0.8 * e.k, gs(e.g)); } },
   { id: 'LndfrmA_typ3', group: 'polygon', label: '崩土（崩塌地）', src: ['LndfrmA_typ3'], gray: 60, draw(c, F, e) { fillPolys(c, F, e, gs(LANDSLIDE_BASE_GRAY)); fillPolys(c, F, e, patternStyle(c, 'landslide', e)); strokePolys(c, F, e, 0.7 * e.k, gs(e.g), [2, 1.5]); } },
-  { id: 'OrchardA_csp41', group: 'polygon', label: '水田', src: ['OrchardA_csp41'], gray: 60, draw(c, F, e) { fillPattern(c, F, e, 'paddy'); } },
-  { id: 'OrchardA_csp51', group: 'polygon', label: '旱田', src: ['OrchardA_csp51'], gray: 60, draw(c, F, e) { fillPattern(c, F, e, 'dry'); } },
-  { id: 'OrchardA_csp21', group: 'polygon', label: '果園', src: ['OrchardA_csp21'], gray: 60, draw(c, F, e) { fillPattern(c, F, e, 'orchard'); } },
-  { id: 'OrchardA_csp31', group: 'polygon', label: '茶園（茶林）', src: ['OrchardA_csp31'], gray: 60, draw(c, F, e) { fillPattern(c, F, e, 'tea'); } },
-  { id: 'OrchardA_csp22', group: 'polygon', label: '蔗田（蔗園）', src: ['OrchardA_csp22'], gray: 60, draw(c, F, e) { fillPattern(c, F, e, 'cane'); } },
+  { id: 'OrchardA_csp41', group: 'polygon', label: '水田', src: ['OrchardA_csp41'], gray: 60, draw(c, F, e) { farmFill(c, F, e, 'paddy'); } },
+  { id: 'OrchardA_csp51', group: 'polygon', label: '旱田', src: ['OrchardA_csp51'], gray: 60, draw(c, F, e) { farmFill(c, F, e, 'dry'); } },
+  { id: 'OrchardA_csp21', group: 'polygon', label: '果園', src: ['OrchardA_csp21'], gray: 60, draw(c, F, e) { farmFill(c, F, e, 'orchard'); } },
+  { id: 'OrchardA_csp31', group: 'polygon', label: '茶園（茶林）', src: ['OrchardA_csp31'], gray: 60, draw(c, F, e) { farmFill(c, F, e, 'tea'); } },
+  { id: 'OrchardA_csp22', group: 'polygon', label: '蔗田（蔗園）', src: ['OrchardA_csp22'], gray: 60, draw(c, F, e) { farmFill(c, F, e, 'cane'); } },
   { id: 'VegA_sub0', group: 'polygon', label: '樹林', src: ['VegA_sub0'], gray: 228, draw(c, F, e) { fillPolys(c, F, e, gs(e.g)); } },
 ];
 const DEF = Object.fromEntries(LAYER_DEFS.map(d => [d.id, d]));
@@ -1260,9 +1304,9 @@ function drawContourLabels(c, o, ts) {
 }
 
 /** 圖例小圖（螢幕圖例、選單色票、輸出圖例共用） */
-function drawLegendGlyph(c, def, g, x, y, w, h, k) {
+function drawLegendGlyph(c, def, g, x, y, w, h, k, o = {}) {
   c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
-  const e = { T: { tx: 0, ty: 0, ts: 1 }, k, g, pat: { x, y }, def, o: {} };   // o：圖示沒有地圖狀態，給空物件避免讀取時出錯
+  const e = { T: { tx: 0, ty: 0, ts: 1 }, k, g, pat: { x, y }, def, o };   // o：圖示的設定（例如 farm），沒有地圖狀態
   if (def.kind === 'point') {
     const s = 1.1 * k; c.strokeStyle = c.fillStyle = gs(g); c.lineCap = 'round';
     if (def.id === 'ElevP') { SYMBOLS.elev(c, x + w * 0.3, y + h / 2, s); haloText(c, '512', x + w * 0.3 + 3.4 * s, y + h / 2, 8 * k, gs(g), 'left'); }
@@ -1534,7 +1578,7 @@ function drawExportLegend(c, defs, grays, L, opt = {}) {
   c.font = `500 ${font}px ${FONT_STACK}`;
   defs.forEach((d, i) => {
     const x = bx + padX, y = by + padY + titleH + i * rowH;
-    drawLegendGlyph(c, d, grays[d.id] ?? d.gray, x, y + (rowH - gh) / 2, gw, gh, gh / 16);
+    drawLegendGlyph(c, d, grays[d.id] ?? d.gray, x, y + (rowH - gh) / 2, gw, gh, gh / 16, { farm: legendFarm(opt.farm) });
     c.fillStyle = '#000'; c.fillText(text(d), x + gw + gap, y + rowH / 2);
   });
   c.restore();
@@ -1555,7 +1599,7 @@ async function composeExport(o) {
     const dz = Math.max(o.header.minZoom, Math.min(o.header.maxZoom, Math.round(o.z))), f = Math.pow(2, o.z - dz);
     const tiles = await loadTileSet(o.store, dz, o.pbMin.x / f, o.pbMin.y / f, (o.pbMin.x + o.size.x) / f, (o.pbMin.y + o.size.y) / f, o.onProgress);
     renderVector(c, { tiles, dz, originX: o.pbMin.x / f - fx / (f * k), originY: o.pbMin.y / f - fy / (f * k), scale: f * k, sym: k, enabled: o.enabled, grays: o.grays, contourLabels: o.contourLabels, skipPoints: o.skipPoints, order: o.order, fontScale: o.fontScale, contourRange: o.contourRange,
-      clDeleted: o.clDeleted, clEdits: o.clEdits });
+      clDeleted: o.clDeleted, clEdits: o.clEdits, farm: o.farm });
   }
   const grid = computeGrid({ rect: { x: fx, y: fy, w: fw, h: fh }, toLL, fromLL, minPx: 9 * k, labelMinPx: mm(9) });
   if (o.enabled.has('Grid')) drawGridLines(c, grid, Math.max(1, 0.8 * k), gs(o.grays.Grid ?? DEF.Grid.gray));
@@ -1573,7 +1617,7 @@ async function composeExport(o) {
 
   if (o.legend) {
     const defs = legendDefs(o.enabled, o.order);
-    drawExportLegend(c, defs, o.grays, L, { labels: o.legendLabels, title: o.legendTitle, scale: fontScaleOf(o, 'legend'), contourRange: o.contourRange });
+    drawExportLegend(c, defs, o.grays, L, { labels: o.legendLabels, title: o.legendTitle, scale: fontScaleOf(o, 'legend'), contourRange: o.contourRange, farm: o.farm });
   }
   drawFrameAndTicks(c, grid, { tick: mm(CONFIG.TICK_MM), font: mm(2.7) * fontScaleOf(o, 'coord'), gap: mm(0.8), lw: mm(0.18), frameLw: mm(0.3), color: '#000' });
 
@@ -1683,6 +1727,7 @@ const state = {
   legendLabels: {},                     // 使用者修改過的圖例文字
   legendTitle: '圖例',
   contourRange: { min: null, max: null },   // 首曲線只顯示的海拔區間（不存檔，每次開啟都是全部）
+  farm: { ...FARM_DEFAULT },                // 農漁業用地圖樣：圖案大小、間距、底色
   base: 'emap', contourLabels: true, legendExport: true, view: null,
   locked: false, inspect: false, userSized: false,
   annos: new Map(), annoSeq: 0, annoDeleted: new Set(), annoClassOn: new Set(), annoLayers: [], annoBg: false,
@@ -1707,6 +1752,7 @@ let clWarned = false;
     if (typeof p.legendTitle === 'string' && p.legendTitle.trim()) state.legendTitle = p.legendTitle;
     if (typeof p.contourLabels === 'boolean') state.contourLabels = p.contourLabels;
     if (typeof p.legendExport === 'boolean') state.legendExport = p.legendExport;
+    if (p.farm) state.farm = normFarm(p.farm);
     if (p.view && isFinite(p.view.lat)) state.view = p.view;
   } catch (e) { /* 忽略 */ }
 })();
@@ -1715,7 +1761,7 @@ function writePrefs() {
   try {
       const c = map.getCenter();
       localStorage.setItem(PREF_KEY, JSON.stringify({ enabled: [...state.enabled], grays: state.grays, base: state.base, order: state.order, fontScale: state.fontScale, legendLabels: state.legendLabels, legendTitle: state.legendTitle,
-        contourLabels: state.contourLabels, legendExport: state.legendExport, view: { lat: c.lat, lng: c.lng, zoom: map.getZoom() } }));
+        contourLabels: state.contourLabels, legendExport: state.legendExport, farm: state.farm, view: { lat: c.lat, lng: c.lng, zoom: map.getZoom() } }));
     } catch (e) { /* 忽略 */ }
 }
 function savePrefs() { clearTimeout(prefTimer); prefTimer = setTimeout(writePrefs, 300); }
@@ -1849,7 +1895,7 @@ const VectorLayer = L.Layer.extend({
       syncContourItems(tiles, dz, pb, f);                     // 確定範圍後，計曲線高程改由可編輯的方塊顯示
       renderVector(off.getContext('2d'), { tiles, dz, originX: pb.min.x / f, originY: pb.min.y / f, scale: f * dpr, sym: dpr,
         enabled: state.enabled, grays: state.grays, contourLabels: state.contourLabels && !state.clActive, skipPoints: state.ptDeleted, order: state.order, fontScale: state.fontScale, contourRange: state.contourRange,
-        clDeleted: state.clDeleted, clEdits: state.cls, stats });
+        clDeleted: state.clDeleted, clEdits: state.cls, farm: state.farm, stats });
       if (token === this._token) { const on = state.enabled.has('ContourL'); setContourNote(on ? stats.noElev : 0, on ? stats.badElev : 0); }
     } catch (err) { console.error(err); toast('繪製圖層時發生錯誤：' + err.message); }
     if (token !== this._token) return;
@@ -1992,7 +2038,7 @@ map.on('zoomend moveend', () => { updateZoomUI(); savePrefs(); });
 const rowRefs = {};
 function glyphInto(cv, def) {
   const c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
-  drawLegendGlyph(c, def, state.grays[def.id], 0, 0, cv.width, cv.height, cv.width / 36);
+  drawLegendGlyph(c, def, state.grays[def.id], 0, 0, cv.width, cv.height, cv.width / 36, { farm: legendFarm(state.farm) });
 }
 function buildRows() {
   for (const group of ['point', 'line', 'polygon']) {
@@ -2017,6 +2063,8 @@ function buildRows() {
       body.appendChild(row);
       rowRefs[def.id] = { row, chk, rng, out, cv };
       if (def.id === 'ContourL') body.appendChild(buildContourRangeRow(chk));
+      if (FARM_IDS.includes(def.id)) chk.addEventListener('change', updateFarmPanel);
+      if (def.id === FARM_IDS[FARM_IDS.length - 1]) body.appendChild(buildFarmRow());   // 接在蔗田之後
       glyphInto(cv, def);
     }
   }
@@ -2063,6 +2111,37 @@ function buildContourRangeRow(chk) {
   chk.addEventListener('change', () => { r.hidden = !chk.checked; if (!chk.checked) setContourNote(0); });
   const wrap = document.createDocumentFragment(); wrap.append(r, note);
   return wrap;
+}
+/** 農漁業用地圖樣的調整面板：勾選養殖池、水田、旱田、果園、茶園、蔗田任一項時顯示 */
+function buildFarmRow() {
+  const r = document.createElement('div'); r.className = 'farmopt'; r.id = 'farmOpt'; r.hidden = true;
+  r.innerHTML = `<div class="fo-head"><span>農漁業用地圖樣</span><button type="button" id="farmReset" title="圖案大小、間距 100%，全白底色">恢復預設</button></div>
+    <label for="farmSize">圖案大小</label><input type="range" id="farmSize" min="${FARM_LIMITS.size[0]}" max="${FARM_LIMITS.size[1]}" step="10"><output id="farmSizeOut"></output>
+    <label for="farmGap">圖案間距</label><input type="range" id="farmGap" min="${FARM_LIMITS.gap[0]}" max="${FARM_LIMITS.gap[1]}" step="10"><output id="farmGapOut"></output>
+    <label for="farmBg">底色</label><input type="range" id="farmBg" min="${FARM_LIMITS.bg[0]}" max="${FARM_LIMITS.bg[1]}" step="5"><output id="farmBgOut"></output>
+    <p class="fo-note">套用於養殖池、水田、旱田、果園、茶園、蔗田。養殖池的「圖案大小」調整橫線粗細，「圖案間距」調整橫線疏密。</p>`;
+  for (const k of ['size', 'gap', 'bg']) {
+    const el = r.querySelector('#farm' + k[0].toUpperCase() + k.slice(1));
+    el.addEventListener('input', () => { state.farm[k] = +el.value; applyFarm(false); });
+  }
+  r.querySelector('#farmReset').addEventListener('click', () => { state.farm = { ...FARM_DEFAULT }; applyFarm(true); });
+  syncFarmUI(r);
+  return r;
+}
+/** 面板顯示目前的設定；改過預設值時底色標黃（與首曲線篩選相同） */
+function syncFarmUI(r = document.getElementById('farmOpt')) {
+  if (!r) return;
+  const f = state.farm, set = (id, v, txt) => { r.querySelector('#' + id).value = v; r.querySelector('#' + id + 'Out').textContent = txt; };
+  set('farmSize', f.size, f.size + '%'); set('farmGap', f.gap, f.gap + '%'); set('farmBg', f.bg, f.bg ? f.bg + '% 灰' : '全白');
+  r.classList.toggle('on', f.size !== FARM_DEFAULT.size || f.gap !== FARM_DEFAULT.gap || f.bg !== FARM_DEFAULT.bg);
+}
+function updateFarmPanel() { const r = document.getElementById('farmOpt'); if (r) r.hidden = !FARM_IDS.some(id => state.enabled.has(id)); }
+function applyFarm(immediate) {
+  syncFarmUI();
+  for (const id of FARM_IDS) { const rr = rowRefs[id]; if (rr) glyphInto(rr.cv, DEF[id]); }
+  buildLegend();
+  if (FARM_IDS.some(id => state.enabled.has(id))) requestVectorRedraw(immediate);
+  savePrefs();
 }
 /** 篩選時，畫面中缺少高程值（無法判斷是否在區間內）的首曲線數量 */
 function setContourNote(nNone, nBad = 0) {
@@ -2850,7 +2929,7 @@ $('#btnExport').addEventListener('click', async () => {
       enabled: state.enabled, grays: state.grays, contourLabels: state.contourLabels && !state.clActive, legend: state.legendExport, order: state.order,
       clDeleted: state.clDeleted, clEdits: state.cls,
       fontScale: state.fontScale, legendLabels: state.legendLabels, legendTitle: state.legendTitle, contourRange: state.contourRange,
-      skipPoints: state.ptDeleted,
+      skipPoints: state.ptDeleted, farm: state.farm,
       annos: allItems().filter(a => a.kind !== 'pt' || state.enabled.has(a.layer)).map(a => ({ kind: a.kind, sym: a.sym, scale: fs(fontCat(a)), lat: a.lat, lng: a.lng, text: a.text, rot: a.rot,
         fontPx: a.fontPx * fs(fontCat(a)), family: a.family, vertical: a.vertical, bg: a.bg, bold: !!a.bold, italic: !!a.italic, color: a.kind === 'cl' ? contourLabelColor(a.layer) : undefined, align: a.kind === 'pt' && a.text ? 'left' : 'center', offsetPx: PT_LABEL_OFFSET + 5 })),
       onProgress: (d, n) => { prog.value = Math.round(d / n * 90); msg.textContent = `正在讀取圖磚 ${d} / ${n}…`; },
@@ -2919,6 +2998,7 @@ function captureSave() {
     enabled: [...state.enabled], grays: { ...state.grays }, order: state.order.slice(),
     fontScale: { ...state.fontScale }, legendLabels: { ...state.legendLabels }, legendTitle: state.legendTitle,
     contourLabels: state.contourLabels, legendExport: state.legendExport, contourRange: { ...state.contourRange },
+    farm: { ...state.farm },
     annoBg: state.annoBg, annoClassOn: [...state.annoClassOn], annoDeleted: [...state.annoDeleted],
     ptDeleted: [...state.ptDeleted], ptDeletedInfo: [...state.ptDeletedInfo],
     annos: [...state.annos.values()].map(a => pickKeys(a, ANNO_SAVE_KEYS)),
@@ -2977,8 +3057,10 @@ function applySave(s) {
   state.pts.clear();
   for (const it of state.cls.values()) if (it.marker) map.removeLayer(it.marker);
   state.cls.clear();
-  // 圖層、灰階、繪製順序
+  // 圖層、灰階、繪製順序（農漁業用地圖樣先還原，圖層選單的小圖示才會照存檔畫）
+  state.farm = normFarm(s.farm); syncFarmUI();
   state.enabled = new Set(asArray(s.enabled).filter(id => DEF[id]));
+  updateFarmPanel();
   for (const d of LAYER_DEFS) {
     const g = s.grays && isNum(+s.grays[d.id]) && s.grays[d.id] !== null ? +s.grays[d.id] : d.gray;
     state.grays[d.id] = g;
@@ -3198,7 +3280,7 @@ const TOUR_STEPS = [
     text: ['縮放滑桿和滑鼠滾輪都可以調整地圖比例尺。'] },
   { sec: '1. 底圖與地圖操作', title: '捷徑', target: dtRow('#btnTaiwan'),
     text: ['用選單快速聚焦地圖至行政區，也可一鍵回到全台。'] },
-  { sec: '1. 底圖與地圖操作', title: 'A4 橫式／直式', target: () => $('.drawer-top .a4btns'),
+  { sec: '1. 底圖與地圖操作', title: 'A4 橫式 / 直式', target: () => $('.drawer-top .a4btns'),
     text: ['可把地圖版型調整為橫式或直式。'] },
   { sec: '1. 底圖與地圖操作', title: '調整地圖大小', target: () => $('#mapWrap .rh-se'), pad: 14,
     text: ['滑鼠拖曳地圖右下角或右側可調整地圖寬度或高度。'] },
