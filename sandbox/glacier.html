@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>冰河沙盒・原型一（只有冰）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 地理課本旁的野外筆記本——安靜、清楚，老師拖一下雪線就能講。
+   IDEA: 課本的山岳冰河塊體圖畫在色鉛筆素描紙上，雪線一降，冰河就從山頂長出來。
+   PICTURE: 可旋轉的 3D 山地塊體＋主谷縱剖面，同步顯示冰河進退。
+   COLOUR and TYPE: 素描紙白、石墨灰；冰河積雪區雪白、消融區冰藍；岩壁灰紫、草地與森林色鉛筆綠。標題與圖上標註用霞鶩文楷，介面用系統黑體。
+   LAYOUT: 與海蝕、河階沙盒相同：上方大塊體圖＋右側控制欄；下方縱剖面，窄螢幕依序堆疊。 */
+:root{color-scheme:light dark;
+  --bg:light-dark(#e9e8e3,#17181c);--ink:light-dark(#26252b,#ecebe6);--muted:light-dark(#5c5b63,#a9a8b0);
+  --paper:#f8f6f0;--paper-ink:#26252b;--line:light-dark(#cfcdc5,#33343b);--panel:light-dark(#f3f2ee,#202127);
+  --ice:#3f7fb5;--accent:#c2412d;--go:#2f7d46}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.hand{font-family:"LXGW WenKai TC","Kaiti TC","BiauKai","DFKai-SB",serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<style>
+header{padding:16px max(3vw,14px) 12px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px 24px}
+h1{margin:0;font-size:clamp(26px,3.2vw,36px);line-height:1.1;font-weight:700;text-wrap:balance}
+h1 .ver{display:block;margin-top:6px;font:400 15px/1.3 "PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:var(--muted)}
+.stage{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--ice);border-radius:6px;padding:10px 14px;display:flex;align-items:center;gap:16px;min-height:72px}
+.stage .txt{flex:1 1 auto}.stage h2{margin:0 0 2px;font-size:21px;line-height:1.2}.stage p{margin:0;font-size:16px;max-width:80ch}
+.stage.intro{border-left-color:var(--go)}
+button.go{background:var(--go);border-color:var(--go);color:#fff;font-weight:700;font-size:18px;padding:8px 26px;flex:none}
+@media(max-width:760px){header{grid-template-columns:minmax(0,1fr)}.stage{flex-wrap:wrap}}
+</style>
+<header>
+  <h1 class="hand">冰河是怎麼長出來的？<small class="ver" id="ver">原型一：只有冰（還沒有侵蝕與堆積）</small></h1>
+  <div class="stage intro" id="stage" aria-live="polite">
+    <div class="txt"><h2 class="hand" id="stageT" hidden></h2><p id="stageP">這是一片被河流切成 V 形谷的山地。把雪線往下拉，冰河會先在最高的山頭積起來，再沿著山谷往下流；把雪線拉高，冰舌就會後退。</p></div>
+    <button class="go" id="go">開始</button>
+  </div>
+</header>
+
+<style>
+.wrap{padding:0 max(3vw,14px) 24px;display:grid;gap:14px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto 1fr;grid-template-areas:"view side" "secs side";gap:14px;align-items:start}
+.view{grid-area:view;position:relative;height:clamp(380px,64vh,760px);background:var(--paper);border-radius:4px;box-shadow:0 1px 0 rgba(0,0,0,.08),0 8px 24px -16px rgba(0,0,0,.45);overflow:hidden;touch-action:none}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.view canvas:active{cursor:grabbing}
+.tag{position:absolute;left:0;top:0;pointer-events:none;color:var(--paper-ink);font-size:15px;white-space:nowrap;text-shadow:0 0 3px var(--paper),0 0 3px var(--paper),0 0 6px var(--paper)}
+.tag.term{color:#1f4f8a}
+.tag.term::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:16px;background:rgba(31,79,138,.7)}
+.hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:#6b6a72;pointer-events:none}
+.clock{position:absolute;left:10px;top:10px;color:var(--paper-ink);pointer-events:none;line-height:1.25;background:rgba(248,246,240,.88);border-radius:6px;padding:4px 10px 6px}
+.clock b{display:block;font-size:clamp(24px,3vw,34px);font-weight:700}
+.clock span{font-size:14px;color:#55545c}
+.views{position:absolute;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;z-index:6}
+.views button{min-height:36px;padding:4px 10px;font-size:14px;background:rgba(248,246,240,.92);color:var(--paper-ink);border:1px solid #bdbab0}
+.nogl{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--paper-ink)}
+.busy{position:absolute;inset:0;display:grid;place-items:center;color:var(--paper-ink);font-size:18px;background:rgba(248,246,240,.6);pointer-events:none}
+.lgbox{position:absolute;right:10px;bottom:10px;z-index:5;max-width:min(330px,calc(100% - 20px));background:rgba(248,246,240,.93);border:1px solid #c9c6bc;border-radius:6px;padding:6px 10px 8px;color:var(--paper-ink);font-size:13px}
+.lgbox summary{cursor:pointer;font-size:14px;min-height:28px;display:flex;align-items:center}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 12px;list-style:none;margin:0;padding:0}
+.legend li{display:flex;gap:6px;align-items:center}
+.legend i{width:18px;height:12px;border-radius:2px;flex:none;border:1px solid rgba(0,0,0,.25)}
+.legend i.dash{border:0;height:0;border-top:2px dashed #2f6db5;border-radius:0}
+@media(max-width:600px){.view{height:58vh}.views button{min-height:34px;padding:2px 8px;font-size:13px}.hint{display:none}}
+</style>
+<div class="wrap">
+  <div class="top">
+    <div class="view" id="view">
+      <canvas id="gl" aria-label="山岳冰河的 3D 塊體圖，可拖曳旋轉、平移"></canvas>
+      <div class="clock hand"><b id="clockYear">第 0 年</b><span id="clockELA">雪線 2,500 m</span></div>
+      <div class="views" role="group" aria-label="視角">
+        <button data-view="bird">鳥瞰</button><button data-view="face">正面</button><button data-view="valley">順谷而下</button><button data-view="top">俯視</button>
+      </div>
+      <div class="tag hand" id="tagPeak">主峰</div>
+      <div class="tag hand" id="tagMouth">谷口</div>
+      <div class="tag hand term" id="tagTerm" hidden>冰舌末端</div>
+      <div class="hint">拖曳旋轉・右鍵／Shift＋拖曳平移・滾輪縮放</div>
+      <details class="lgbox" open><summary class="hand">圖例</summary>
+        <ul class="legend">
+          <li><i style="background:#f4f6f9"></i>冰河・積雪區</li><li><i style="background:#a9c4d8"></i>冰河・消融區</li>
+          <li><i class="dash"></i>雪線</li><li><i style="background:#9a95a3"></i>岩壁</li>
+          <li><i style="background:#aab27a"></i>高山草原</li><li><i style="background:#7d9862"></i>森林</li>
+          <li><i style="background:#c4bd86"></i>山麓平原</li><li><i style="background:#e9ecf0"></i>終年積雪</li>
+        </ul>
+      </details>
+      <div class="busy hand" id="busy">正在產生地形…</div>
+      <div class="nogl" id="nogl">這台裝置的瀏覽器不支援 WebGL2，3D 圖無法顯示；下方的縱剖面仍會正常更新。</div>
+    </div>
+
+<style>
+.secs{grid-area:secs}
+figure{margin:0;background:var(--paper);border-radius:4px;box-shadow:0 1px 0 rgba(0,0,0,.08),0 8px 24px -18px rgba(0,0,0,.45);color:var(--paper-ink)}
+figure .fig{position:relative;height:250px}
+figure canvas{position:absolute;inset:0;width:100%;height:100%}
+figcaption{padding:10px 14px 0;font-size:18px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+figcaption small{font-family:"PingFang TC","Microsoft JhengHei",sans-serif;font-size:13px;color:#615f68}
+</style>
+    <div class="secs">
+      <figure>
+        <figcaption class="hand">主谷縱剖面（谷頭 → 谷口 → 山麓）<small id="secInfo">紅線＝3D 圖上的主谷谷軸</small></figcaption>
+        <div class="fig"><canvas id="sec" aria-label="沿主谷的縱剖面：岩床與冰河表面"></canvas></div>
+      </figure>
+    </div>
+
+<style>
+aside{grid-area:side;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;display:grid;gap:14px}
+.grp{display:grid;gap:10px}.grp+.grp{border-top:1px solid var(--line);padding-top:12px}
+.grp h3{margin:0;font-size:18px;font-weight:700}
+.plan{margin:0;font-size:13px;color:var(--muted)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;min-height:44px;padding:6px 14px;border-radius:6px;border:1px solid var(--line);background:light-dark(#fff,#2a2b31);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--muted)}
+button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible,summary:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
+button:disabled{opacity:.42;cursor:not-allowed}
+button.start{background:var(--go);border-color:var(--go);color:#fff;font-weight:700}
+button[aria-pressed=true]{background:var(--ice);border-color:var(--ice);color:#fff}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.three button{padding:6px 4px;font-size:15px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.two button{font-size:14px;line-height:1.25;padding:6px 4px}
+label.ctl{display:grid;grid-template-columns:5.6em minmax(0,1fr) 4.6em;align-items:center;gap:8px;font-size:15px}
+label.ctl output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+label.ctl.big{font-size:17px;font-weight:700}
+input[type=range]{width:100%;accent-color:var(--ice);height:28px}
+label.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:32px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--ice)}
+input[type=number],select{font:inherit;font-size:16px;min-height:44px;width:100%;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:light-dark(#fff,#2a2b31);color:var(--ink)}
+label.sel{display:grid;grid-template-columns:5.6em minmax(0,1fr);align-items:center;gap:8px;font-size:15px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px;margin:0}
+.facts dt{color:var(--muted)}.facts dd{margin:0;font-variant-numeric:tabular-nums}
+.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:36px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::before{content:"";width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none;margin:0 2px}
+.fold[open]>summary::before{transform:rotate(45deg)}
+.fold>summary small{font-size:13px;color:var(--muted);font-weight:400}
+.fold .inner{display:grid;gap:10px;margin-top:10px}
+.note{font-size:13px;color:var(--muted);max-width:110ch;margin:0}
+@media(max-width:960px){.top{grid-template-columns:minmax(0,1fr);grid-template-areas:"view" "side" "secs"}}
+</style>
+    <aside>
+      <section class="grp">
+        <details class="fold" id="setupD" open>
+          <summary><h3 class="hand">開始前：設定山地</h3><small>改完按「產生地形」</small></summary>
+          <div class="inner">
+            <label class="sel">試做版本<select id="size"><option value="512x384" selected>512 × 384 格（10.24 × 7.68 km）</option><option value="640x480">640 × 480 格（12.8 × 9.6 km）</option></select></label>
+            <label class="sel">氣候型<select id="climate"><option value="mar" selected>海洋性：溫冰河（降雪多、會滑動）</option><option value="cont">大陸性：冷冰河（降雪少、凍在岩床上）</option></select></label>
+            <label class="ctl">支谷數量<input type="range" id="tribs" min="1" max="4" value="2"><output id="tribsO">2 條</output></label>
+            <label class="ctl">地形編號<input type="number" id="seed" min="1" max="999" value="7" inputmode="numeric"><output></output></label>
+            <button id="gen">產生地形</button>
+            <p class="plan">每格 20 m。主谷由左（谷頭、主峰）往右流到谷口，再穿過山麓平原；後方稜線的支谷從背面匯入主谷。地形編號與設定都相同時，起始地形完全相同。</p>
+          </div>
+        </details>
+      </section>
+      <section class="grp">
+        <div class="three"><button class="start" id="start">開始模擬</button><button id="pause" disabled>暫停</button><button id="reset">冰層歸零</button></div>
+        <label class="ctl big hand">雪線<input type="range" id="ela" min="1200" max="2800" step="20" value="2500"><output id="elaO">2,500 m</output></label>
+        <div class="two" role="group" aria-label="雪線範例"><button data-ela="2500">間冰期<br>（雪線 2,500 m）</button><button data-ela="1500">冰期<br>（雪線 1,500 m）</button></div>
+        <label class="sel">速度<select id="speed"><option value="4">慢（每秒 4 步）</option><option value="8" selected>中（每秒 8 步）</option><option value="16">快（每秒 16 步）</option><option value="0">最快</option></select></label>
+        <p class="plan">每一步代表 200 年。雪線改變後，冰河要幾步才會追上新的平衡。</p>
+      </section>
+      <section class="grp">
+        <h3 class="hand">觀察</h3>
+        <div class="three" role="group" aria-label="冰層顯示"><button data-ice="0" aria-pressed="true">冰層</button><button data-ice="1" aria-pressed="false">半透明</button><button data-ice="2" aria-pressed="false">隱藏冰層</button></div>
+        <label class="ctl">垂直誇大<input type="range" id="ex" min="1" max="2.5" step="0.25" value="1.5"><output id="exO">×1.5</output></label>
+        <div class="row"><label class="chk"><input type="checkbox" id="contour">等高線 100 m</label><label class="chk"><input type="checkbox" id="tagsOn" checked>地名標註</label><label class="chk"><input type="checkbox" id="axisOn" checked>主谷谷軸</label></div>
+      </section>
+      <dl class="facts">
+        <dt>網格</dt><dd id="fGrid">—</dd>
+        <dt>冰層網格</dt><dd id="fIce">—</dd>
+        <dt>每步計算</dt><dd id="fCpu">—</dd>
+        <dt>實際速度</dt><dd id="fSps">—</dd>
+        <dt>畫面</dt><dd id="fFps">—</dd>
+        <dt>冰河面積</dt><dd id="fArea">—</dd>
+        <dt>冰量</dt><dd id="fVol">—</dd>
+        <dt>最大冰厚</dt><dd id="fMaxH">—</dd>
+        <dt>積雪區比例</dt><dd id="fAAR">—</dd>
+        <dt>冰舌末端</dt><dd id="fTerm">—</dd>
+        <dt>冰量變化</dt><dd id="fDV">—</dd>
+      </dl>
+      <section class="grp">
+        <details class="fold"><summary><h3 class="hand">測試用</h3><small>效能比較</small></summary>
+          <div class="inner"><label class="sel">每步冰層迭代<select id="iters"><option value="10">10 次</option><option value="30" selected>30 次</option><option value="60">60 次</option><option value="100">100 次</option></select></label>
+          <p class="plan">迭代越多，冰河越快追上新的雪線，但每步越慢。「每步計算」是模擬執行緒（Web Worker）裡實際花的時間。</p></div>
+        </details>
+      </section>
+    </aside>
+  </div>
+  <p class="note">示意模型：起始地形由設計好的主谷、支谷與自動長出的小支谷組成，谷壁約 32°（河流切出的 V 形谷）。冰層以淺冰近似（冰的流動＋底部滑動）在每格 80 m 的粗網格上計算，再內插到每格 20 m 的地形上繪製；質量平衡隨高度線性變化（雪線以上積雪、以下消融）。每一步代表 200 年，冰層每步迭代 30 次、以「準穩態」追趕目前的雪線。溫冰河底部有融水、會滑動；冷冰河凍結在岩床上，只靠冰本身變形流動，降雪也較少。這一版還沒有冰河侵蝕、岩屑搬運與堆積，地形不會改變。</p>
+</div>
+
+<script type="text/plain" id="simsrc">
+// 冰河沙盒模擬核心（原型一：只有冰）
+// 細網格（每格 20 m）：起始地形（河蝕 V 形谷山地）
+// 粗網格（每格 80 m，4×4 合併）：冰層，淺冰近似（SIA）＋底部滑動；每步迭代 K 次，冰河以「準穩態」追趕目前的雪線。
+// 單位：公尺、年。
+function createGlacierSim(opt) {
+  const NX = opt.NX, NY = opt.NY, N = NX * NY, DX = 20, R = 4;
+  const CX = NX / R, CY = NY / R, CN = CX * CY, CD = DX * R;
+  const big = NX >= 600;
+  const Lx = NX * DX, Ly = NY * DX;
+  let seed = opt.seed >>> 0;
+
+  // ---------- 亂數與雜訊 ----------
+  function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const rnd = mulberry(seed * 9301 + 49297);
+  function hash2(i, j, s) { let h = (i * 374761393 + j * 668265263 + s * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
+  function vnoise(x, y, s) {
+    const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+    const a = hash2(i, j, s), b = hash2(i + 1, j, s), c = hash2(i, j + 1, s), d = hash2(i + 1, j + 1, s);
+    return (a + (b - a) * ux) * (1 - uy) + (c + (d - c) * ux) * uy;
+  }
+  function fbm(x, y, s, oct) { let v = 0, a = 0.5, f = 1, n = 0; for (let o = 0; o < oct; o++) { v += a * (vnoise(x * f, y * f, s + o * 17) - 0.5); n += a; a *= 0.5; f *= 2.03; } return v / n; }
+  function smin(a, b, k) { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; }
+  const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+  // ---------- 河谷網（正規化座標 u = x/Lx, v = y/Ly；v 小 = 後方稜線，v 大 = 前方） ----------
+  const up = big ? 150 : 0;               // 640 版整體高一點
+  const ZPK = 2950 + up;                  // 主峰
+  const PEAK = [0.15, 0.30];
+  const MOUTH_U = 0.74;
+  const V = [];
+  const addV = (pts, zh, ze, ex, kind) => V.push({ pts: pts.map(p => [p[0] * Lx, p[1] * Ly]), zh, ze, ex, kind });
+  // 主谷：谷頭在主峰南側，往右（下游）流到谷口，再穿過山麓平原流出沙盒
+  const mainPts = [[0.13, 0.42], [0.22, 0.50], [0.34, 0.52], [0.48, 0.50], [0.62, 0.54], [MOUTH_U, 0.56], [0.88, 0.58], [1.03, 0.60]];
+  addV(mainPts, 1900 + up, 300, 1.7, 'main');
+  // 主峰四周的谷頭（日後的冰斗與角峰）：離主峰約 1.1～1.3 km
+  addV([[0.055, 0.27], [0.02, 0.33], [-0.03, 0.38]], 2150 + up, 1250, 1.4, 'side');
+  addV([[0.155, 0.155], [0.16, 0.07], [0.17, -0.03]], 2200 + up, 1500, 1.4, 'side');
+  // 後方支谷（依「支谷數量」）
+  const TRIBS = [
+    [[0.26, 0.20], [0.30, 0.34], [0.36, 0.515]],
+    [[0.47, 0.12], [0.50, 0.30], [0.55, 0.51]],
+    [[0.63, 0.14], [0.645, 0.33], [0.68, 0.55]],
+    [[0.37, 0.11], [0.41, 0.28], [0.445, 0.505]]
+  ];
+  const TZ = [2050, 2000, 1850, 2000];
+  const nT = Math.max(1, Math.min(4, opt.tribs | 0));
+  for (let t = 0; t < nT; t++) addV(TRIBS[t], TZ[t] + up, null, 1.5, 'trib');
+  // 前側較低的短支谷
+  addV([[0.29, 0.86], [0.31, 0.70], [0.32, 0.53]], 1650 + up * 0.5, null, 1.4, 'trib');
+  addV([[0.52, 0.84], [0.52, 0.68], [0.52, 0.515]], 1500 + up * 0.5, null, 1.4, 'trib');
+  addV([[0.12, 0.80], [0.17, 0.66], [0.215, 0.51]], 1800 + up * 0.5, null, 1.4, 'trib');
+  // 往沙盒邊界流出的谷（把邊緣的山切開，不留高原）
+  addV([[0.20, 0.92], [0.19, 1.03]], 1450, 950, 1.3, 'side');
+  addV([[0.42, 0.93], [0.43, 1.03]], 1250, 800, 1.3, 'side');
+  addV([[0.63, 0.92], [0.64, 1.03]], 1000, 650, 1.3, 'side');
+  addV([[0.06, 0.62], [-0.03, 0.66]], 1700, 1100, 1.3, 'side');
+  addV([[0.06, 0.88], [-0.03, 0.92]], 1500, 1000, 1.3, 'side');
+  addV([[0.32, 0.07], [0.33, -0.03]], 2100 + up, 1650 + up, 1.3, 'side');
+  addV([[0.56, 0.07], [0.565, -0.03]], 2050 + up, 1600 + up, 1.3, 'side');
+  addV([[0.74, 0.12], [0.75, -0.03]], 1700, 1250, 1.3, 'side');
+
+  // 每條谷：累積長度、谷底高程函數
+  function prep(v) {
+    const s = [0]; for (let i = 1; i < v.pts.length; i++) s.push(s[i - 1] + Math.hypot(v.pts[i][0] - v.pts[i - 1][0], v.pts[i][1] - v.pts[i - 1][1]));
+    v.s = s; v.L = s[s.length - 1];
+  }
+  V.forEach(prep);
+  const main = V[0];
+  // 主谷谷口的累積距離
+  let sMouth = 0; { const p = main.pts; for (let i = 1; i < p.length; i++) { if (p[i][0] >= MOUTH_U * Lx - 1) { sMouth = main.s[i - 1] + (MOUTH_U * Lx - p[i - 1][0]) / (p[i][0] - p[i - 1][0]) * (main.s[i] - main.s[i - 1]); break; } } }
+  main.floor = s => s < sMouth ? 430 + (main.zh - 430) * Math.pow(1 - s / sMouth, main.ex) : 430 - (430 - main.ze) * Math.min(1, (s - sMouth) / (main.L - sMouth));
+  // 線段最近點：回傳 [距離, 沿線距離]
+  function nearest(v, x, y) {
+    let best = 1e18, bs = 0; const p = v.pts;
+    for (let i = 1; i < p.length; i++) {
+      const ax = p[i - 1][0], ay = p[i - 1][1], bx = p[i][0], by = p[i][1], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+      let t = ((x - ax) * dx + (y - ay) * dy) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const qx = ax + dx * t - x, qy = ay + dy * t - y, d = qx * qx + qy * qy;
+      if (d < best) { best = d; bs = v.s[i - 1] + t * (v.s[i] - v.s[i - 1]); }
+    }
+    return [Math.sqrt(best), bs];
+  }
+  // 支谷：匯流點的谷底高程＝主谷該處谷底（河流地形是「同高匯流」，沒有懸谷）
+  for (const v of V) {
+    if (v === main) continue;
+    if (v.ze === null) { const e = v.pts[v.pts.length - 1]; const [, s] = nearest(main, e[0], e[1]); v.ze = main.floor(s); }
+    v.floor = s => v.ze + (v.zh - v.ze) * Math.pow(1 - s / v.L, v.ex);
+  }
+  // ---------- 地形產生：設計好的河谷＋自然長出的樹枝狀水系 ----------
+  // 1) 粗格（80 m）上做一個「引導面」：包絡面與設計河谷（緩坡）取較低者，加雜訊
+  // 2) 填窪後算流向與集水面積；集水面積夠大的格子是河道，河道越大下切越深
+  // 3) 細格（20 m）上從河道往兩側長出約 32° 的谷壁（取最低者），交會處自然形成山稜與山嘴
+  const nS = seed % 997;
+  const t0 = Date.now();
+  const sw0 = 0.64;                      // 谷壁坡度（約 33°）
+  function envelope(x, y) {
+    const u = x / Lx, v = y / Ly;
+    const crest = 2900 + up - 1600 * u;
+    const pk = 500 * Math.exp(-(((u - PEAK[0]) * Lx) ** 2 + ((v - PEAK[1]) * Ly) ** 2) / (2 * 1100 * 1100));
+    const mf = 0.05 * fbm(y / 2500, 1.7, nS + 41, 3), mtn = 1 - sstep(0.66 + mf, 0.90 + mf, u);
+    let E = 320 - 60 * Math.max(0, u - 0.8) + (crest + pk - 320) * mtn;
+    E -= (300 * sstep(0.62, 0.95, v) + 750 * (1 - sstep(0, 0.13, v)) + 950 * (1 - sstep(0, 0.13, u))) * mtn;
+    return E;
+  }
+  // 1) 支流樹：沿每條設計河谷往上游走，每隔一段長出一條彎曲的支谷；支谷上再長一層更短的小支谷
+  const CH = [];   // 每條河道：{ pts:[[x,y]...], fl:[谷底高程...] }（每 10 m 一點）
+  function addChannel(pts, fl) { CH.push({ pts, fl }); }
+  function sampleValley(v) { const pts = [], fl = []; for (let s2 = 0; s2 <= v.L; s2 += 10) { let i = 1; while (i < v.pts.length - 1 && v.s[i] < s2) i++; const t = (s2 - v.s[i - 1]) / (v.s[i] - v.s[i - 1]); pts.push([v.pts[i - 1][0] + (v.pts[i][0] - v.pts[i - 1][0]) * t, v.pts[i - 1][1] + (v.pts[i][1] - v.pts[i - 1][1]) * t]); fl.push(v.floor(s2)); } return { pts, fl }; }
+  const pkX = PEAK[0] * Lx, pkY = PEAK[1] * Ly;
+  function branch(ch, level) {
+    const { pts, fl } = ch, n = pts.length; if (n < 24) return;
+    const spacing = level === 0 ? [420, 360] : [280, 220], lenR = level === 0 ? [700, 900] : [300, 400];
+    let k = Math.floor((spacing[0] * 0.3 + rnd() * spacing[1] * 0.5) / 10), side = rnd() < 0.5 ? 1 : -1;
+    while (k < n - 12) {
+      const [x, y] = pts[k], [x2, y2] = pts[Math.min(n - 1, k + 3)];
+      let tx = x2 - x, ty = y2 - y; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+      const u = x / Lx;
+      const E0 = envelope(x, y);
+      if (u > 0.005 && u < 0.80 && E0 + 300 - fl[k] > 150 && Math.hypot(x - pkX, y - pkY) > 800) {
+        // 支谷：與主流夾約 55°，朝上游方向斜出，沿途隨機轉彎
+        let ang = Math.atan2(ty, tx) + side * (0.85 + rnd() * 0.35), L = lenR[0] + rnd() * lenR[1];
+        const bp = [[x, y]], bf = [fl[k]]; let cx = x, cy = y, ok = true;
+        const steps = Math.round(L / 10);
+        const zHead = Math.min(E0 + 200, fl[k] + (level === 0 ? 0.26 : 0.32) * L);
+        for (let st = 1; st <= steps; st++) {
+          ang += (rnd() - 0.5) * 0.12; cx += Math.cos(ang) * 10; cy += Math.sin(ang) * 10;
+          if (cx < 0 || cy < 0 || cx > Lx || cy > Ly) { ok = st > 20; break; }
+          const t = st / steps; bp.push([cx, cy]); bf.push(fl[k] + (zHead - fl[k]) * Math.pow(t, 1.5));
+        }
+        if (ok && bp.length > 20) { const c = { pts: bp, fl: bf }; addChannel(bp, bf); if (level === 0) branch(c, 1); }
+      }
+      k += Math.floor((spacing[0] + rnd() * spacing[1]) / 10); side = -side;
+    }
+  }
+  for (const v of V) { const c = sampleValley(v); addChannel(c.pts, c.fl); }
+  const nMain = CH.length;
+  for (let i = 0; i < nMain; i++) branch(CH[i], 0);
+  // 2) 細格：包絡面（山頂上限）＋河道谷底，再用倒角距離轉換長出谷壁（約 32°），稜線在谷壁交會處自然出現
+  const bed = new Float32Array(N);
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const x = (i + 0.5) * DX, y = (j + 0.5) * DX;
+    const Ev = envelope(x, y);
+    bed[j * NX + i] = Ev + (Ev > 400 ? 450 * Math.min(1, (Ev - 400) / 600) : 0) + 40 * fbm(x / 1500, y / 1500, nS + 17, 3);
+  }
+  for (const c of CH) for (let q = 0; q < c.pts.length; q++) {
+    const xi = Math.floor(c.pts[q][0] / DX), yi = Math.floor(c.pts[q][1] / DX); if (xi < 0 || yi < 0 || xi >= NX || yi >= NY) continue;
+    const k = yi * NX + xi; if (c.fl[q] < bed[k]) bed[k] = c.fl[q];
+  }
+  {
+    const swc = new Float32Array(N);
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) swc[j * NX + i] = DX * sw0 * (1 + 0.2 * fbm(i * DX / 800, j * DX / 800, nS + 11, 2));
+    const nb = [[-1, 0, 1], [-1, -1, 1.4142], [0, -1, 1], [1, -1, 1.4142], [-2, -1, 2.2361], [-1, -2, 2.2361], [1, -2, 2.2361], [2, -1, 2.2361]];
+    for (let pass = 0; pass < 2; pass++) {
+      for (let jj = 0; jj < NY; jj++) {
+        const j = pass ? NY - 1 - jj : jj;
+        for (let ii = 0; ii < NX; ii++) {
+          const i = pass ? NX - 1 - ii : ii, c = j * NX + i; let zz = bed[c];
+          for (const [a2, b2, d] of nb) {
+            const qi = pass ? i - a2 : i + a2, qj = pass ? j - b2 : j + b2;
+            if (qi < 0 || qj < 0 || qi >= NX || qj >= NY) continue;
+            const v2 = bed[qj * NX + qi] + swc[c] * d; if (v2 < zz) zz = v2;
+          }
+          bed[c] = zz;
+        }
+      }
+    }
+  }
+  {
+    const tmp = new Float32Array(N);
+    for (let it = 0; it < 2; it++) {
+      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+        let s2 = 0, w = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const ii = Math.min(NX - 1, Math.max(0, i + di)), jj = Math.min(NY - 1, Math.max(0, j + dj)); const ww = di || dj ? 1 : 2; s2 += bed[jj * NX + ii] * ww; w += ww; }
+        tmp[j * NX + i] = s2 / w;
+      }
+      bed.set(tmp);
+    }
+    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+      const c = j * NX + i, zz = bed[c], rf = Math.min(1, Math.max(0.05, (zz - 300) / 1400));
+      bed[c] = zz + 18 * rf * fbm(i * DX / 350, j * DX / 350, nS + 29, 3) + 3 * fbm(i * DX / 90, j * DX / 90, nS + 31, 2);
+    }
+  }
+  const genMs = Date.now() - t0;
+
+  // 主谷谷軸（給縱剖面與冰舌位置）：沿主谷每 40 m 取樣，左右 ±12 格找谷底
+  const axis = { x: [], y: [], s: [] };
+  {
+    const p = main.pts; let s = 0;
+    for (let i = 1; i < p.length; i++) {
+      const L = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]), tx = (p[i][0] - p[i - 1][0]) / L, ty = (p[i][1] - p[i - 1][1]) / L;
+      for (let a = 0; a < L; a += 40) {
+        const x = p[i - 1][0] + tx * a, y = p[i - 1][1] + ty * a; s += 40;
+        let bx = -1, by = -1, bz = 1e9;
+        for (let k = -12; k <= 12; k++) { const fi = Math.round((x - ty * k * DX) / DX - 0.5), fj = Math.round((y + tx * k * DX) / DX - 0.5); if (fi < 1 || fj < 1 || fi > NX - 2 || fj > NY - 2) continue; const zz = bed[fj * NX + fi]; if (zz < bz) { bz = zz; bx = fi; by = fj; } }
+        if (bx >= 0) { axis.x.push(bx); axis.y.push(by); }
+      }
+    }
+    // 去掉重複、重算沿線距離
+    const ax = [], ay = [], as = []; let acc = 0;
+    for (let k = 0; k < axis.x.length; k++) {
+      if (ax.length && ax[ax.length - 1] === axis.x[k] && ay[ay.length - 1] === axis.y[k]) continue;
+      if (ax.length) acc += Math.hypot(axis.x[k] - ax[ax.length - 1], axis.y[k] - ay[ay.length - 1]) * DX;
+      ax.push(axis.x[k]); ay.push(axis.y[k]); as.push(acc);
+    }
+    axis.x = Float32Array.from(ax); axis.y = Float32Array.from(ay); axis.s = Float32Array.from(as);
+  }
+  let mouthS = 0; for (let k = 0; k < axis.x.length; k++) if ((axis.x[k] + 0.5) * DX <= MOUTH_U * Lx) mouthS = axis.s[k];
+  const peakCell = (() => { let best = -1, bz = -1e9; for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const z = bed[j * NX + i]; if (z > bz) { bz = z; best = j * NX + i; } } return [best % NX, (best / NX) | 0, bz]; })();
+
+  // ---------- 粗網格（冰層） ----------
+  const bc = new Float64Array(CN);
+  for (let J = 0; J < CY; J++) for (let I = 0; I < CX; I++) {
+    let s = 0; for (let j = 0; j < R; j++) for (let i = 0; i < R; i++) s += bed[(J * R + j) * NX + I * R + i];
+    bc[J * CX + I] = s / (R * R);
+  }
+  const H = new Float64Array(CN), S = new Float64Array(CN), qx = new Float64Array(CN), qy = new Float64Array(CN), Dx = new Float64Array(CN), Dy = new Float64Array(CN);
+  const rhog = 917 * 9.81;
+  let A = 7.57e-17, Cb = 5e-9, beta = 0.0075, bmax = 2.5;
+  function setClimate(c) {
+    if (c === 'cont') { A = 7.57e-17 / 5; Cb = 0; beta = 0.0035; bmax = 0.6; }   // 冷冰河：冰較硬、凍結在岩床上不滑動；降雪少
+    else { A = 7.57e-17; Cb = 5e-9; beta = 0.0075; bmax = 2.5; }                 // 溫冰河：底部有融水、會滑動；降雪多
+  }
+  setClimate(opt.climate || 'mar');
+  let ELA = opt.ela || 1900, K = opt.iters || 30, CLAMP = 2, year = 0, Vprev = 0, dV = 0;
+
+  function iterate() {
+    const Gam = 2 * A * rhog * rhog * rhog / 5, Cs = Cb * rhog * rhog;
+    for (let k = 0; k < CN; k++) S[k] = bc[k] + H[k];
+    for (let j = 1; j < CY - 1; j++) for (let i = 0; i < CX - 1; i++) {
+      const k = j * CX + i, h0 = H[k], h1 = H[k + 1];
+      if (h0 + h1 < 0.01) { qx[k] = 0; Dx[k] = 0; continue; }
+      const sx = (S[k + 1] - S[k]) / CD, sy = (S[k + CX] - S[k - CX] + S[k + 1 + CX] - S[k + 1 - CX]) / (4 * CD);
+      const g2 = sx * sx + sy * sy, g = Math.sqrt(g2);
+      const Hf = S[k + 1] > S[k] ? h1 : h0, H3 = Hf * Hf * Hf;
+      qx[k] = -(Gam * H3 * Hf * Hf * g2 + Cs * H3 * g) * sx;
+      const Hm = h0 > h1 ? h0 : h1, M3 = Hm * Hm * Hm;
+      Dx[k] = Gam * M3 * Hm * Hm * g2 + Cs * M3 * g;
+    }
+    for (let j = 0; j < CY - 1; j++) for (let i = 1; i < CX - 1; i++) {
+      const k = j * CX + i, h0 = H[k], h1 = H[k + CX];
+      if (h0 + h1 < 0.01) { qy[k] = 0; Dy[k] = 0; continue; }
+      const sy = (S[k + CX] - S[k]) / CD, sx = (S[k + 1] - S[k - 1] + S[k + 1 + CX] - S[k - 1 + CX]) / (4 * CD);
+      const g2 = sx * sx + sy * sy, g = Math.sqrt(g2);
+      const Hf = S[k + CX] > S[k] ? h1 : h0, H3 = Hf * Hf * Hf;
+      qy[k] = -(Gam * H3 * Hf * Hf * g2 + Cs * H3 * g) * sy;
+      const Hm = h0 > h1 ? h0 : h1, M3 = Hm * Hm * Hm;
+      Dy[k] = Gam * M3 * Hm * Hm * g2 + Cs * M3 * g;
+    }
+    for (let j = 1; j < CY - 1; j++) for (let i = 1; i < CX - 1; i++) {
+      const k = j * CX + i;
+      const m = Math.min(beta * (S[k] - ELA), bmax);
+      let rate = m - (qx[k] - qx[k - 1] + qy[k] - qy[k - CX]) / CD;
+      if (H[k] <= 0 && rate < 0) continue;
+      let Dm = Dx[k]; if (Dx[k - 1] > Dm) Dm = Dx[k - 1]; if (Dy[k] > Dm) Dm = Dy[k]; if (Dy[k - CX] > Dm) Dm = Dy[k - CX];
+      const dt = Math.min(0.2 * CD * CD / (Dm + 1e-9), 5);
+      let dh = dt * rate; if (dh > CLAMP) dh = CLAMP; else if (dh < -CLAMP) dh = -CLAMP;
+      const h = H[k] + dh; H[k] = h < 1e-3 ? 0 : h;
+    }
+  }
+
+  function stats() {
+    let vol = 0, area = 0, acc = 0, maxH = 0;
+    for (let k = 0; k < CN; k++) { const h = H[k]; if (h > 1) { vol += h; area++; if (bc[k] + h > ELA) acc++; if (h > maxH) maxH = h; } }
+    // 冰舌末端：沿主谷谷軸，最下游一個冰厚 > 5 m 的點
+    let term = -1;
+    for (let k = 0; k < axis.x.length; k++) if (iceAt(axis.x[k], axis.y[k]) > 5) term = k;
+    return { vol: vol * CD * CD, area: area * CD * CD, aar: area ? acc / area : 0, maxH, termS: term >= 0 ? axis.s[term] : -1, termX: term >= 0 ? axis.x[term] : -1, termY: term >= 0 ? axis.y[term] : -1 };
+  }
+  // 細格上的冰厚（與著色器相同的算法）
+  function iceAt(fi, fj) {
+    const cx = (fi + 0.5) / R - 0.5, cy = (fj + 0.5) / R - 0.5;
+    const x = Math.max(0, Math.min(CX - 1.001, cx)), y = Math.max(0, Math.min(CY - 1.001, cy)), i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+    const k = j * CX + i;
+    const lerp = (a, b, c, d) => (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;
+    const s = lerp(bc[k] + H[k], bc[k + 1] + H[k + 1], bc[k + CX] + H[k + CX], bc[k + CX + 1] + H[k + CX + 1]);
+    const hb = lerp(H[k], H[k + 1], H[k + CX], H[k + CX + 1]);
+    const b = bed[Math.round(fj) * NX + Math.round(fi)];
+    return Math.min(Math.max(0, s - b), 3 * hb);
+  }
+  function step() {
+    for (let n = 0; n < K; n++) iterate();
+    year += 200;
+    let v = 0; for (let k = 0; k < CN; k++) v += H[k];
+    dV = Vprev > 0 ? (v - Vprev) / Vprev : 0; Vprev = v;
+  }
+  function packSH(out) { for (let k = 0; k < CN; k++) { out[2 * k] = bc[k] + H[k]; out[2 * k + 1] = H[k]; } return out; }
+  return {
+    NX, NY, N, DX, R, CX, CY, CN, bed, bc, H, axis, mouthS, peakCell, genMs, Lx, Ly,
+    mouthCell: [Math.round(MOUTH_U * NX), (() => { let best = 0, bz = 1e9; const i = Math.round(MOUTH_U * NX); for (let j = 0; j < NY; j++) { const z = bed[j * NX + i]; if (z < bz) { bz = z; best = j; } } return best; })()],
+    step, stats, iceAt, packSH,
+    setELA(v) { ELA = v; }, getELA: () => ELA, setIters(v) { K = v; }, setClimate,
+    reset() { H.fill(0); year = 0; Vprev = 0; dV = 0; },
+    get year() { return year; }, get dV() { return dV; }
+  };
+}
+
+// ---------- Web Worker 介面 ----------
+if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof self.postMessage === 'function' && typeof module === 'undefined') {
+  let sim = null, running = false, sps = 8, timer = 0, stepMs = 0, lastStamps = [];
+  const sendTerrain = () => {
+    const bed = new Float32Array(sim.bed);
+    self.postMessage({ t: 'terrain', NX: sim.NX, NY: sim.NY, CX: sim.CX, CY: sim.CY, DX: sim.DX, R: sim.R, bed, axis: sim.axis, mouthS: sim.mouthS, peak: sim.peakCell, mouth: sim.mouthCell, genMs: sim.genMs }, [bed.buffer]);
+  };
+  const sendState = () => {
+    const SH = sim.packSH(new Float32Array(sim.CN * 2));
+    const now = performance.now(); lastStamps.push(now); while (lastStamps.length > 1 && now - lastStamps[0] > 2000) lastStamps.shift();
+    const rate = lastStamps.length > 1 ? (lastStamps.length - 1) / ((now - lastStamps[0]) / 1000) : 0;
+    self.postMessage({ t: 'state', SH, year: sim.year, ela: sim.getELA(), dV: sim.dV, stepMs, sps: rate, st: sim.stats() }, [SH.buffer]);
+  };
+  const loop = () => {
+    timer = 0; if (!running) return;
+    const t0 = performance.now(); sim.step(); const dt = performance.now() - t0;
+    stepMs = stepMs ? stepMs * 0.85 + dt * 0.15 : dt;
+    sendState();
+    const wait = sps > 0 ? Math.max(0, 1000 / sps - (performance.now() - t0)) : 0;
+    timer = setTimeout(loop, wait);
+  };
+  self.onmessage = e => {
+    const m = e.data;
+    if (m.t === 'init') { running = false; if (timer) clearTimeout(timer); timer = 0; sim = createGlacierSim(m); stepMs = 0; lastStamps = []; sendTerrain(); sendState(); }
+    else if (!sim) return;
+    else if (m.t === 'play') { running = m.on; if (running && !timer) loop(); if (!running) { lastStamps = []; sendState(); } }
+    else if (m.t === 'speed') sps = m.sps;
+    else if (m.t === 'ela') { sim.setELA(m.v); if (!running) sendState(); }
+    else if (m.t === 'iters') sim.setIters(m.v);
+    else if (m.t === 'climate') sim.setClimate(m.v);
+    else if (m.t === 'reset') { sim.reset(); stepMs = 0; sendState(); }
+  };
+}
+if (typeof module !== 'undefined') module.exports = { createGlacierSim };
+
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const fmt = (v, d = 0) => v.toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// ---------------- 狀態 ----------------
+let T = null;               // 地形資訊（來自 worker）
+let SH = null;              // 粗格冰層 [S, H]
+let st = null, year = 0, ELA = 2500, playing = false, started = false;
+let iceMode = 0, exag = 1.5, contour = false, tagsOn = true, axisOn = true;
+let dirty = true, terrDirty = false, frames = 0, fpsT = performance.now(), fps = 0;
+const worker = new Worker(URL.createObjectURL(new Blob([$('simsrc').textContent], { type: 'text/javascript' })));
+
+function settings() { const [NX, NY] = $('size').value.split('x').map(Number); return { NX, NY, seed: Math.max(1, Math.min(999, +$('seed').value || 7)), tribs: +$('tribs').value, climate: $('climate').value, ela: ELA, iters: +$('iters').value }; }
+function generate() {
+  $('busy').hidden = false; playing = false; started = false; setButtons();
+  worker.postMessage({ t: 'init', ...settings() }); worker.postMessage({ t: 'speed', sps: +$('speed').value });
+}
+worker.onmessage = e => {
+  const m = e.data;
+  if (m.t === 'terrain') {
+    T = m; $('busy').hidden = true; terrDirty = true; dirty = true;
+    $('fGrid').textContent = `${m.NX} × ${m.NY} 格・每格 ${m.DX} m（${fmt(m.NX * m.DX / 1000, 2)} × ${fmt(m.NY * m.DX / 1000, 2)} km）・地形 ${m.genMs} ms`;
+    $('fIce').textContent = `${m.CX} × ${m.CY} 格・每格 ${m.DX * m.R} m`;
+    $('ver').textContent = `原型一：只有冰（${m.NX} × ${m.NY} 格，每格 20 m）`;
+    if (sec) sec.key = '';
+  } else if (m.t === 'state') {
+    SH = m.SH; st = m.st; year = m.year; dirty = true; secDirty = true;
+    $('fCpu').textContent = m.stepMs ? `${fmt(m.stepMs, 1)} ms（每步 ${$('iters').value} 次迭代）` : '—';
+    $('fSps').textContent = playing && m.sps ? `每秒 ${fmt(m.sps, 1)} 步` : '—';
+    updateFacts(m.dV);
+  }
+};
+function updateFacts(dV) {
+  if (!st) return;
+  $('clockYear').textContent = `第 ${fmt(year)} 年`;
+  $('fArea').textContent = `${fmt(st.area / 1e6, 1)} km²`;
+  $('fVol').textContent = `${fmt(st.vol / 1e9, 2)} km³`;
+  $('fMaxH').textContent = `${fmt(st.maxH)} m`;
+  $('fAAR').textContent = st.area > 0 ? `${fmt(st.aar * 100)}%（冰河面積中位於雪線以上的比例）` : '—';
+  $('fTerm').textContent = st.termS >= 0 ? `距谷頭 ${fmt(st.termS / 1000, 2)} km（谷口在 ${fmt(T.mouthS / 1000, 2)} km）` : '主谷裡沒有冰河';
+  $('fDV').textContent = year ? `每步 ${dV >= 0 ? '+' : '−'}${fmt(Math.abs(dV) * 100, 2)}%` : '—';
+  if (started) {
+    const s = st.termS >= 0 ? st.termS / T.mouthS : -1;
+    let h = ELA >= 2400 ? '間冰期：只有最高處有小冰河' : s < 0 ? '冰斗冰河：冰河還留在山頭' : s < 0.5 ? '山谷冰河：冰舌伸進主谷' : s < 0.95 ? '山谷冰河：冰舌接近谷口' : '冰期：冰河填滿主谷、伸出谷口';
+    const p = Math.abs(dV) < 0.0005 ? '冰河已接近平衡。' : dV > 0 ? '冰量增加中：冰河正在前進。' : '冰量減少中：冰河正在後退。';
+    $('stageT').hidden = false; $('stageT').textContent = h; $('stageP').textContent = p + `雪線 ${fmt(ELA)} m：雪線以上積雪多於融化（積雪區），以下融化多於積雪（消融區）。`;
+  }
+}
+function setELA(v) {
+  ELA = v; $('ela').value = v; $('elaO').textContent = `${fmt(v)} m`; $('clockELA').textContent = `雪線 ${fmt(v)} m`;
+  worker.postMessage({ t: 'ela', v }); dirty = true; secDirty = true;
+}
+function setButtons() { $('start').disabled = playing; $('pause').disabled = !playing; $('start').textContent = started ? '繼續' : '開始模擬'; }
+function play(on) {
+  playing = on; if (on) { started = true; $('stage').classList.remove('intro'); $('go').hidden = true; }
+  worker.postMessage({ t: 'play', on }); setButtons();
+}
+$('go').addEventListener('click', () => { if (ELA >= 2400) setELA(1800); play(true); });
+$('start').addEventListener('click', () => play(true));
+$('pause').addEventListener('click', () => play(false));
+$('reset').addEventListener('click', () => { worker.postMessage({ t: 'reset' }); });
+$('gen').addEventListener('click', generate);
+$('ela').addEventListener('input', e => setELA(+e.target.value));
+document.querySelectorAll('[data-ela]').forEach(b => b.addEventListener('click', () => setELA(+b.dataset.ela)));
+$('speed').addEventListener('change', e => worker.postMessage({ t: 'speed', sps: +e.target.value }));
+$('iters').addEventListener('change', e => worker.postMessage({ t: 'iters', v: +e.target.value }));
+$('climate').addEventListener('change', e => worker.postMessage({ t: 'climate', v: e.target.value }));
+$('tribs').addEventListener('input', e => $('tribsO').textContent = `${e.target.value} 條`);
+$('ex').addEventListener('input', e => { exag = +e.target.value; $('exO').textContent = `×${exag}`; dirty = true; });
+$('contour').addEventListener('change', e => { contour = e.target.checked; dirty = true; });
+$('tagsOn').addEventListener('change', e => { tagsOn = e.target.checked; dirty = true; });
+$('axisOn').addEventListener('change', e => { axisOn = e.target.checked; dirty = true; });
+document.querySelectorAll('[data-ice]').forEach(b => b.addEventListener('click', () => { iceMode = +b.dataset.ice; document.querySelectorAll('[data-ice]').forEach(x => x.setAttribute('aria-pressed', x === b)); dirty = true; }));
+$('size').addEventListener('change', () => { $('tribs').value = $('size').value === '640x480' ? 3 : 2; $('tribsO').textContent = `${$('tribs').value} 條`; });
+
+// ---------------- CPU 版的冰厚（標註與剖面用；與著色器同算法） ----------------
+function bedAt(i, j) { i = Math.max(0, Math.min(T.NX - 1, i)); j = Math.max(0, Math.min(T.NY - 1, j)); return T.bed[j * T.NX + i]; }
+function iceAt(i, j) {
+  if (!SH) return 0; const { CX, CY, R } = T;
+  const x = Math.max(0, Math.min(CX - 1.001, (i + 0.5) / R - 0.5)), y = Math.max(0, Math.min(CY - 1.001, (j + 0.5) / R - 0.5)), I = Math.floor(x), J = Math.floor(y), fx = x - I, fy = y - J, k = J * CX + I;
+  const L = o => (SH[2 * k + o] * (1 - fx) + SH[2 * (k + 1) + o] * fx) * (1 - fy) + (SH[2 * (k + CX) + o] * (1 - fx) + SH[2 * (k + CX + 1) + o] * fx) * fy;
+  return Math.min(Math.max(0, L(0) - bedAt(i, j)), 3 * L(1));
+}
+function topAt(i, j) { const t = iceAt(i, j); return bedAt(i, j) + (iceVisible(i, j, t) ? t : 0); }
+function iceVisible(i, j, t) { if (t < 4) return false; if (t >= 12) return true; const sl = Math.hypot(bedAt(i + 1, j) - bedAt(i - 1, j), bedAt(i, j + 1) - bedAt(i, j - 1)) / 40; return sl < 0.45; }
+
+// ---------------- WebGL ----------------
+const cv = $('gl'), gl = cv.getContext('webgl2', { antialias: false, alpha: false });
+const glOK = !!gl;
+if (!glOK) $('nogl').style.display = 'grid';
+const NOISE_GLSL = `
+float hash12(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
+ return mix(mix(hash12(i),hash12(i+vec2(1,0)),u.x),mix(hash12(i+vec2(0,1)),hash12(i+vec2(1,1)),u.x),u.y);}`;
+const PENCIL_GLSL = NOISE_GLSL + `
+uniform vec3 uL; uniform vec3 uPaper; uniform vec3 uInk; uniform float uSS;
+float strokes(vec2 p,float ang,float freq,float w){
+ if(w<=0.0) return 0.0;
+ vec2 d=vec2(cos(ang),sin(ang));
+ float t=dot(p,d)*freq, a=dot(p,vec2(-d.y,d.x))*freq;
+ t+=(vnoise(vec2(a*0.35,t*0.25))-0.5)*0.5;
+ float k=floor(t), r=hash12(vec2(k,ang*13.0));
+ float ww=clamp(w*(0.75+0.5*r),0.0,1.0);
+ float f=abs(fract(t)-0.5)*2.0;
+ float aa=max(fwidth(t)*1.5,0.03);
+ float line=1.0-smoothstep(ww-aa,ww+aa,f);
+ float lift=smoothstep(0.15,0.38,vnoise(vec2(a*0.12+r*31.0,k*1.7)));
+ return line*mix(lift,1.0,clamp(aa*1.5,0.0,1.0));
+}
+float tri(vec3 P,vec3 w,float ang,float fr,float wd){
+ return strokes(P.xz,ang,fr,wd)*w.y+strokes(P.zy*vec2(1.0,1.3),ang+0.4,fr,wd)*w.x+strokes(P.xy*vec2(1.0,1.3),ang+0.4,fr,wd)*w.z;
+}
+vec3 pencil(vec3 P0,vec3 n,vec3 base,float wet){
+ vec3 P=P0*uSS;
+ float light=clamp(dot(n,uL),0.0,1.0);
+ float tone=clamp(1.0-(0.3+0.7*light),0.0,1.0);
+ vec3 w=pow(abs(n),vec3(4.0)); w/=(w.x+w.y+w.z);
+ float g=0.6+0.4*vnoise(gl_FragCoord.xy*0.55);
+ float ang=wet>0.5?0.04:0.62, fr=wet>0.5?1.35:0.95;
+ float c=tri(P,w,ang,fr,0.5);
+ vec3 col=mix(uPaper,base,(0.36+0.52*c)*g);
+ float s1=tri(P,w,ang+1.25,fr*1.2,clamp(tone*1.35-0.1,0.0,0.95));
+ col=mix(col,base*0.52,s1*0.62*g);
+ float s2=tri(P,w,ang-0.75,fr*1.35,clamp(tone*1.5-0.55,0.0,0.95));
+ col=mix(col,uInk,s2*0.38*g);
+ return col;
+}`;
+// 地形與冰面共用：從貼圖取岩床高、內插粗格冰層
+const GRID_GLSL = `
+uniform highp sampler2D uB; uniform highp sampler2D uI; uniform ivec2 uN; uniform ivec2 uC; uniform float uK; uniform mat4 uVP;
+float bAt(ivec2 p){p=clamp(p,ivec2(0),uN-1);return texelFetch(uB,p,0).r;}
+vec2 iceBil(vec2 f){
+ vec2 c=clamp((f+0.5)/4.0-0.5,vec2(0.0),vec2(uC)-1.001); ivec2 i=ivec2(floor(c)); vec2 t=c-vec2(i);
+ vec2 a=texelFetch(uI,i,0).rg,b=texelFetch(uI,i+ivec2(1,0),0).rg,d=texelFetch(uI,i+ivec2(0,1),0).rg,e=texelFetch(uI,i+ivec2(1,1),0).rg;
+ return mix(mix(a,b,t.x),mix(d,e,t.x),t.y);}
+float iceT(ivec2 p,float b){vec2 sh=iceBil(vec2(p));return min(max(0.0,sh.x-b),3.0*sh.y);}`;
+const TERR_VS = `#version 300 es
+precision highp float; precision highp int;
+${GRID_GLSL}
+out vec3 vPos; out vec3 vN; out float vZ; out float vT; out float vSl;
+void main(){
+ ivec2 p=ivec2(gl_VertexID%uN.x,gl_VertexID/uN.x);
+ float h=bAt(p),hl=bAt(p+ivec2(-1,0)),hr=bAt(p+ivec2(1,0)),hd=bAt(p+ivec2(0,-1)),hu=bAt(p+ivec2(0,1));
+ vN=normalize(vec3(-(hr-hl)*uK*0.5,1.0,-(hu-hd)*uK*0.5));
+ vSl=length(vec2(hr-hl,hu-hd))/40.0;
+ vPos=vec3(float(p.x)-float(uN.x)*0.5,h*uK,float(p.y)-float(uN.y)*0.5); vZ=h; vT=iceT(p,h);
+ gl_Position=uVP*vec4(vPos,1.0);
+}`;
+const TERR_FS = `#version 300 es
+precision highp float;
+in vec3 vPos; in vec3 vN; in float vZ; in float vT; in float vSl;
+uniform float uELA,uContour,uIceMode,uAxisOn; uniform vec2 uNf; uniform highp sampler2D uAx; uniform int uAxN;
+layout(location=0) out vec4 oC; layout(location=1) out vec4 oN;
+${PENCIL_GLSL}
+void main(){
+ vec3 n=normalize(vN);
+ float tl=uELA-900.0;                                  // 森林線
+ vec3 plain=vec3(0.77,0.74,0.53), forest=vec3(0.49,0.60,0.38), meadow=vec3(0.67,0.70,0.48), rock=vec3(0.60,0.58,0.64), snow=vec3(0.92,0.93,0.95);
+ float steep=smoothstep(0.48,0.82,vSl);
+ vec3 veg=mix(forest,meadow,smoothstep(tl-80.0,tl+80.0,vZ));
+ veg=mix(plain,veg,smoothstep(380.0,520.0,vZ+vSl*400.0));
+ vec3 base=mix(veg,rock,max(steep*0.9,smoothstep(uELA-480.0,uELA-160.0,vZ)*0.85));
+ float snw=smoothstep(uELA-20.0,uELA+60.0,vZ)*(1.0-smoothstep(0.55,0.85,vSl));
+ base=mix(base,snow,snw*0.9);
+ vec3 col=pencil(vPos,n,base,0.0);
+ // 雪線（虛線）
+ float e=(vZ-uELA)/12.0, aw=fwidth(e);
+ float dash=step(0.45,fract((vPos.x+vPos.z)*0.18));
+ col=mix(col,vec3(0.18,0.43,0.71),(1.0-smoothstep(1.0,1.0+aw*1.5,abs(e)))*dash*0.95);
+ if(uContour>0.5){ float cf=vZ/100.0, dl=abs(fract(cf+0.5)-0.5)/max(fwidth(cf),1e-4); float idx=abs(mod(floor(cf+0.5),5.0))<0.5?1.0:0.0;
+  float wl=mix(0.5,1.0,idx), ln=1.0-smoothstep(wl,wl+1.0,dl); col=mix(col,vec3(0.45,0.29,0.2),ln*mix(0.3,0.6,idx)); }
+ if(uIceMode>1.5){ float m=vT-mix(4.0,12.0,smoothstep(0.35,0.55,vSl)), a2=fwidth(m); col=mix(col,vec3(0.18,0.43,0.71),(1.0-smoothstep(0.0,a2*1.5+0.01,abs(m)))*0.9); col=mix(col,vec3(0.55,0.72,0.86),smoothstep(0.0,2.0,m)*0.18); }
+ oC=vec4(col,1.0); oN=vec4(n*0.5+0.5,1.0);
+}`;
+const ICE_VS = `#version 300 es
+precision highp float; precision highp int;
+${GRID_GLSL}
+out vec3 vPos; out vec3 vN; out float vT; out float vS; out vec2 vG; out float vSlB;
+void main(){
+ ivec2 p=ivec2(gl_VertexID%uN.x,gl_VertexID/uN.x);
+ float b=bAt(p); vec2 sh=iceBil(vec2(p)); float t=min(max(0.0,sh.x-b),3.0*sh.y);
+ float sl=iceBil(vec2(p)+vec2(-1,0)).x, sr=iceBil(vec2(p)+vec2(1,0)).x, sd=iceBil(vec2(p)+vec2(0,-1)).x, su=iceBil(vec2(p)+vec2(0,1)).x;
+ vN=normalize(vec3(-(sr-sl)*uK*0.5,1.0,-(su-sd)*uK*0.5)); vG=vec2(sr-sl,su-sd)/40.0;
+ vSlB=length(vec2(bAt(p+ivec2(1,0))-bAt(p-ivec2(1,0)),bAt(p+ivec2(0,1))-bAt(p-ivec2(0,1))))/40.0;
+ float y=t>0.0?b+t:b-4.0;
+ vPos=vec3(float(p.x)-float(uN.x)*0.5,y*uK,float(p.y)-float(uN.y)*0.5); vT=t; vS=b+t;
+ gl_Position=uVP*vec4(vPos,1.0);
+}`;
+const ICE_FS = `#version 300 es
+precision highp float;
+in vec3 vPos; in vec3 vN; in float vT; in float vS; in vec2 vG; in float vSlB;
+uniform float uELA,uAlpha;
+layout(location=0) out vec4 oC; layout(location=1) out vec4 oN;
+${PENCIL_GLSL}
+void main(){
+ float thr=mix(4.0,12.0,smoothstep(0.35,0.55,vSlB));
+ if(vT<thr) discard;
+ vec3 n=normalize(vN);
+ vec3 acc=vec3(0.965,0.975,0.99), abl=vec3(0.63,0.76,0.86);
+ float e=vS-uELA, aw=fwidth(e)+0.5;
+ vec3 base=mix(abl,acc,smoothstep(-aw,aw,e));
+ // 冰河邊緣較髒、較灰
+ base=mix(base,vec3(0.58,0.62,0.66),(1.0-smoothstep(thr,thr+18.0,vT))*0.35*(1.0-smoothstep(-aw,aw,e)));
+ vec3 col=pencil(vPos,n,base,0.0);
+ // 冰隙：只畫在冰夠厚、表面坡度中等偏陡的地方，垂直於流向的短裂縫
+ float g=length(vG);
+ float cm=smoothstep(0.16,0.32,g)*(1.0-smoothstep(0.55,0.8,g))*smoothstep(25.0,45.0,vT);
+ if(cm>0.01){ vec2 fd=-vG/g; float ph=dot(vPos.xz,fd)*0.5+vnoise(vPos.xz*0.12)*1.2; float f=abs(fract(ph)-0.5);
+  float seg=step(0.62,vnoise(vec2(dot(vPos.xz,vec2(-fd.y,fd.x))*0.45,floor(ph)*3.1)));
+  float cr=(1.0-smoothstep(0.05,0.05+fwidth(ph)*1.5,f))*seg*cm;
+  col=mix(col,vec3(0.30,0.45,0.60),cr*0.7); }
+ oC=vec4(col,uAlpha); oN=vec4(n*0.5+0.5,1.0);
+}`;
+const FACE_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in float aB;
+uniform mat4 uVP; out vec3 vPos; out vec3 vN; out float vB;
+void main(){vPos=aP;vN=aN;vB=aB;gl_Position=uVP*vec4(aP,1.0);}`;
+const FACE_FS = `#version 300 es
+precision highp float;
+in vec3 vPos; in vec3 vN; in float vB; uniform float uK,uELA;
+layout(location=0) out vec4 oC; layout(location=1) out vec4 oN;
+${PENCIL_GLSL}
+void main(){
+ vec3 n=normalize(vN); float z=vPos.y/uK;
+ vec3 base;
+ if(vPos.y<=vB+0.02){ float band=0.5+0.5*sin((z+(vPos.x+vPos.z)*6.0)/55.0); base=mix(vec3(0.55,0.53,0.59),vec3(0.66,0.63,0.67),band); }
+ else base=z>uELA?vec3(0.96,0.97,0.99):vec3(0.63,0.76,0.86);
+ oC=vec4(pencil(vPos,n,base,vPos.y>vB+0.02?1.0:0.0),1.0); oN=vec4(n*0.5+0.5,1.0);
+}`;
+const LINE_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aP; uniform mat4 uVP; void main(){gl_Position=uVP*vec4(aP,1.0);}`;
+const LINE_FS = `#version 300 es
+precision highp float;
+uniform vec3 uCol; layout(location=0) out vec4 oC; layout(location=1) out vec4 oN; void main(){oC=vec4(uCol,1.0);oN=vec4(0.5,1.0,0.5,1.0);}`;
+const POST_VS = `#version 300 es
+out vec2 vUV; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);vUV=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}`;
+const POST_FS = `#version 300 es
+precision highp float;
+in vec2 vUV; uniform sampler2D uC,uNr,uD; uniform vec2 uPx; uniform float uNear,uFar; uniform vec3 uPaper,uInk;
+out vec4 o;
+${NOISE_GLSL}
+float lin(float d){float z=d*2.0-1.0;return 2.0*uNear*uFar/(uFar+uNear-z*(uFar-uNear));}
+void main(){
+ vec2 fc=gl_FragCoord.xy;
+ vec2 wob=(vec2(vnoise(fc*0.045),vnoise(fc*0.045+17.0))-0.5)*2.2*uPx;
+ vec2 uv=vUV+wob;
+ float dc=lin(texture(uD,uv).r); vec3 nc=texture(uNr,uv).xyz;
+ float ed=0.0,en=0.0;
+ for(int i=0;i<4;i++){
+  vec2 o2=(i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1))*uPx*1.2;
+  ed+=abs(lin(texture(uD,uv+o2).r)-dc); en+=length(texture(uNr,uv+o2).xyz-nc);
+ }
+ float edge=max(smoothstep(0.015,0.05,ed/dc),smoothstep(0.45,0.9,en));
+ vec4 c=texture(uC,vUV); bool bg=texture(uNr,vUV).a<0.5;
+ vec3 col=bg?uPaper:c.rgb;
+ float g=vnoise(fc*0.7);
+ col=mix(col,uInk,edge*(0.5+0.4*g));
+ col*=0.955+0.045*vnoise(fc*0.33+vec2(5.0));
+ o=vec4(col,1.0);
+}`;
+let P = {}, fbo = null, fboW = 0, fboH = 0, bTex, iTex, gridVAO, ibuf, idxCount = 0, faceVAO, faceBuf, faceCount = 0, faceData = null, lineVAO, lineBuf, lineCount = 0, postVAO;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+function prog(vs, fs) {
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); }
+  return { p, u };
+}
+function initGL() {
+  P.terr = prog(TERR_VS, TERR_FS); P.ice = prog(ICE_VS, ICE_FS); P.face = prog(FACE_VS, FACE_FS); P.post = prog(POST_VS, POST_FS); P.line = prog(LINE_VS, LINE_FS);
+  gridVAO = gl.createVertexArray(); gl.bindVertexArray(gridVAO); ibuf = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf);
+  faceVAO = gl.createVertexArray(); gl.bindVertexArray(faceVAO); faceBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, faceBuf);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 28, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 28, 24);
+  lineVAO = gl.createVertexArray(); gl.bindVertexArray(lineVAO); lineBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0);
+  postVAO = gl.createVertexArray(); gl.bindVertexArray(null);
+  const tex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
+  bTex = tex(); iTex = tex();
+}
+function setupTerrain() {
+  const { NX, NY, CX, CY } = T;
+  const idx = new Uint32Array((NX - 1) * (NY - 1) * 6); let k = 0;
+  for (let y = 0; y < NY - 1; y++) for (let x = 0; x < NX - 1; x++) { const a = y * NX + x; idx[k++] = a; idx[k++] = a + NX; idx[k++] = a + 1; idx[k++] = a + 1; idx[k++] = a + NX; idx[k++] = a + NX + 1; }
+  idxCount = k; gl.bindVertexArray(gridVAO); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibuf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW); gl.bindVertexArray(null);
+  gl.bindTexture(gl.TEXTURE_2D, bTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, NX, NY, 0, gl.RED, gl.FLOAT, T.bed);
+  gl.bindTexture(gl.TEXTURE_2D, iTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, CX, CY, 0, gl.RG, gl.FLOAT, null);
+  faceData = new Float32Array((2 * (NX - 1) + 2 * (NY - 1)) * 6 * 7);
+  terrDirty = false;
+}
+function uploadIce() { if (!SH) return; gl.bindTexture(gl.TEXTURE_2D, iTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, T.CX, T.CY, gl.RG, gl.FLOAT, SH); }
+function buildFaces() { // 塊體圖的四個側面：岩層＋冰層斷面
+  const { NX, NY } = T, k = kz(), hx = NX / 2, hy = NY / 2, yb = 0; let n = 0;
+  const put = (x, y, z, nx, nz, b) => { faceData[n++] = x; faceData[n++] = y; faceData[n++] = z; faceData[n++] = nx; faceData[n++] = 0; faceData[n++] = nz; faceData[n++] = b; };
+  const quad = (i0, j0, i1, j1, x0, z0, x1, z1, nx, nz) => {
+    const b0 = bedAt(i0, j0) * k, b1 = bedAt(i1, j1) * k, t0 = topAt(i0, j0) * k, t1 = topAt(i1, j1) * k;
+    put(x0, yb, z0, nx, nz, b0); put(x0, t0, z0, nx, nz, b0); put(x1, yb, z1, nx, nz, b1);
+    put(x0, t0, z0, nx, nz, b0); put(x1, t1, z1, nx, nz, b1); put(x1, yb, z1, nx, nz, b1);
+  };
+  for (let j = 0; j < NY - 1; j++) { quad(0, j, 0, j + 1, -hx, j - hy, -hx, j + 1 - hy, -1, 0); quad(NX - 1, j + 1, NX - 1, j, NX - 1 - hx, j + 1 - hy, NX - 1 - hx, j - hy, 1, 0); }
+  for (let i = 0; i < NX - 1; i++) { quad(i + 1, 0, i, 0, i + 1 - hx, -hy, i - hx, -hy, 0, -1); quad(i, NY - 1, i + 1, NY - 1, i - hx, NY - 1 - hy, i + 1 - hx, NY - 1 - hy, 0, 1); }
+  faceCount = n / 7; gl.bindBuffer(gl.ARRAY_BUFFER, faceBuf); gl.bufferData(gl.ARRAY_BUFFER, faceData.subarray(0, n), gl.DYNAMIC_DRAW);
+}
+function buildAxis() { // 主谷谷軸（紅線），略高於地表或冰面
+  const { NX, NY } = T, ax = T.axis, k = kz(), d = new Float32Array(ax.x.length * 3);
+  for (let q = 0; q < ax.x.length; q++) { const i = ax.x[q], j = ax.y[q]; d[q * 3] = i - NX / 2; d[q * 3 + 1] = (topAt(i, j) + 6) * k; d[q * 3 + 2] = j - NY / 2; }
+  lineCount = ax.x.length; gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf); gl.bufferData(gl.ARRAY_BUFFER, d, gl.DYNAMIC_DRAW);
+}
+function makeFBO(w, h) {
+  if (fbo) { gl.deleteFramebuffer(fbo.f); fbo.t.forEach(t => gl.deleteTexture(t)); }
+  const mk = (ifmt, fmt, type, filt) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+  const c = mk(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR), n = mk(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST), d = mk(gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST);
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c, 0);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, n, 0);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, d, 0);
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  fbo = { f, t: [c, n, d] }; fboW = w; fboH = h;
+}
+
+// ---------------- 相機 ----------------
+const kz = () => exag / (T ? T.DX : 20);   // 高程（m）→ 格
+const cam = { yaw: 0.55, pitch: 0.62, dist: 250, tyaw: 0.55, tpitch: 0.62, tdist: 250, px: 0, pz: 0, tpx: 0, tpz: 0 };
+const VIEWS = { bird: [0.55, 0.62, 250, 0, 0], face: [0, 0.46, 235, 0, 0], valley: [-1.42, 0.6, 205, 0.1, 0.03], top: [0, 1.5, 265, 0, 0] };
+function persp(f, a, n, fa) { const t = 1 / Math.tan(f / 2); return [t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]; }
+function lookAt(e, c, u) {
+  let z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]]; let l = Math.hypot(...z); z = z.map(v => v / l);
+  let x = [u[1] * z[2] - u[2] * z[1], u[2] * z[0] - u[0] * z[2], u[0] * z[1] - u[1] * z[0]]; l = Math.hypot(...x); x = x.map(v => v / l);
+  const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1];
+}
+function mul(a, b) { const o = new Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
+let VP = null, lastD = 600;
+function camMatrix(w, h) {
+  const t = [cam.px, 1100 * kz(), cam.pz];
+  const D = cam.dist * Math.max(1, 1.15 / (w / h)) * Math.hypot(T.NX, T.NY) / 231; lastD = D;
+  const e = [t[0] + D * Math.cos(cam.pitch) * Math.sin(cam.yaw), t[1] + D * Math.sin(cam.pitch), t[2] + D * Math.cos(cam.pitch) * Math.cos(cam.yaw)];
+  const up = cam.pitch > 1.45 ? [-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)] : [0, 1, 0];
+  VP = mul(persp(0.75, w / h, 2, 6000), lookAt(e, t, up));
+}
+function project(x, y, z) {
+  const v = VP; const cx = v[0] * x + v[4] * y + v[8] * z + v[12], cy = v[1] * x + v[5] * y + v[9] * z + v[13], cw = v[3] * x + v[7] * y + v[11] * z + v[15];
+  return cw <= 0 ? null : [(cx / cw * 0.5 + 0.5), (1 - (cy / cw * 0.5 + 0.5))];
+}
+{ // 拖曳與縮放
+  const pts = new Map(); let pinch0 = 0, dist0 = 0, panMode = false;
+  const pan = (dx, dy) => {
+    if (!T) return;
+    const s = 2 * lastD * Math.tan(0.375) / Math.max(1, cv.clientHeight), g = 1 / Math.max(0.35, Math.sin(cam.pitch));
+    const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw), fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
+    cam.tpx = Math.max(-T.NX / 2, Math.min(T.NX / 2, cam.tpx + (-rx * dx + fx * dy * g) * s));
+    cam.tpz = Math.max(-T.NY / 2, Math.min(T.NY / 2, cam.tpz + (-rz * dx + fz * dy * g) * s));
+  };
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); panMode = e.button === 2 || e.button === 1 || e.shiftKey || e.ctrlKey; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); dist0 = cam.tdist; } });
+  cv.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    const p = pts.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 1) { if (panMode) pan(dx, dy); else { cam.tyaw -= dx * 0.006; cam.tpitch = Math.max(0.08, Math.min(1.5, cam.tpitch + dy * 0.005)); } }
+    else if (pts.size === 2) { const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0 > 0) cam.tdist = Math.max(60, Math.min(480, dist0 * pinch0 / d)); pan(dx / 2, dy / 2); }
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = 0; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); cam.tdist = Math.max(60, Math.min(480, cam.tdist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { const v = VIEWS[b.dataset.view]; cam.tyaw = v[0]; cam.tpitch = v[1]; cam.tdist = v[2]; cam.tpx = T ? v[3] * T.NX : 0; cam.tpz = T ? v[4] * T.NY : 0; }));
+}
+
+// ---------------- 繪製 ----------------
+const L = (() => { const v = [-0.45, 0.8, -0.35]; const l = Math.hypot(...v); return v.map(a => a / l); })();
+const PAPER = [0.973, 0.965, 0.941], INK = [0.15, 0.145, 0.17];
+let faceT = 0;
+function renderGL(now) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+  const w = Math.max(2, Math.round(cv.clientWidth * dpr)), h = Math.max(2, Math.round(cv.clientHeight * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  if (fboW !== w || fboH !== h) makeFBO(w, h);
+  if (terrDirty) setupTerrain();
+  if (SH) uploadIce();
+  buildFaces(); if (axisOn) buildAxis();
+  camMatrix(w, h);
+  const K = kz(), ppu = h / (2 * lastD * Math.tan(0.375)), SS = Math.min(2.5, Math.max(0.05, ppu / (0.95 * 8.5)));
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.f); gl.viewport(0, 0, w, h); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+  gl.clearBufferfv(gl.COLOR, 0, [...PAPER, 1]); gl.clearBufferfv(gl.COLOR, 1, [0.5, 0.5, 0.5, 0]); gl.clearBufferfv(gl.DEPTH, 0, [1]);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true);
+  const common = u => { gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uL, L); gl.uniform3fv(u.uPaper, PAPER); gl.uniform3fv(u.uInk, INK); gl.uniform1f(u.uSS, SS); gl.uniform1f(u.uELA, ELA); gl.uniform1f(u.uK, K); };
+  const grid = u => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, bTex); gl.uniform1i(u.uB, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, iTex); gl.uniform1i(u.uI, 1); gl.uniform2i(u.uN, T.NX, T.NY); gl.uniform2i(u.uC, T.CX, T.CY); };
+  let p = P.terr; gl.useProgram(p.p); common(p.u); grid(p.u);
+  gl.uniform1f(p.u.uContour, contour ? 1 : 0); gl.uniform1f(p.u.uIceMode, iceMode);
+  gl.bindVertexArray(gridVAO); gl.drawElements(gl.TRIANGLES, idxCount, gl.UNSIGNED_INT, 0);
+  p = P.face; gl.useProgram(p.p); common(p.u); gl.bindVertexArray(faceVAO); gl.drawArrays(gl.TRIANGLES, 0, faceCount);
+  if (iceMode < 2 && SH) {
+    p = P.ice; gl.useProgram(p.p); common(p.u); grid(p.u);
+    if (iceMode === 1) { gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(p.u.uAlpha, 0.45); }
+    else gl.uniform1f(p.u.uAlpha, 1);
+    gl.bindVertexArray(gridVAO); gl.drawElements(gl.TRIANGLES, idxCount, gl.UNSIGNED_INT, 0);
+    gl.disable(gl.BLEND); gl.depthMask(true); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+  }
+  if (axisOn && lineCount) { p = P.line; gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform3f(p.u.uCol, 0.76, 0.25, 0.18); gl.bindVertexArray(lineVAO); gl.drawArrays(gl.LINE_STRIP, 0, lineCount); }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST);
+  p = P.post; gl.useProgram(p.p);
+  [0, 1, 2].forEach(i => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, fbo.t[i]); });
+  gl.uniform1i(p.u.uC, 0); gl.uniform1i(p.u.uNr, 1); gl.uniform1i(p.u.uD, 2);
+  gl.uniform2f(p.u.uPx, 1 / w, 1 / h); gl.uniform1f(p.u.uNear, 2); gl.uniform1f(p.u.uFar, 6000);
+  gl.uniform3fv(p.u.uPaper, PAPER); gl.uniform3fv(p.u.uInk, INK);
+  gl.bindVertexArray(postVAO); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  placeTags();
+}
+function placeTags() {
+  const K = kz(), W = cv.clientWidth, H = cv.clientHeight;
+  const place = (el, i, j, dz, show) => {
+    if (!show || !tagsOn) { el.hidden = true; return; }
+    const q = project(i - T.NX / 2, (topAt(i, j) + dz) * K, j - T.NY / 2);
+    if (!q || q[0] < 0.02 || q[0] > 0.98 || q[1] < 0.05 || q[1] > 0.98) { el.hidden = true; return; }
+    el.hidden = false; el.style.transform = `translate(${q[0] * W}px,${q[1] * H}px) translate(-50%,-130%)`;
+  };
+  place($('tagPeak'), T.peak[0], T.peak[1], 60, true);
+  place($('tagMouth'), T.mouth[0], T.mouth[1], 40, true);
+  place($('tagTerm'), st && st.termX >= 0 ? st.termX : 0, st && st.termY >= 0 ? st.termY : 0, 180, !!(st && st.termX >= 0));
+}
+
+// ---------------- 縱剖面 ----------------
+const sec = { key: '' }; let secDirty = true;
+function sizeCanvas(c) { const dpr = Math.min(window.devicePixelRatio || 1, 2); const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return [ctx, c.clientWidth, c.clientHeight]; }
+const FONT = '"LXGW WenKai TC","Kaiti TC","BiauKai",serif';
+function label(ctx, text, x, y, size, color, align) { ctx.font = `${size}px ${FONT}`; ctx.textAlign = align || 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(248,246,240,0.95)'; ctx.strokeText(text, x, y); ctx.fillStyle = color || '#26252b'; ctx.fillText(text, x, y); }
+let rockPat = null;
+function drawSection() {
+  if (!T) return;
+  const [ctx, W, H] = sizeCanvas($('sec')); ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#f8f6f0'; ctx.fillRect(0, 0, W, H);
+  const ax = T.axis, n = ax.x.length, S = ax.s[n - 1];
+  const B = [], I = []; let zmax = 0, zmin = 1e9;
+  for (let q = 0; q < n; q++) { const b = bedAt(ax.x[q], ax.y[q]), t = iceAt(ax.x[q], ax.y[q]); B.push(b); I.push(t > 4 ? t : 0); zmax = Math.max(zmax, b + t); zmin = Math.min(zmin, b); }
+  zmax = Math.max(zmax, ELA) ; const z0 = Math.max(0, Math.floor((zmin - 150) / 250) * 250), z1 = Math.ceil((zmax + 150) / 250) * 250;
+  const padL = 48, padR = 14, padT = 14, padB = 28, pw = W - padL - padR, ph = H - padT - padB;
+  const X = s => padL + s / S * pw, Y = z => padT + (1 - (z - z0) / (z1 - z0)) * ph;
+  // 格線
+  ctx.strokeStyle = 'rgba(38,37,43,0.12)'; ctx.lineWidth = 1; ctx.font = `12px system-ui,sans-serif`; ctx.fillStyle = '#5c5b63'; ctx.textAlign = 'right';
+  const zs = (z1 - z0) > 1600 ? 500 : 250;
+  for (let z = z0; z <= z1; z += zs) { ctx.beginPath(); ctx.moveTo(padL, Y(z)); ctx.lineTo(W - padR, Y(z)); ctx.stroke(); ctx.fillText(`${fmt(z)}`, padL - 6, Y(z) + 4); }
+  ctx.textAlign = 'center'; for (let km = 0; km <= S / 1000; km++) ctx.fillText(`${km} km`, X(km * 1000), H - 8);
+  // 岩床
+  if (!rockPat) { const c = document.createElement('canvas'); c.width = c.height = 24; const g = c.getContext('2d'); g.strokeStyle = 'rgba(80,76,90,0.5)'; g.lineWidth = 1; for (let i = -24; i < 48; i += 6) { g.beginPath(); g.moveTo(i, 24); g.lineTo(i + 24, 0); g.stroke(); } rockPat = ctx.createPattern(c, 'repeat'); }
+  ctx.beginPath(); ctx.moveTo(X(0), Y(z0)); for (let q = 0; q < n; q++) ctx.lineTo(X(ax.s[q]), Y(B[q])); ctx.lineTo(X(S), Y(z0)); ctx.closePath();
+  ctx.fillStyle = '#d6d2d8'; ctx.fill(); ctx.fillStyle = rockPat; ctx.fill();
+  // 冰：分積雪區／消融區
+  for (let q = 0; q < n - 1; q++) {
+    if (!I[q] && !I[q + 1]) continue;
+    const top0 = B[q] + I[q], top1 = B[q + 1] + I[q + 1];
+    ctx.beginPath(); ctx.moveTo(X(ax.s[q]), Y(B[q])); ctx.lineTo(X(ax.s[q]), Y(top0)); ctx.lineTo(X(ax.s[q + 1]), Y(top1)); ctx.lineTo(X(ax.s[q + 1]), Y(B[q + 1])); ctx.closePath();
+    ctx.fillStyle = (top0 + top1) / 2 > ELA ? '#f2f5f9' : '#a9c6dc'; ctx.fill();
+  }
+  ctx.strokeStyle = '#5d7f9e'; ctx.lineWidth = 1.5; ctx.beginPath(); let on = false;
+  for (let q = 0; q < n; q++) { if (I[q]) { const x = X(ax.s[q]), y = Y(B[q] + I[q]); if (!on) { ctx.moveTo(x, y); on = true; } else ctx.lineTo(x, y); } else on = false; }
+  ctx.stroke();
+  ctx.strokeStyle = '#3d3a45'; ctx.lineWidth = 1.8; ctx.beginPath(); for (let q = 0; q < n; q++) { const x = X(ax.s[q]), y = Y(B[q]); q ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke();
+  // 雪線
+  ctx.setLineDash([7, 5]); ctx.strokeStyle = '#2f6db5'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(padL, Y(ELA)); ctx.lineTo(W - padR, Y(ELA)); ctx.stroke(); ctx.setLineDash([]);
+  label(ctx, `雪線 ${fmt(ELA)} m`, W - padR - 6, Y(ELA) - 6, 15, '#2f6db5', 'right');
+  // 谷口
+  ctx.setLineDash([3, 4]); ctx.strokeStyle = 'rgba(38,37,43,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(T.mouthS), padT); ctx.lineTo(X(T.mouthS), H - padB); ctx.stroke(); ctx.setLineDash([]);
+  label(ctx, '谷口', X(T.mouthS), padT + 16, 15);
+  label(ctx, '谷頭', X(0) + 20, padT + 16, 15);
+  if (st && st.termS >= 0) { const q = Math.min(n - 1, ax.s.findIndex(s => s >= st.termS)); if (q >= 0) label(ctx, '冰舌末端', X(st.termS), Y(B[q] + I[q]) - 12, 15, '#1f4f8a'); }
+  ctx.font = '12px system-ui,sans-serif'; ctx.fillStyle = '#5c5b63'; ctx.textAlign = 'left'; ctx.fillText('高程（m）', 6, 12);
+}
+
+// ---------------- 主迴圈 ----------------
+let lastCam = '';
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (!T) return;
+  const s = 0.18; cam.yaw += (cam.tyaw - cam.yaw) * s; cam.pitch += (cam.tpitch - cam.pitch) * s; cam.dist += (cam.tdist - cam.dist) * s; cam.px += (cam.tpx - cam.px) * 0.3; cam.pz += (cam.tpz - cam.pz) * 0.3;
+  const ck = [cam.yaw, cam.pitch, cam.dist, cam.px, cam.pz].map(v => v.toFixed(4)).join(',') + cv.clientWidth + 'x' + cv.clientHeight;
+  if (ck !== lastCam) { lastCam = ck; dirty = true; }
+  if (dirty && glOK) { renderGL(now); frames++; }
+  if (dirty && !glOK) placeTagsNoGL();
+  dirty = false;
+  if (secDirty) { drawSection(); secDirty = false; }
+  if (now - fpsT > 1000) { fps = frames * 1000 / (now - fpsT); frames = 0; fpsT = now; $('fFps').textContent = fps > 0.5 ? `${fmt(fps, 0)} fps（只在畫面有變化時重畫）` : '靜止'; }
+}
+function placeTagsNoGL() { ['tagPeak', 'tagMouth', 'tagTerm'].forEach(id => $(id).hidden = true); }
+new ResizeObserver(() => { dirty = true; secDirty = true; }).observe($('view'));
+new ResizeObserver(() => { secDirty = true; }).observe($('sec'));
+if (glOK) { try { initGL(); } catch (err) { console.error(err); $('nogl').textContent = '3D 圖初始化失敗：' + err.message; $('nogl').style.display = 'grid'; } }
+setELA(2500); generate(); requestAnimationFrame(frame);
+window.__glacier = { get T() { return T; }, get st() { return st; }, setELA, play, get fps() { return fps; } };
+}
+</script>
+</body>
+</html>
