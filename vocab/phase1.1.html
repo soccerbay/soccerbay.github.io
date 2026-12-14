@@ -1,0 +1,2555 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LexiFlow 高中英文閱讀單字本</title>
+
+  <!-- Google Fonts: Inter + Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#FAF9F6',
+            ink: '#1E293B',
+            brand: {
+              DEFAULT: '#3730A3',
+              light: '#EEF2FF',
+              hover: '#312E81',
+            },
+          },
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Compromise NLP 14.14.3 (前端詞性標註與動詞變化) -->
+  <script src="https://unpkg.com/compromise@14.14.3/builds/compromise.min.js" defer></script>
+  <!-- Tesseract.js v5 (瀏覽器本機 WASM OCR) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+  <!-- docx.js 8.5.0 UMD (純前端產生 .docx) -->
+  <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js" defer></script>
+
+  <style>
+    html, body {
+      background-color: #FAF9F6;
+      color: #1E293B;
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    /* 可點擊實詞樣式 */
+    .word-token {
+      display: inline-block;
+      cursor: pointer;
+      padding: 0 2px;
+      margin: 0 1px;
+      border-radius: 5px;
+      border-bottom: 1.5px dashed #CBD5E1;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .word-token:hover, .word-token:active {
+      background-color: #E0E7FF;
+      border-bottom-color: #3730A3;
+      color: #3730A3;
+    }
+
+    /* 詞性色標模式 */
+    .show-pos .word-token[data-pos="verb"] { border-bottom: 2px solid #3B82F6; }
+    .show-pos .word-token[data-pos="noun"] { border-bottom: 2px solid #10B981; }
+    .show-pos .word-token[data-pos="adj"]  { border-bottom: 2px solid #8B5CF6; }
+    .show-pos .word-token[data-pos="adv"]  { border-bottom: 2px solid #F59E0B; }
+
+    /* 已加入單字本高亮 */
+    .word-token.is-saved {
+      background-color: #EEF2FF;
+      color: #3730A3;
+      font-weight: 600;
+      border-bottom-style: solid;
+      border-bottom-color: #3730A3;
+    }
+    .word-token.is-saved::after {
+      content: "✓";
+      font-size: 0.7em;
+      margin-left: 2px;
+      vertical-align: super;
+      color: #3730A3;
+    }
+
+    /* 字體大小控制 */
+    .reading-sm { font-size: 1rem; line-height: 1.85; }
+    .reading-md { font-size: 1.12rem; line-height: 1.95; }
+    .reading-lg { font-size: 1.28rem; line-height: 2.05; }
+
+    /* Bottom Sheet 滑出動畫 */
+    .sheet-backdrop { transition: opacity 0.25s ease; }
+    .sheet-panel { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    /* 擬真 A4 預覽紙張 */
+    .a4-paper {
+      background: #FFFFFF;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+      border: 1px solid #E2E8F0;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-28">
+
+  <!-- ==================== 頂部導覽列 ==================== -->
+  <header class="sticky top-0 z-30 bg-paper/95 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-4xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-brand text-white flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
+          LF
+        </div>
+        <div class="truncate">
+          <h1 class="font-bold text-slate-900 text-sm sm:text-base leading-tight truncate">LexiFlow</h1>
+          <p class="text-[11px] text-slate-500 leading-tight truncate">高中英文閱讀單字本 v1.1</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="inline-flex items-center bg-white border border-slate-200 rounded-xl p-0.5 shadow-xs" role="group" aria-label="字體大小">
+          <button data-font="sm" class="font-btn px-2 py-1 text-xs rounded-lg font-medium text-slate-600 transition">小</button>
+          <button data-font="md" class="font-btn px-2 py-1 text-xs rounded-lg font-medium bg-brand text-white transition">中</button>
+          <button data-font="lg" class="font-btn px-2 py-1 text-xs rounded-lg font-medium text-slate-600 transition">大</button>
+        </div>
+        <button id="rate-toggle-btn" class="px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-xl text-slate-700 hover:border-brand hover:text-brand transition shadow-xs" title="切換英文朗讀語速">
+          🔊 1.0x
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主內容容器 ==================== -->
+  <main class="max-w-4xl w-full mx-auto px-3 sm:px-5 pt-4 flex-1 space-y-4">
+
+    <!-- ==================== 1. 可折疊來源輸入區 ==================== -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <button id="toggle-source-btn" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50/70 transition">
+        <div class="flex items-center gap-2">
+          <span class="text-base">📥</span>
+          <span class="font-semibold text-sm sm:text-base text-slate-800">匯入閱讀文章來源</span>
+          <span id="source-status-pill" class="text-[11px] px-2 py-0.5 rounded-full bg-brand-light text-brand font-medium">已載入範例</span>
+        </div>
+        <span id="source-chevron" class="text-slate-400 text-sm transition-transform duration-200">▼</span>
+      </button>
+
+      <div id="source-panel" class="border-t border-slate-100 p-4 space-y-4">
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1" role="tablist">
+          <button data-tab="paste" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand text-white shadow-xs transition">
+            📝 貼上文章
+          </button>
+          <button data-tab="ocr" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+            📷 拍照 / 選圖 OCR
+          </button>
+          <button data-tab="youtube" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+            ▶️ YouTube 網址
+          </button>
+          <button data-tab="article" class="tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+            📰 新聞網址
+          </button>
+        </div>
+
+        <!-- Tab 1: 貼上文章 -->
+        <div id="tab-paste" class="tab-content space-y-3">
+          <div>
+            <label for="input-title" class="block text-xs font-medium text-slate-500 mb-1">文章標題（將作為單字講義標題）</label>
+            <input id="input-title" type="text" placeholder="例如：How do we present findings using maps?" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+          </div>
+          <div>
+            <label for="input-text" class="block text-xs font-medium text-slate-500 mb-1">英文文章內容</label>
+            <textarea id="input-text" rows="5" placeholder="請貼上英文新聞、課文或雜誌段落..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand leading-relaxed"></textarea>
+          </div>
+          <div class="flex flex-wrap gap-2 justify-end">
+            <button id="load-sample-btn" class="px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+              ✨ 載入課本範例
+            </button>
+            <button id="analyze-text-btn" class="px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl shadow-sm transition">
+              🔍 開始斷句分析
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 2: 拍照 / 選圖 OCR (Upgrade 2) -->
+        <div id="tab-ocr" class="tab-content hidden space-y-3">
+          <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3 text-xs text-indigo-900 leading-relaxed">
+            <strong>🔒 本機離線辨識 + 課本透頁濾除：</strong>照片完全在瀏覽器本機以 Tesseract.js 處理，不經雲端上傳。選取照片後可先框選純文字區域（避開插圖與頁碼），再進行辨識。
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label class="flex items-center justify-center gap-2 px-4 py-3.5 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-xl cursor-pointer shadow-sm transition active:scale-[0.99]">
+              <span>📷 拍照辨識</span>
+              <input id="ocr-camera-input" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+            <label class="flex items-center justify-center gap-2 px-4 py-3.5 bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-200 font-semibold text-sm rounded-xl cursor-pointer transition active:scale-[0.99]">
+              <span>🖼️ 從相簿選圖</span>
+              <input id="ocr-gallery-input" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+
+          <!-- 透頁雜訊濾除開關 -->
+          <div class="flex items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200/80">
+            <div>
+              <p class="text-xs font-semibold text-slate-700">濾除透頁雜訊（紙本課本推薦）</p>
+              <p class="text-[11px] text-slate-500">局部光照均勻化 + 柔化濾除背面透字與書脊陰影</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input id="ocr-bleed-toggle" type="checkbox" checked class="sr-only peer" />
+              <div class="w-10 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-brand after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+            </label>
+          </div>
+
+          <!-- 互動裁切與預覽面板 -->
+          <div id="ocr-crop-panel" class="hidden space-y-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700">✂️ 調整辨識範圍（避開插圖與頁首）</span>
+              <button id="ocr-reset-crop-btn" type="button" class="px-2.5 py-1 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 transition">
+                重設範圍
+              </button>
+            </div>
+
+            <!-- 預覽畫布容器（顯示裁切遮罩） -->
+            <div class="relative rounded-xl overflow-hidden border border-slate-300 bg-slate-900/5 flex items-center justify-center select-none">
+              <canvas id="ocr-crop-canvas" class="max-w-full max-h-72 object-contain block touch-none"></canvas>
+            </div>
+
+            <!-- 四邊精準滑桿（手機單手操作最穩） -->
+            <div class="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px] text-slate-600">
+              <label class="flex flex-col gap-0.5">
+                <span>上邊界：<strong id="crop-top-val">0%</strong></span>
+                <input id="crop-top" type="range" min="0" max="80" value="0" class="accent-brand" />
+              </label>
+              <label class="flex flex-col gap-0.5">
+                <span>下邊界：<strong id="crop-bottom-val">100%</strong></span>
+                <input id="crop-bottom" type="range" min="20" max="100" value="100" class="accent-brand" />
+              </label>
+              <label class="flex flex-col gap-0.5">
+                <span>左邊界：<strong id="crop-left-val">0%</strong></span>
+                <input id="crop-left" type="range" min="0" max="80" value="0" class="accent-brand" />
+              </label>
+              <label class="flex flex-col gap-0.5">
+                <span>右邊界：<strong id="crop-right-val">100%</strong></span>
+                <input id="crop-right" type="range" min="20" max="100" value="100" class="accent-brand" />
+              </label>
+            </div>
+
+            <button id="ocr-start-btn" type="button" class="w-full py-3 px-4 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+              <span>🔍 開始本機辨識</span>
+            </button>
+          </div>
+
+          <!-- 辨識進度與增強後影像預覽 -->
+          <div id="ocr-progress-box" class="hidden space-y-2">
+            <div class="flex items-center justify-between text-xs text-slate-600">
+              <span id="ocr-status-text" class="font-medium">準備影像前處理...</span>
+              <span id="ocr-progress-pct" class="font-bold text-brand">0%</span>
+            </div>
+            <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+              <div id="ocr-progress-bar" class="bg-brand h-2 rounded-full transition-all duration-200" style="width: 0%"></div>
+            </div>
+            <!-- 隱藏處理畫布 -->
+            <canvas id="ocr-work-canvas" class="hidden"></canvas>
+          </div>
+        </div>
+
+        <!-- Tab 3: YouTube 網址 (Phase 2 預留) -->
+        <div id="tab-youtube" class="tab-content hidden space-y-3">
+          <div>
+            <label for="yt-url-input" class="block text-xs font-medium text-slate-500 mb-1">YouTube 影片網址</label>
+            <div class="flex gap-2">
+              <input id="yt-url-input" type="url" placeholder="https://www.youtube.com/watch?v=..." class="flex-1 px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+              <button id="yt-fetch-btn" class="px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl shrink-0 transition">
+                抓取字幕
+              </button>
+            </div>
+          </div>
+          <div class="bg-amber-50 border border-amber-200/80 rounded-xl p-3.5 text-xs text-amber-900 space-y-2">
+            <p class="font-semibold">🚧 Phase 2 擴充功能：需搭配 Cloudflare Worker 繞過 CORS</p>
+            <p class="leading-relaxed">部署免費 Cloudflare Worker 後，於下方填入代理網址即可自動抓取英文字幕（優先手動字幕，其次自動字幕）。</p>
+            <button type="button" class="back-to-paste-btn inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-amber-300 rounded-lg font-semibold text-amber-900 hover:bg-amber-100 transition">
+              ← 先改用「貼上文章」或「拍照 OCR」
+            </button>
+          </div>
+          <details class="bg-slate-50 rounded-xl border border-slate-200/80 p-3 text-xs">
+            <summary class="cursor-pointer font-semibold text-slate-700 select-none">⚙️ Cloudflare Worker 代理網址設定（Phase 2）</summary>
+            <div class="mt-2.5 space-y-2">
+              <input type="url" class="worker-url-input w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs" placeholder="https://your-worker.your-subdomain.workers.dev" />
+            </div>
+          </details>
+        </div>
+
+        <!-- Tab 4: 新聞網址 (Phase 2 預留) -->
+        <div id="tab-article" class="tab-content hidden space-y-3">
+          <div>
+            <label for="article-url-input" class="block text-xs font-medium text-slate-500 mb-1">英文新聞網頁網址</label>
+            <div class="flex gap-2">
+              <input id="article-url-input" type="url" placeholder="https://www.bbc.com/news/..." class="flex-1 px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+              <button id="article-fetch-btn" class="px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl shrink-0 transition">
+                抓取正文
+              </button>
+            </div>
+          </div>
+          <div class="bg-amber-50 border border-amber-200/80 rounded-xl p-3.5 text-xs text-amber-900 space-y-2">
+            <p class="font-semibold">🚧 Phase 2 擴充功能：需搭配 Cloudflare Worker 抓取新聞正文</p>
+            <p class="leading-relaxed">部署免費 Cloudflare Worker 並搭配 Readability 後，即可一鍵萃取純淨新聞標題與內文。</p>
+            <button type="button" class="back-to-paste-btn inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-amber-300 rounded-lg font-semibold text-amber-900 hover:bg-amber-100 transition">
+              ← 先改用「貼上文章」或「拍照 OCR」
+            </button>
+          </div>
+          <details class="bg-slate-50 rounded-xl border border-slate-200/80 p-3 text-xs">
+            <summary class="cursor-pointer font-semibold text-slate-700 select-none">⚙️ Cloudflare Worker 代理網址設定（Phase 2）</summary>
+            <div class="mt-2.5 space-y-2">
+              <input type="url" class="worker-url-input w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs" placeholder="https://your-worker.your-subdomain.workers.dev" />
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 主畫面：逐句閱讀區 ==================== -->
+    <section class="space-y-3">
+      <!-- 標題與控制列 -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+        <div class="min-w-0">
+          <h2 id="reading-title" class="text-lg sm:text-xl font-bold text-slate-900 leading-snug">
+            How do we present findings using maps?
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">點擊畫線實詞查看三態、字族與文法；點擊句末「顯示中譯」可檢視全句翻譯</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="toggle-all-zh-btn" type="button" class="px-3 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-xl text-slate-700 hover:border-brand hover:text-brand transition shadow-xs">
+            譯 全部顯示中譯
+          </button>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs text-xs font-medium text-slate-700">
+            <input id="pos-color-toggle" type="checkbox" checked class="accent-brand w-3.5 h-3.5 rounded" />
+            <span>詞性色標</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 詞性圖例 -->
+      <div id="pos-legend" class="flex flex-wrap items-center gap-3 px-1 text-[11px] text-slate-500">
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-1 rounded-full bg-blue-500"></span>動詞 (v.)</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-1 rounded-full bg-emerald-500"></span>名詞 (n.)</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-1 rounded-full bg-violet-500"></span>形容詞 (adj.)</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-1 rounded-full bg-amber-500"></span>副詞 (adv.)</span>
+      </div>
+
+      <!-- 內嵌可折疊「✏️ 編輯辨識文字」微調器 -->
+      <details id="inline-editor-details" class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <summary class="px-4 py-2.5 text-xs font-semibold text-slate-700 cursor-pointer hover:bg-slate-50 select-none flex items-center justify-between">
+          <span>✏️ 編輯辨識文字（可快速微調後重新斷句）</span>
+          <span class="text-slate-400 font-normal">展開 / 收合</span>
+        </summary>
+        <div class="p-3.5 pt-1 border-t border-slate-100 space-y-2.5">
+          <textarea id="inline-edit-textarea" rows="5" class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand leading-relaxed"></textarea>
+          <div class="flex justify-end">
+            <button id="reanalyze-btn" type="button" class="px-4 py-2 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl shadow-xs transition">
+              🔄 重新斷句分析
+            </button>
+          </div>
+        </div>
+      </details>
+
+      <!-- 逐句閱讀容器（1 句 = 1 張卡片） -->
+      <div id="reading-container" class="show-pos reading-md space-y-3">
+        <!-- 由 JS 動態產生 -->
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 3. 右下角懸浮講義膠囊按鈕 ==================== -->
+  <button id="open-sheet-btn" class="fixed bottom-5 right-4 sm:right-6 z-30 flex items-center gap-2 px-4 py-3 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-full shadow-lg shadow-indigo-900/20 transition active:scale-95">
+    <span>📄 單字講義</span>
+    <span id="saved-count-badge" class="px-2 py-0.5 text-xs font-bold bg-white text-brand rounded-full">0</span>
+  </button>
+
+  <!-- ==================== 4. 單字家族資訊卡片 (Bottom Sheet) ==================== -->
+  <div id="word-sheet-wrapper" class="fixed inset-0 z-40 hidden" aria-hidden="true">
+    <div id="word-sheet-backdrop" class="sheet-backdrop fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] opacity-0"></div>
+
+    <div id="word-sheet-panel" class="sheet-panel fixed bottom-0 left-0 right-0 max-w-2xl mx-auto bg-white rounded-t-3xl shadow-2xl border-t border-slate-200 max-h-[85vh] flex flex-col translate-y-full">
+      <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+        <div class="w-10 h-1.5 bg-slate-300 rounded-full"></div>
+      </div>
+
+      <div class="px-5 pt-2 pb-3 border-b border-slate-100 flex items-start justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 id="card-lemma" class="text-2xl font-bold text-slate-900 tracking-tight">represent</h3>
+            <span id="card-pos-badge" class="px-2 py-0.5 text-xs font-semibold rounded-md bg-blue-50 text-blue-700">v.</span>
+            <span id="card-level-badge" class="px-2 py-0.5 text-xs font-semibold rounded-md bg-amber-50 text-amber-700">大考 3 級</span>
+            <button id="card-speak-btn" class="p-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-brand transition" title="朗讀單字">
+              🔊
+            </button>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2">
+            <span>文中原字：<strong id="card-surface" class="text-slate-700">represented</strong></span>
+            <span id="card-phonetic" class="font-mono text-slate-400"></span>
+            <span id="card-source-tag" class="text-[11px] text-indigo-600 font-medium"></span>
+          </p>
+        </div>
+
+        <button id="close-word-sheet-btn" class="p-2 -mr-2 text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 transition" aria-label="關閉">
+          ✕
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <button id="card-toggle-save-btn" class="w-full py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition shadow-xs">
+          ＋ 加入單字本
+        </button>
+
+        <div class="bg-paper rounded-xl p-3.5 border border-slate-200/70">
+          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">繁體中文釋義</p>
+          <p id="card-zh" class="text-base font-semibold text-slate-800">代表；象徵；描繪</p>
+        </div>
+
+        <!-- 動詞四態表 (原形 / 過去式 / 過去分詞 / 現在分詞) -->
+        <div id="card-verb-box" class="bg-blue-50/60 rounded-xl p-3.5 border border-blue-100">
+          <p class="text-[11px] font-semibold text-blue-700 uppercase tracking-wider mb-2">動詞變化 (原形 / 過去式 / 過去分詞 / 現在分詞)</p>
+          <div id="card-verb-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center"></div>
+        </div>
+
+        <!-- 詞類家族 -->
+        <div id="card-family-box" class="space-y-2">
+          <p class="text-xs font-bold text-slate-700">🧩 詞類家族變化 (Word Family)</p>
+          <div id="card-family-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+
+        <!-- 文法重點 -->
+        <div id="card-grammar-box" class="space-y-1.5">
+          <p class="text-xs font-bold text-slate-700">📌 重點文法與搭配詞</p>
+          <ul id="card-grammar-list" class="space-y-1.5 text-sm text-slate-700"></ul>
+        </div>
+
+        <!-- 原句與筆記 -->
+        <div class="space-y-2 pt-1 border-t border-slate-100">
+          <p class="text-xs font-bold text-slate-700">📖 文章原句</p>
+          <p id="card-sentence" class="text-sm text-slate-600 bg-slate-50 p-3 rounded-xl leading-relaxed border border-slate-200/60"></p>
+          <div>
+            <label for="card-note-input" class="block text-xs font-medium text-slate-500 mb-1">補充筆記（選填，將一併匯出至講義）</label>
+            <input id="card-note-input" type="text" placeholder="例如：段考必考片語、易混淆字..." class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. 單字講義預覽與 .docx 匯出抽屜 ==================== -->
+  <div id="export-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-paper w-full max-w-4xl h-[92vh] sm:h-[88vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-slate-200">
+      <div class="bg-white px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">📄</span>
+          <h2 class="font-bold text-base sm:text-lg text-slate-900">單字講義預覽與匯出</h2>
+        </div>
+        <button id="close-export-btn" class="p-2 text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 transition">✕</button>
+      </div>
+
+      <div class="bg-white px-4 sm:px-6 py-3 border-b border-slate-200 space-y-2.5 shrink-0">
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="export-title-input" type="text" value="高中英文閱讀單字講義" placeholder="請輸入講義標題" class="flex-1 px-3 py-2 text-sm font-medium bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+          <button id="clear-saved-btn" class="px-3.5 py-2 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition shrink-0">
+            🗑️ 清空清單
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 text-xs text-slate-700">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input id="opt-include-sentence" type="checkbox" checked class="accent-brand rounded" />
+            <span>附錄包含原句</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input id="opt-include-grammar" type="checkbox" checked class="accent-brand rounded" />
+            <span>含文法筆記</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-indigo-700">
+            <input id="opt-quiz-mode" type="checkbox" class="accent-brand rounded" />
+            <span>測驗模式（隱藏中文釋義）</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-3 sm:p-6 bg-slate-100/80">
+        <div id="a4-preview" class="a4-paper max-w-3xl mx-auto rounded-xl p-4 sm:p-8 min-h-[420px]"></div>
+      </div>
+
+      <div class="bg-white px-4 sm:px-6 py-3.5 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+        <button id="share-docx-btn" class="hidden px-4 py-2.5 text-sm font-semibold text-brand bg-brand-light hover:bg-indigo-100 rounded-xl transition">
+          📤 分享至 App (Goodnotes / 檔案)
+        </button>
+        <button id="download-docx-btn" class="flex-1 sm:flex-none px-5 py-2.5 text-sm font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+          <span>⬇️ 下載 .docx 講義</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 6. Toast 輕量提示 ==================== -->
+  <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toast-msg" class="px-4 py-2 rounded-full bg-slate-900/90 text-white text-xs sm:text-sm font-medium shadow-lg whitespace-nowrap"></div>
+  </div>
+
+  <!-- ==================== 核心應用程式腳本 ==================== -->
+  <script>
+    /**
+     * ============================================================================
+     * 1. 範例文章（模擬地理課本實測頁面，含多句與項目符號）
+     * ============================================================================
+     */
+    const SAMPLE_ARTICLE = {
+      title: "How do we present findings using maps?",
+      text: `• Maps are visual representations of real-world spatial information using symbols.
+• Most map symbols are essentially variations of dots, lines and polygons.
+• It is common to find all three symbols on a single map.
+  ◦ Dots are typically used to represent discrete features such as a tree or location of a shop.
+  ◦ Lines are typically used to present roads or other continuous features.
+  ◦ Polygons are typically used to represent boundaries such as parks or schools.
+• Maps consist of essential elements such as title, date, orientation, scale, legend, author and source(s).
+  ◦ Title provides some detail about the map's content which could include the year and the data source.
+  ◦ Orientation is usually aligned with the compass arrow pointing in the direction of North.
+  ◦ Scale is provided to help readers understand the map's relative size and distance.
+  ◦ Legends, aside from explaining the symbols used, may contain additional details such as the source of the data or the date the data were collected.
+  ◦ Including the author, source(s) of the mapping data and the biases inherent in them makes it possible for readers to gauge the reliability of the information and to explore the data further if necessary.`
+    };
+
+    /**
+     * ============================================================================
+     * 2. 內建 90+ 組高中核心 + 地理／學術課本單字家族字典
+     *    動詞包含四態：[原形, 過去式, 過去分詞, 現在分詞]
+     * ============================================================================
+     */
+    const CORE_DICTIONARY = {
+      // --- 地理與地圖課本核心字彙 ---
+      represent: {
+        level: 3, phonetic: "/ˌreprɪˈzent/", zh: "代表；象徵；描繪",
+        verbForms: ["represent", "represented", "represented", "representing"],
+        family: { v: ["represent"], n: ["representation", "representative"], adj: ["representative"], adv: [] },
+        grammar: ["be used to represent N（用來代表／表示……）", "a visual representation of N（……的視覺呈現）"]
+      },
+      visual: {
+        level: 4, phonetic: "/ˈvɪʒuəl/", zh: "視覺的；看得見的",
+        verbForms: ["visualize", "visualized", "visualized", "visualizing"],
+        family: { v: ["visualize"], n: ["vision", "visualization"], adj: ["visual", "visible"], adv: ["visually"] },
+        grammar: ["visual representation（視覺呈現）", "visual aids（視覺輔助教材）"]
+      },
+      spatial: {
+        level: 5, phonetic: "/ˈspeɪʃəl/", zh: "空間的；佔空間的",
+        verbForms: null,
+        family: { v: [], n: ["space"], adj: ["spatial", "spacious"], adv: ["spatially"] },
+        grammar: ["spatial information / awareness（空間資訊／空間意識）"]
+      },
+      information: {
+        level: 2, phonetic: "/ˌɪnfərˈmeɪʃən/", zh: "資訊；情報；消息（不可數）",
+        verbForms: ["inform", "informed", "informed", "informing"],
+        family: { v: ["inform"], n: ["information"], adj: ["informative", "informed"], adv: [] },
+        grammar: ["不可數名詞：a piece of information（一則資訊）", "inform sb. of sth.（通知某人某事）"]
+      },
+      symbol: {
+        level: 3, phonetic: "/ˈsɪmbəl/", zh: "符號；象徵",
+        verbForms: ["symbolize", "symbolized", "symbolized", "symbolizing"],
+        family: { v: ["symbolize"], n: ["symbol", "symbolism"], adj: ["symbolic"], adv: ["symbolically"] },
+        grammar: ["a symbol of N（……的象徵）", "map symbols（地圖圖例符號）"]
+      },
+      essential: {
+        level: 4, phonetic: "/ɪˈsenʃəl/", zh: "必要的；本質的；極重要的",
+        verbForms: null,
+        family: { v: [], n: ["essence"], adj: ["essential"], adv: ["essentially"] },
+        grammar: ["be essential to/for N（對……不可或缺）", "It is essential that S (should) V（……是必要的）"]
+      },
+      variation: {
+        level: 4, phonetic: "/ˌveriˈeɪʃən/", zh: "變化；變體；差異",
+        verbForms: ["vary", "varied", "varied", "varying"],
+        family: { v: ["vary"], n: ["variation", "variety"], adj: ["various", "varied"], adv: ["variously"] },
+        grammar: ["variations of N（……的各種變體）", "vary from A to B（從 A 到 B 各不相同）"]
+      },
+      common: {
+        level: 2, phonetic: "/ˈkɑːmən/", zh: "常見的；共同的；普通的",
+        verbForms: null,
+        family: { v: [], n: ["commonality"], adj: ["common", "uncommon"], adv: ["commonly"] },
+        grammar: ["It is common to V（做某事很常見）", "have sth. in common（有共同點）"]
+      },
+      typical: {
+        level: 3, phonetic: "/ˈtɪpɪkəl/", zh: "典型的；代表性的；通常的",
+        verbForms: null,
+        family: { v: ["typify"], n: ["type"], adj: ["typical"], adv: ["typically"] },
+        grammar: ["be typical of N（是……的典型特徵）", "typically（通常；典型地）"]
+      },
+      discrete: {
+        level: 5, phonetic: "/dɪˈskriːt/", zh: "分離的；不連續的；離散的",
+        verbForms: null,
+        family: { v: [], n: ["discreteness"], adj: ["discrete"], adv: ["discretely"] },
+        grammar: ["discrete features（離散地物／獨立特徵）", "易混淆字：discreet（謹慎的）"]
+      },
+      feature: {
+        level: 3, phonetic: "/ˈfiːtʃər/", zh: "特徵；特色；以……為特色",
+        verbForms: ["feature", "featured", "featured", "featuring"],
+        family: { v: ["feature"], n: ["feature"], adj: [], adv: [] },
+        grammar: ["continuous features（連續性地理特徵）", "feature + N（以……為賣點／特色）"]
+      },
+      continuous: {
+        level: 3, phonetic: "/kənˈtɪnjuəs/", zh: "連續不斷的；持續的",
+        verbForms: ["continue", "continued", "continued", "continuing"],
+        family: { v: ["continue"], n: ["continuation", "continuity"], adj: ["continuous", "continual"], adv: ["continuously"] },
+        grammar: ["辨析：continuous（不間斷的）vs. continual（頻繁重複的）"]
+      },
+      boundary: {
+        level: 4, phonetic: "/ˈbaʊndəri/", zh: "邊界；分界線；範圍",
+        verbForms: null,
+        family: { v: ["bound"], n: ["boundary"], adj: ["boundless"], adv: [] },
+        grammar: ["push the boundaries（突破極限）", "national / park boundaries（國界／公園邊界）"]
+      },
+      consist: {
+        level: 3, phonetic: "/kənˈsɪst/", zh: "組成；構成；在於",
+        verbForms: ["consist", "consisted", "consisted", "consisting"],
+        family: { v: ["consist"], n: ["consistency"], adj: ["consistent"], adv: ["consistently"] },
+        grammar: ["consist of N（由……組成，絕不用被動語態！）", "consist in N（在於……）"]
+      },
+      element: {
+        level: 3, phonetic: "/ˈelɪmənt/", zh: "要素；元素；成分",
+        verbForms: null,
+        family: { v: [], n: ["element"], adj: ["elementary"], adv: [] },
+        grammar: ["essential elements（基本要素）", "an element of truth（幾分真實性）"]
+      },
+      orientation: {
+        level: 5, phonetic: "/ˌɔːriənˈteɪʃən/", zh: "方向；方位；新生訓練；定位",
+        verbForms: ["orient", "oriented", "oriented", "orienting"],
+        family: { v: ["orient", "orientate"], n: ["orientation"], adj: ["oriented"], adv: [] },
+        grammar: ["be oriented toward N（朝向……；以……為導向）"]
+      },
+      align: {
+        level: 5, phonetic: "/əˈlaɪn/", zh: "對齊；排成一線；使一致",
+        verbForms: ["align", "aligned", "aligned", "aligning"],
+        family: { v: ["align"], n: ["alignment"], adj: ["aligned"], adv: [] },
+        grammar: ["be aligned with N（與……對齊／保持一致）"]
+      },
+      relative: {
+        level: 3, phonetic: "/ˈrelətɪv/", zh: "相對的；比較的；親戚",
+        verbForms: ["relate", "related", "related", "relating"],
+        family: { v: ["relate"], n: ["relation", "relationship", "relative"], adj: ["relative", "related"], adv: ["relatively"] },
+        grammar: ["relative size and distance（相對大小與距離）", "relative to N（相對於……）"]
+      },
+      distance: {
+        level: 2, phonetic: "/ˈdɪstəns/", zh: "距離；遠方；疏遠",
+        verbForms: ["distance", "distanced", "distanced", "distancing"],
+        family: { v: ["distance"], n: ["distance"], adj: ["distant"], adv: ["distantly"] },
+        grammar: ["in the distance（在遠方）", "keep a distance from N（與……保持距離）"]
+      },
+      explain: {
+        level: 2, phonetic: "/ɪkˈspleɪn/", zh: "解釋；說明",
+        verbForms: ["explain", "explained", "explained", "explaining"],
+        family: { v: ["explain"], n: ["explanation"], adj: ["explanatory"], adv: [] },
+        grammar: ["explain sth. to sb.（向某人解釋某事，不可說 explain sb. sth.）"]
+      },
+      additional: {
+        level: 3, phonetic: "/əˈdɪʃənəl/", zh: "額外的；附加的",
+        verbForms: ["add", "added", "added", "adding"],
+        family: { v: ["add"], n: ["addition"], adj: ["additional"], adv: ["additionally"] },
+        grammar: ["in addition to N（除……之外還有）", "additional details（額外細節）"]
+      },
+      detail: {
+        level: 2, phonetic: "/ˈdiːteɪl/", zh: "細節；詳情；詳述",
+        verbForms: ["detail", "detailed", "detailed", "detailing"],
+        family: { v: ["detail"], n: ["detail"], adj: ["detailed"], adv: [] },
+        grammar: ["in detail（詳細地）", "go into detail（詳述）"]
+      },
+      collect: {
+        level: 2, phonetic: "/kəˈlekt/", zh: "收集；蒐集；領取",
+        verbForms: ["collect", "collected", "collected", "collecting"],
+        family: { v: ["collect"], n: ["collection", "collector"], adj: ["collective"], adv: ["collectively"] },
+        grammar: ["collect data（蒐集資料）", "a collection of N（一批……的收藏）"]
+      },
+      include: {
+        level: 2, phonetic: "/ɪnˈkluːd/", zh: "包含；包括",
+        verbForms: ["include", "included", "included", "including"],
+        family: { v: ["include"], n: ["inclusion"], adj: ["inclusive"], adv: [] },
+        grammar: ["including + N（介系詞用法：包含……）", "N + included（包含在內）"]
+      },
+      inherent: {
+        level: 5, phonetic: "/ɪnˈhɪrənt/", zh: "固有的；內在的；天生的",
+        verbForms: null,
+        family: { v: [], n: [], adj: ["inherent"], adv: ["inherently"] },
+        grammar: ["be inherent in N（內在於……；為……所固有）"]
+      },
+      gauge: {
+        level: 5, phonetic: "/ɡeɪdʒ/", zh: "評估；測量；計量器",
+        verbForms: ["gauge", "gauged", "gauged", "gauging"],
+        family: { v: ["gauge"], n: ["gauge"], adj: [], adv: [] },
+        grammar: ["gauge the reliability of N（評估……的可靠性）"]
+      },
+      reliability: {
+        level: 4, phonetic: "/rɪˌlaɪəˈbɪləti/", zh: "可靠性；可信度",
+        verbForms: ["rely", "relied", "relied", "relying"],
+        family: { v: ["rely"], n: ["reliability", "reliance"], adj: ["reliable", "unreliable"], adv: ["reliably"] },
+        grammar: ["rely on/upon N（依賴……，= depend on）"]
+      },
+      explore: {
+        level: 3, phonetic: "/ɪkˈsplɔːr/", zh: "探索；探究；探險",
+        verbForms: ["explore", "explored", "explored", "exploring"],
+        family: { v: ["explore"], n: ["exploration", "explorer"], adj: ["exploratory"], adv: [] },
+        grammar: ["explore the data further（進一步探究資料）"]
+      },
+      necessary: {
+        level: 2, phonetic: "/ˈnesəseri/", zh: "必要的；必需的",
+        verbForms: null,
+        family: { v: ["necessitate"], n: ["necessity"], adj: ["necessary", "unnecessary"], adv: ["necessarily"] },
+        grammar: ["if necessary（如果必要的話）", "not necessarily（未必；不一定）"]
+      },
+      present: {
+        level: 2, phonetic: "/prɪˈzent/", zh: "呈現；提出；目前的；禮物",
+        verbForms: ["present", "presented", "presented", "presenting"],
+        family: { v: ["present"], n: ["presentation", "presence"], adj: ["present"], adv: ["presently"] },
+        grammar: ["present findings（呈現研究發現）", "at present（目前）"]
+      },
+      finding: {
+        level: 4, phonetic: "/ˈfaɪndɪŋ/", zh: "研究發現；調查結果（常用複數）",
+        verbForms: ["find", "found", "found", "finding"],
+        family: { v: ["find"], n: ["finding"], adj: [], adv: [] },
+        grammar: ["research findings（研究發現）", "find it + adj. + to V（發現做某事是……的）"]
+      },
+      location: {
+        level: 3, phonetic: "/loʊˈkeɪʃən/", zh: "位置；地點；場所",
+        verbForms: ["locate", "located", "located", "locating"],
+        family: { v: ["locate"], n: ["location"], adj: ["local"], adv: ["locally"] },
+        grammar: ["be located in/at N（位於……）"]
+      },
+      content: {
+        level: 3, phonetic: "/ˈkɑːntent/", zh: "內容；目錄；滿足的",
+        verbForms: null,
+        family: { v: [], n: ["content", "contentment"], adj: ["content"], adv: [] },
+        grammar: ["be content with N（對……感到滿足）", "table of contents（目錄）"]
+      },
+      source: {
+        level: 3, phonetic: "/sɔːrs/", zh: "來源；出處；源頭",
+        verbForms: ["source", "sourced", "sourced", "sourcing"],
+        family: { v: ["source"], n: ["source", "resource"], adj: ["resourceful"], adv: [] },
+        grammar: ["data source（資料來源）", "a reliable source of information（可靠的消息來源）"]
+      },
+      bias: {
+        level: 5, phonetic: "/ˈbaɪəs/", zh: "偏見；偏差；使有偏見",
+        verbForms: ["bias", "biased", "biased", "biasing"],
+        family: { v: ["bias"], n: ["bias"], adj: ["biased", "unbiased"], adv: [] },
+        grammar: ["be biased against/toward N（對……有偏見／偏向）"]
+      },
+      contain: {
+        level: 3, phonetic: "/kənˈteɪn/", zh: "包含；容納；抑制",
+        verbForms: ["contain", "contained", "contained", "containing"],
+        family: { v: ["contain"], n: ["container", "containment"], adj: [], adv: [] },
+        grammar: ["contain additional details（包含額外細節）", "contain oneself（克制自己）"]
+      },
+      direction: {
+        level: 2, phonetic: "/dəˈrekʃən/", zh: "方向；指示；指導",
+        verbForms: ["direct", "directed", "directed", "directing"],
+        family: { v: ["direct"], n: ["direction", "director"], adj: ["direct", "indirect"], adv: ["directly"] },
+        grammar: ["in the direction of N（朝……的方向）", "follow directions（遵照指示）"]
+      },
+      scale: {
+        level: 3, phonetic: "/skeɪl/", zh: "比例尺；規模；刻度；磅秤",
+        verbForms: ["scale", "scaled", "scaled", "scaling"],
+        family: { v: ["scale"], n: ["scale"], adj: ["scalable"], adv: [] },
+        grammar: ["on a large scale（大規模地）", "map scale（地圖比例尺）"]
+      },
+      understand: {
+        level: 1, phonetic: "/ˌʌndərˈstænd/", zh: "理解；明白；體諒",
+        verbForms: ["understand", "understood", "understood", "understanding"],
+        family: { v: ["understand"], n: ["understanding"], adj: ["understandable", "understanding"], adv: ["understandably"] },
+        grammar: ["make oneself understood（讓別人聽懂自己的意思）"]
+      },
+      // --- 高中必備核心單字家族 (50+ 組) ---
+      intend: {
+        level: 3, phonetic: "/ɪnˈtend/", zh: "打算；意圖",
+        verbForms: ["intend", "intended", "intended", "intending"],
+        family: { v: ["intend"], n: ["intent", "intention"], adj: ["intentional", "unintentional", "well-intentioned"], adv: ["intentionally", "unintentionally"] },
+        grammar: ["intend to V（打算做某事）", "be intended for N / to V（專為……設計）", "have no intention of V-ing（無意做某事）"]
+      },
+      determine: {
+        level: 3, phonetic: "/dɪˈtɜːrmɪn/", zh: "決定；下定決心；測定",
+        verbForms: ["determine", "determined", "determined", "determining"],
+        family: { v: ["determine"], n: ["determination"], adj: ["determined"], adv: ["determinedly"] },
+        grammar: ["be determined to V（下定決心做某事）", "determine + wh- 子句（判斷……）"]
+      },
+      affect: {
+        level: 3, phonetic: "/əˈfekt/", zh: "影響；感動",
+        verbForms: ["affect", "affected", "affected", "affecting"],
+        family: { v: ["affect"], n: ["affection", "effect"], adj: ["affectionate", "affected"], adv: ["affectionately"] },
+        grammar: ["affect + N（直接受詞）", "辨析：affect 多為動詞；effect 多為名詞（have an effect on）"]
+      },
+      effect: {
+        level: 3, phonetic: "/ɪˈfekt/", zh: "效果；影響；實施",
+        verbForms: ["effect", "effected", "effected", "effecting"],
+        family: { v: ["effect"], n: ["effect", "effectiveness"], adj: ["effective", "ineffective"], adv: ["effectively"] },
+        grammar: ["have a significant effect on N（對……有顯著影響）", "come into effect（開始生效）"]
+      },
+      significant: {
+        level: 4, phonetic: "/sɪɡˈnɪfɪkənt/", zh: "重大的；顯著的；有意義的",
+        verbForms: ["signify", "signified", "signified", "signifying"],
+        family: { v: ["signify"], n: ["significance"], adj: ["significant", "insignificant"], adv: ["significantly"] },
+        grammar: ["play a significant role in N（在……扮演重要角色）", "be of great significance（極具重要性）"]
+      },
+      achieve: {
+        level: 3, phonetic: "/əˈtʃiːv/", zh: "達成；實現；獲得",
+        verbForms: ["achieve", "achieved", "achieved", "achieving"],
+        family: { v: ["achieve"], n: ["achievement"], adj: ["achievable"], adv: [] },
+        grammar: ["achieve a goal / success（達成目標／成功）", "a sense of achievement（成就感）"]
+      },
+      develop: {
+        level: 3, phonetic: "/dɪˈveləp/", zh: "發展；開發；養成",
+        verbForms: ["develop", "developed", "developed", "developing"],
+        family: { v: ["develop"], n: ["development", "developer"], adj: ["developed", "developing"], adv: [] },
+        grammar: ["develop a habit of V-ing（養成……習慣）", "developing vs. developed countries"]
+      },
+      sustain: {
+        level: 4, phonetic: "/səˈsteɪn/", zh: "維持；支撐；承受",
+        verbForms: ["sustain", "sustained", "sustained", "sustaining"],
+        family: { v: ["sustain"], n: ["sustainability", "sustenance"], adj: ["sustainable", "unsustainable"], adv: ["sustainably"] },
+        grammar: ["sustainable development（永續發展）", "sustain a loss / injury（遭受損失／傷害）"]
+      },
+      encourage: {
+        level: 3, phonetic: "/ɪnˈkɜːrɪdʒ/", zh: "鼓勵；促進",
+        verbForms: ["encourage", "encouraged", "encouraged", "encouraging"],
+        family: { v: ["encourage", "discourage"], n: ["encouragement", "courage"], adj: ["encouraging", "encouraged"], adv: ["encouragingly"] },
+        grammar: ["encourage sb. to V（鼓勵某人做某事）", "discourage sb. from V-ing（勸阻某人做某事）"]
+      },
+      challenge: {
+        level: 3, phonetic: "/ˈtʃælɪndʒ/", zh: "挑戰；質疑",
+        verbForms: ["challenge", "challenged", "challenged", "challenging"],
+        family: { v: ["challenge"], n: ["challenge", "challenger"], adj: ["challenging"], adv: [] },
+        grammar: ["pose a challenge to N（對……構成挑戰）", "overcome a challenge（克服挑戰）"]
+      },
+      establish: {
+        level: 4, phonetic: "/ɪˈstæblɪʃ/", zh: "建立；設立；確立",
+        verbForms: ["establish", "established", "established", "establishing"],
+        family: { v: ["establish"], n: ["establishment"], adj: ["established"], adv: [] },
+        grammar: ["establish a relationship / reputation（建立關係／聲譽）"]
+      },
+      transform: {
+        level: 4, phonetic: "/trænsˈfɔːrm/", zh: "轉變；徹底改變",
+        verbForms: ["transform", "transformed", "transformed", "transforming"],
+        family: { v: ["transform"], n: ["transformation"], adj: ["transformative"], adv: [] },
+        grammar: ["transform A into B（把 A 徹底轉變為 B）"]
+      },
+      adapt: {
+        level: 4, phonetic: "/əˈdæpt/", zh: "適應；改編",
+        verbForms: ["adapt", "adapted", "adapted", "adapting"],
+        family: { v: ["adapt"], n: ["adaptation", "adaptability"], adj: ["adaptable"], adv: [] },
+        grammar: ["adapt (oneself) to N / V-ing（適應……）", "be adapted from N（改編自……）"]
+      },
+      innovate: {
+        level: 4, phonetic: "/ˈɪnəveɪt/", zh: "創新；改革",
+        verbForms: ["innovate", "innovated", "innovated", "innovating"],
+        family: { v: ["innovate"], n: ["innovation", "innovator"], adj: ["innovative"], adv: ["innovatively"] },
+        grammar: ["technological innovation（科技創新）"]
+      },
+      consume: {
+        level: 4, phonetic: "/kənˈsuːm/", zh: "消耗；消費；吃喝",
+        verbForms: ["consume", "consumed", "consumed", "consuming"],
+        family: { v: ["consume"], n: ["consumption", "consumer"], adj: ["time-consuming"], adv: [] },
+        grammar: ["energy consumption（能源消耗）"]
+      },
+      environment: {
+        level: 3, phonetic: "/ɪnˈvaɪrənmənt/", zh: "環境；自然環境",
+        verbForms: null,
+        family: { v: [], n: ["environment", "environmentalist"], adj: ["environmental"], adv: ["environmentally"] },
+        grammar: ["environmentally friendly（環保的）"]
+      },
+      economy: {
+        level: 3, phonetic: "/ɪˈkɑːnəmi/", zh: "經濟；節約",
+        verbForms: ["economize", "economized", "economized", "economizing"],
+        family: { v: ["economize"], n: ["economy", "economist", "economics"], adj: ["economic", "economical"], adv: ["economically"] },
+        grammar: ["辨析：economic（經濟上的）vs. economical（節省的；划算的）"]
+      },
+      reduce: {
+        level: 3, phonetic: "/rɪˈduːs/", zh: "減少；降低",
+        verbForms: ["reduce", "reduced", "reduced", "reducing"],
+        family: { v: ["reduce"], n: ["reduction"], adj: ["reduced"], adv: [] },
+        grammar: ["reduce A to B（將 A 減少至 B）"]
+      },
+      increase: {
+        level: 3, phonetic: "/ɪnˈkriːs/", zh: "增加；提高",
+        verbForms: ["increase", "increased", "increased", "increasing"],
+        family: { v: ["increase"], n: ["increase"], adj: ["increasing"], adv: ["increasingly"] },
+        grammar: ["increase by + 幅度（增加了……）", "on the increase（正在增加中）"]
+      },
+      provide: {
+        level: 3, phonetic: "/prəˈvaɪd/", zh: "提供；供應",
+        verbForms: ["provide", "provided", "provided", "providing"],
+        family: { v: ["provide"], n: ["provision", "provider"], adj: [], adv: [] },
+        grammar: ["provide sb. with sth. = provide sth. for sb.（提供某人某物）"]
+      },
+      require: {
+        level: 3, phonetic: "/rɪˈkwaɪər/", zh: "需要；要求",
+        verbForms: ["require", "required", "required", "requiring"],
+        family: { v: ["require"], n: ["requirement"], adj: ["required"], adv: [] },
+        grammar: ["require sb. to V（要求某人做某事）", "require that S (should) V"]
+      },
+      suggest: {
+        level: 3, phonetic: "/səˈdʒest/", zh: "建議；暗示",
+        verbForms: ["suggest", "suggested", "suggested", "suggesting"],
+        family: { v: ["suggest"], n: ["suggestion"], adj: ["suggestive"], adv: [] },
+        grammar: ["suggest V-ing（建議做某事，不可接 to V）"]
+      },
+      consider: {
+        level: 3, phonetic: "/kənˈsɪdər/", zh: "考慮；認為",
+        verbForms: ["consider", "considered", "considered", "considering"],
+        family: { v: ["consider"], n: ["consideration"], adj: ["considerable", "considerate"], adv: ["considerably"] },
+        grammar: ["consider V-ing（考慮做某事）", "take N into consideration（納入考量）"]
+      },
+      create: {
+        level: 3, phonetic: "/kriˈeɪt/", zh: "創造；引起",
+        verbForms: ["create", "created", "created", "creating"],
+        family: { v: ["create"], n: ["creation", "creativity", "creator"], adj: ["creative"], adv: ["creatively"] },
+        grammar: ["create opportunities（創造機會）"]
+      },
+      produce: {
+        level: 3, phonetic: "/prəˈduːs/", zh: "生產；製造；農產品",
+        verbForms: ["produce", "produced", "produced", "producing"],
+        family: { v: ["produce"], n: ["product", "production", "productivity", "producer"], adj: ["productive"], adv: ["productively"] },
+        grammar: ["mass production（大量生產）"]
+      },
+      protect: {
+        level: 3, phonetic: "/prəˈtekt/", zh: "保護；防護",
+        verbForms: ["protect", "protected", "protected", "protecting"],
+        family: { v: ["protect"], n: ["protection"], adj: ["protective"], adv: ["protectively"] },
+        grammar: ["protect A from/against B（保護 A 免於 B）"]
+      },
+      improve: {
+        level: 3, phonetic: "/ɪmˈpruːv/", zh: "改善；進步",
+        verbForms: ["improve", "improved", "improved", "improving"],
+        family: { v: ["improve"], n: ["improvement"], adj: ["improved"], adv: [] },
+        grammar: ["room for improvement（進步空間）"]
+      },
+      maintain: {
+        level: 4, phonetic: "/meɪnˈteɪn/", zh: "維持；保養；主張",
+        verbForms: ["maintain", "maintained", "maintained", "maintaining"],
+        family: { v: ["maintain"], n: ["maintenance"], adj: [], adv: [] },
+        grammar: ["maintain a balance between A and B（維持平衡）"]
+      },
+      participate: {
+        level: 4, phonetic: "/pɑːrˈtɪsɪpeɪt/", zh: "參與；參加",
+        verbForms: ["participate", "participated", "participated", "participating"],
+        family: { v: ["participate"], n: ["participation", "participant"], adj: [], adv: [] },
+        grammar: ["participate in N（參與……，= take part in）"]
+      },
+      recognize: {
+        level: 3, phonetic: "/ˈrekəɡnaɪz/", zh: "認出；承認；認可",
+        verbForms: ["recognize", "recognized", "recognized", "recognizing"],
+        family: { v: ["recognize"], n: ["recognition"], adj: ["recognizable"], adv: [] },
+        grammar: ["be recognized as N（被公認為……）"]
+      },
+      contribute: {
+        level: 4, phonetic: "/kənˈtrɪbjuːt/", zh: "貢獻；促成；投稿",
+        verbForms: ["contribute", "contributed", "contributed", "contributing"],
+        family: { v: ["contribute"], n: ["contribution", "contributor"], adj: [], adv: [] },
+        grammar: ["contribute to N / V-ing（對……有貢獻；促成……）"]
+      },
+      implement: {
+        level: 5, phonetic: "/ˈɪmplɪment/", zh: "實施；執行",
+        verbForms: ["implement", "implemented", "implemented", "implementing"],
+        family: { v: ["implement"], n: ["implementation"], adj: [], adv: [] },
+        grammar: ["implement a policy / plan（實施政策／計畫）"]
+      },
+      promote: {
+        level: 4, phonetic: "/prəˈmoʊt/", zh: "促進；推廣；晉升",
+        verbForms: ["promote", "promoted", "promoted", "promoting"],
+        family: { v: ["promote"], n: ["promotion"], adj: ["promotional"], adv: [] },
+        grammar: ["promote awareness of N（提升對……的意識）"]
+      },
+      benefit: {
+        level: 3, phonetic: "/ˈbenɪfɪt/", zh: "益處；使受益",
+        verbForms: ["benefit", "benefited", "benefited", "benefiting"],
+        family: { v: ["benefit"], n: ["benefit"], adj: ["beneficial"], adv: ["beneficially"] },
+        grammar: ["benefit from N（從……受益）", "be beneficial to N（對……有益）"]
+      },
+      compare: {
+        level: 3, phonetic: "/kəmˈper/", zh: "比較；比喻",
+        verbForms: ["compare", "compared", "compared", "comparing"],
+        family: { v: ["compare"], n: ["comparison"], adj: ["comparative", "comparable"], adv: ["comparatively"] },
+        grammar: ["compare A with B（比較 A 與 B）", "in comparison with N（與……相比）"]
+      },
+      connect: {
+        level: 3, phonetic: "/kəˈnekt/", zh: "連接；聯繫",
+        verbForms: ["connect", "connected", "connected", "connecting"],
+        family: { v: ["connect"], n: ["connection"], adj: ["connected"], adv: [] },
+        grammar: ["connect A to/with B（將 A 與 B 連接）"]
+      },
+      decide: {
+        level: 2, phonetic: "/dɪˈsaɪd/", zh: "決定",
+        verbForms: ["decide", "decided", "decided", "deciding"],
+        family: { v: ["decide"], n: ["decision"], adj: ["decisive", "indecisive"], adv: ["decisively"] },
+        grammar: ["decide to V（決定做某事）", "make a decision（做決定）"]
+      },
+      express: {
+        level: 3, phonetic: "/ɪkˈspres/", zh: "表達；快遞",
+        verbForms: ["express", "expressed", "expressed", "expressing"],
+        family: { v: ["express"], n: ["expression"], adj: ["expressive"], adv: ["expressively"] },
+        grammar: ["express oneself（表達自己）", "beyond expression（難以言喻）"]
+      },
+      imagine: {
+        level: 2, phonetic: "/ɪˈmædʒɪn/", zh: "想像；設想",
+        verbForms: ["imagine", "imagined", "imagined", "imagining"],
+        family: { v: ["imagine"], n: ["imagination"], adj: ["imaginative", "imaginary", "imaginable"], adv: ["imaginatively"] },
+        grammar: ["imagine V-ing（想像做某事）"]
+      },
+      organize: {
+        level: 3, phonetic: "/ˈɔːrɡənaɪz/", zh: "組織；籌辦；整理",
+        verbForms: ["organize", "organized", "organized", "organizing"],
+        family: { v: ["organize"], n: ["organization", "organizer"], adj: ["organized"], adv: [] },
+        grammar: ["well-organized（井然有序的）"]
+      },
+      prepare: {
+        level: 2, phonetic: "/prɪˈper/", zh: "準備；預備",
+        verbForms: ["prepare", "prepared", "prepared", "preparing"],
+        family: { v: ["prepare"], n: ["preparation"], adj: ["prepared"], adv: [] },
+        grammar: ["prepare for N（為……做準備）"]
+      },
+      prevent: {
+        level: 3, phonetic: "/prɪˈvent/", zh: "預防；阻止",
+        verbForms: ["prevent", "prevented", "prevented", "preventing"],
+        family: { v: ["prevent"], n: ["prevention"], adj: ["preventive", "preventable"], adv: [] },
+        grammar: ["prevent sb. from V-ing（阻止某人做某事）"]
+      },
+      react: {
+        level: 3, phonetic: "/riˈækt/", zh: "反應；起化學反應",
+        verbForms: ["react", "reacted", "reacted", "reacting"],
+        family: { v: ["react"], n: ["reaction"], adj: ["reactive"], adv: [] },
+        grammar: ["react to N（對……做出反應）"]
+      },
+      reflect: {
+        level: 4, phonetic: "/rɪˈflekt/", zh: "反映；反射；省思",
+        verbForms: ["reflect", "reflected", "reflected", "reflecting"],
+        family: { v: ["reflect"], n: ["reflection"], adj: ["reflective"], adv: [] },
+        grammar: ["reflect on/upon N（深思／反省……）"]
+      },
+      respond: {
+        level: 3, phonetic: "/rɪˈspɑːnd/", zh: "回應；答覆",
+        verbForms: ["respond", "responded", "responded", "responding"],
+        family: { v: ["respond"], n: ["response"], adj: ["responsive"], adv: [] },
+        grammar: ["respond to N（回應……）", "in response to N（作為對……的回應）"]
+      },
+      solve: {
+        level: 3, phonetic: "/sɑːlv/", zh: "解決；解答",
+        verbForms: ["solve", "solved", "solved", "solving"],
+        family: { v: ["solve"], n: ["solution"], adj: ["solvable"], adv: [] },
+        grammar: ["a solution to N（……的解決方案）"]
+      },
+      succeed: {
+        level: 3, phonetic: "/səkˈsiːd/", zh: "成功；繼承",
+        verbForms: ["succeed", "succeeded", "succeeded", "succeeding"],
+        family: { v: ["succeed"], n: ["success"], adj: ["successful"], adv: ["successfully"] },
+        grammar: ["succeed in V-ing（成功做到某事）"]
+      },
+      support: {
+        level: 3, phonetic: "/səˈpɔːrt/", zh: "支持；支撐；撫養",
+        verbForms: ["support", "supported", "supported", "supporting"],
+        family: { v: ["support"], n: ["support", "supporter"], adj: ["supportive"], adv: [] },
+        grammar: ["in support of N（支持……）"]
+      },
+      value: {
+        level: 3, phonetic: "/ˈvæljuː/", zh: "價值；重視",
+        verbForms: ["value", "valued", "valued", "valuing"],
+        family: { v: ["value"], n: ["value"], adj: ["valuable", "invaluable", "valueless"], adv: [] },
+        grammar: ["辨析：invaluable（無價的）vs. valueless（毫無價值的）"]
+      },
+      apply: {
+        level: 3, phonetic: "/əˈplaɪ/", zh: "申請；應用；適用",
+        verbForms: ["apply", "applied", "applied", "applying"],
+        family: { v: ["apply"], n: ["application", "applicant"], adj: ["applicable"], adv: [] },
+        grammar: ["apply for N（申請……）", "apply A to B（將 A 應用於 B）"]
+      },
+      attract: {
+        level: 3, phonetic: "/əˈtrækt/", zh: "吸引；引起注意",
+        verbForms: ["attract", "attracted", "attracted", "attracting"],
+        family: { v: ["attract"], n: ["attraction"], adj: ["attractive"], adv: ["attractively"] },
+        grammar: ["be attracted to N（被……吸引）"]
+      },
+      compete: {
+        level: 3, phonetic: "/kəmˈpiːt/", zh: "競爭；比賽",
+        verbForms: ["compete", "competed", "competed", "competing"],
+        family: { v: ["compete"], n: ["competition", "competitor"], adj: ["competitive"], adv: ["competitively"] },
+        grammar: ["compete with sb. for sth.（與某人競爭某物）"]
+      },
+      construct: {
+        level: 4, phonetic: "/kənˈstrʌkt/", zh: "建造；建構",
+        verbForms: ["construct", "constructed", "constructed", "constructing"],
+        family: { v: ["construct"], n: ["construction"], adj: ["constructive"], adv: ["constructively"] },
+        grammar: ["under construction（施工中）"]
+      },
+      educate: {
+        level: 3, phonetic: "/ˈedʒukeɪt/", zh: "教育；培養",
+        verbForms: ["educate", "educated", "educated", "educating"],
+        family: { v: ["educate"], n: ["education", "educator"], adj: ["educational", "educated"], adv: ["educationally"] },
+        grammar: ["higher education（高等教育）"]
+      },
+      preserve: {
+        level: 4, phonetic: "/prɪˈzɜːrv/", zh: "保存；維護；保護",
+        verbForms: ["preserve", "preserved", "preserved", "preserving"],
+        family: { v: ["preserve"], n: ["preservation", "preservative"], adj: ["well-preserved"], adv: [] },
+        grammar: ["preserve natural resources（保護自然資源）"]
+      }
+    };
+
+    // 自動建立反向索引（任何三態、複數或詞類衍生字都能精準對回主字族）
+    const REVERSE_INDEX = {};
+    (function buildReverseIndex() {
+      for (const [key, entry] of Object.entries(CORE_DICTIONARY)) {
+        REVERSE_INDEX[key.toLowerCase()] = key;
+        if (entry.verbForms) {
+          entry.verbForms.forEach(w => {
+            const lw = w.toLowerCase();
+            REVERSE_INDEX[lw] = key;
+            REVERSE_INDEX[lw + "s"] = key;
+            REVERSE_INDEX[lw + "es"] = key;
+          });
+        }
+        if (entry.family) {
+          Object.values(entry.family).flat().forEach(w => {
+            const lw = w.toLowerCase();
+            REVERSE_INDEX[lw] = key;
+            REVERSE_INDEX[lw + "s"] = key;
+            REVERSE_INDEX[lw + "es"] = key;
+            if (lw.endsWith("y")) REVERSE_INDEX[lw.slice(0, -1) + "ies"] = key;
+          });
+        }
+      }
+    })();
+
+    const STOP_WORDS = new Set([
+      "the","a","an","is","are","was","were","be","been","being",
+      "have","has","had","do","does","did","of","in","on","at","to",
+      "for","with","by","from","that","this","these","those","it",
+      "its","they","them","their","we","us","our","you","your","he",
+      "him","his","she","her","and","or","but","as","if","will","would",
+      "can","could","should","may","might","must","not","no","so","than",
+      "into","out","up","down","about","over","after","before","between",
+      "through","during","without","within","along","across","behind",
+      "beyond","plus","except","very","more","most","less","much","many",
+      "some","any","each","every","all","both","few","other","such","only",
+      "also","just","still","even","far","because","although","though","while",
+      "when","where","who","which","what","how","there","here","then","used"
+    ]);
+
+    /**
+     * ============================================================================
+     * 3. 狀態管理與本機儲存
+     * ============================================================================
+     */
+    const STORAGE_KEY_SAVED = "lexiflow_saved_words_v1";
+    const STORAGE_KEY_WORKER = "lexiflow_worker_url_v1";
+    const STORAGE_KEY_TRANS = "lexiflow_zh_trans_v1";
+
+    const state = {
+      title: SAMPLE_ARTICLE.title,
+      rawText: SAMPLE_ARTICLE.text,
+      sentences: [],
+      fontSize: "md",
+      speechRate: 1.0,
+      showPos: true,
+      allZhVisible: false,
+      savedWords: loadJsonStorage(STORAGE_KEY_SAVED, {}),
+      zhCache: loadJsonStorage(STORAGE_KEY_TRANS, {}),
+      onlineDictCache: {},
+      currentCard: null,
+      clearConfirmPending: false,
+      // OCR 裁切狀態
+      ocrImage: null,
+      crop: { top: 0, bottom: 100, left: 0, right: 100 }
+    };
+
+    function loadJsonStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function saveJsonStorage(key, obj) {
+      try {
+        localStorage.setItem(key, JSON.stringify(obj));
+      } catch (e) {
+        console.warn("localStorage 寫入失敗", e);
+      }
+    }
+
+    function persistSavedWords() {
+      saveJsonStorage(STORAGE_KEY_SAVED, state.savedWords);
+      document.getElementById("saved-count-badge").textContent = Object.keys(state.savedWords).length;
+      document.querySelectorAll(".word-token").forEach(el => {
+        el.classList.toggle("is-saved", Boolean(state.savedWords[el.dataset.lemma]));
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 4. 工具函式：Toast、朗讀、HTML 轉義
+     * ============================================================================
+     */
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById("toast-box");
+      document.getElementById("toast-msg").textContent = msg;
+      box.classList.remove("opacity-0");
+      box.classList.add("opacity-100");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.remove("opacity-100");
+        box.classList.add("opacity-0");
+      }, 2400);
+    }
+
+    function speakText(text) {
+      if (!("speechSynthesis" in window)) {
+        showToast("此瀏覽器不支援語音朗讀功能");
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "en-US";
+      utter.rate = state.speechRate;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    /**
+     * ============================================================================
+     * 5. Upgrade 1 & 2B: 項目符號雜訊清理 + 嚴格逐句斷行引擎 (Safari 安全)
+     * ============================================================================
+     */
+    const ABBREVIATIONS = [
+      "Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "Sr.", "Jr.", "St.", "vs.", "etc.",
+      "e.g.", "i.e.", "Fig.", "No.", "Vol.", "Ch.", "p.", "pp.", "U.S.", "U.K.",
+      "U.N.", "a.m.", "p.m.", "Jan.", "Feb.", "Mar.", "Apr.", "Aug.", "Sept.",
+      "Oct.", "Nov.", "Dec."
+    ];
+
+    // 正規表達式後處理防線（同時適用於 OCR 與手動貼上文字）
+    function sanitizeBulletArtifacts(rawText) {
+      let text = String(rawText || "").replace(/\r\n/g, "\n");
+
+      // 1. 修復斷行連字號 (inten-\ntional -> intentional)
+      text = text.replace(/([A-Za-z])-\s*\n\s*([A-Za-z])/g, "$1$2");
+
+      // 2. 句尾標點後若接著 OCR 誤判的項目符號 (如 polygons. i e It is / map. o Dots are)，強制換行並移除雜訊
+      text = text.replace(
+        /([.?!]["')\]”’]*)\s*(?:[•◦○●▪▫■□»«>+*–—=~·°|®©¢]+|(?:i\s+e|l\s+e|i\s+o|o|O|0|e|c)\s+)(?=[A-Z][a-z])/g,
+        "$1\n"
+      );
+
+      // 3. 修復句號後漏掉空白 (如 source(s).Title -> source(s). Title, polygons.It -> polygons. It)
+      text = text.replace(/([A-Za-z0-9)\]"”’])([.?!])([A-Z][a-z])/g, "$1$2 $3");
+
+      // 4. 逐行清理行首的項目符號與透頁雜訊組合 (例如 » Most..., o Dots..., i e It..., Livi La + Maps...)
+      const lines = text.split("\n").map(line => {
+        let s = line.trim();
+        if (!s) return "";
+
+        // 移除行首「1~3 個雜訊字 + 符號 (+/•/»/◦/*/°)」後接大寫單字（如 Livi La + Maps consist...）
+        s = s.replace(/^(?:[A-Za-z0-9.,']{1,6}\s+){0,3}[•◦○●▪▫■□»«>+*–—=~·°|®©¢]+\s+(?=[A-Z][a-z])/, "");
+
+        // 移除行首常見 OCR 誤判項目符號 (o, O, 0, e, c, i, l, i e, l e, i o, . e, o ., e .)
+        // 注意：絕不移除合法的大寫 "I " 或 "A "
+        s = s.replace(/^(?:i\s+e|l\s+e|i\s+o|\.\s*e|o\s*\.|e\s*\.|[oO0ecil])\s+(?=[A-Z][a-z])/, "");
+
+        // 移除行首純符號 (•, ◦, -, *, » 等)
+        s = s.replace(/^[•◦○●▪▫■□»«>+*\-–—=~·°|®©¢]+\s*/, "");
+
+        return s.trim();
+      });
+
+      return lines.filter(Boolean).join("\n");
+    }
+
+    // 嚴格一句一行斷句（不使用 lookbehind，100% 相容 iOS Safari）
+    function splitStrictSentences(rawText) {
+      let text = sanitizeBulletArtifacts(rawText);
+      if (!text) return [];
+
+      // 1. 保護合法縮寫
+      const abbrMap = [];
+      ABBREVIATIONS.forEach((abbr, idx) => {
+        const escaped = abbr.replace(/\./g, "\\.");
+        const regex = new RegExp("\\b" + escaped, "g");
+        const token = `__ABBR_${idx}__`;
+        abbrMap.push({ token, abbr });
+        text = text.replace(regex, token);
+      });
+
+      // 2. 保護小數點 (例如 3.4, 1.5)
+      text = text.replace(/(\d)\.(\d)/g, "$1__DEC__$2");
+
+      // 3. 在每一個未受保護的 [.?!]（含可選右引號/括號）後強制插入換行
+      text = text.replace(/([.?!]["')\]”’]*)[ \t]+/g, "$1\n");
+
+      // 4. 依換行切分並還原保護符號
+      const results = text
+        .split("\n")
+        .map(s => {
+          let restored = s.replace(/__DEC__/g, ".");
+          abbrMap.forEach(({ token, abbr }) => {
+            restored = restored.split(token).join(abbr);
+          });
+          return restored.replace(/\s{2,}/g, " ").trim();
+        })
+        .filter(s => s.length >= 2 && /[A-Za-z]/.test(s));
+
+      return results;
+    }
+
+    /**
+     * ============================================================================
+     * 6. Upgrade 2A: 課本照片互動裁切、局部光照均勻化與 Tesseract 行級淨化
+     * ============================================================================
+     */
+    function drawCropPreview() {
+      const img = state.ocrImage;
+      if (!img) return;
+      const canvas = document.getElementById("ocr-crop-canvas");
+      const maxPreviewW = 900;
+      const scale = img.width > maxPreviewW ? maxPreviewW / img.width : 1;
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext("2d");
+
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      // 計算裁切矩形
+      const x1 = (state.crop.left / 100) * canvas.width;
+      const x2 = (state.crop.right / 100) * canvas.width;
+      const y1 = (state.crop.top / 100) * canvas.height;
+      const y2 = (state.crop.bottom / 100) * canvas.height;
+
+      // 繪製外部半透明暗遮罩
+      ctx.fillStyle = "rgba(15, 23, 42, 0.52)";
+      ctx.fillRect(0, 0, canvas.width, y1); // 上
+      ctx.fillRect(0, y2, canvas.width, canvas.height - y2); // 下
+      ctx.fillRect(0, y1, x1, y2 - y1); // 左
+      ctx.fillRect(x2, y1, canvas.width - x2, y2 - y1); // 右
+
+      // 繪製高亮裁切框
+      ctx.strokeStyle = "#4F46E5";
+      ctx.lineWidth = Math.max(3, canvas.width * 0.005);
+      ctx.strokeRect(x1, y1, Math.max(1, x2 - x1), Math.max(1, y2 - y1));
+    }
+
+    async function loadOcrPhoto(file) {
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      try {
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+          img.src = url;
+        });
+        state.ocrImage = img;
+        resetCropSliders();
+        document.getElementById("ocr-crop-panel").classList.remove("hidden");
+        document.getElementById("ocr-progress-box").classList.add("hidden");
+        drawCropPreview();
+        showToast("已載入照片，可微調範圍後點擊「開始本機辨識」");
+      } catch {
+        showToast("無法讀取此圖片檔案");
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function resetCropSliders() {
+      state.crop = { top: 0, bottom: 100, left: 0, right: 100 };
+      document.getElementById("crop-top").value = 0;
+      document.getElementById("crop-bottom").value = 100;
+      document.getElementById("crop-left").value = 0;
+      document.getElementById("crop-right").value = 100;
+      document.getElementById("crop-top-val").textContent = "0%";
+      document.getElementById("crop-bottom-val").textContent = "100%";
+      document.getElementById("crop-left-val").textContent = "0%";
+      document.getElementById("crop-right-val").textContent = "100%";
+      drawCropPreview();
+    }
+
+    // 局部光照均勻化 + 透頁雜訊抑制
+    function buildPreprocessedCanvas() {
+      const img = state.ocrImage;
+      const workCanvas = document.getElementById("ocr-work-canvas");
+
+      const sx = Math.round((state.crop.left / 100) * img.width);
+      const sy = Math.round((state.crop.top / 100) * img.height);
+      const sw = Math.max(20, Math.round(((state.crop.right - state.crop.left) / 100) * img.width));
+      const sh = Math.max(20, Math.round(((state.crop.bottom - state.crop.top) / 100) * img.height));
+
+      const maxW = 1600;
+      const scale = sw > maxW ? maxW / sw : 1;
+      const dw = Math.round(sw * scale);
+      const dh = Math.round(sh * scale);
+
+      workCanvas.width = dw;
+      workCanvas.height = dh;
+      const ctx = workCanvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
+
+      const suppressBleed = document.getElementById("ocr-bleed-toggle").checked;
+      const imgData = ctx.getImageData(0, 0, dw, dh);
+      const d = imgData.data;
+
+      // 1. 轉灰階
+      const grayArr = new Uint8Array(dw * dh);
+      for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+        const g = Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+        grayArr[p] = g;
+        d[i] = d[i + 1] = d[i + 2] = g;
+      }
+      ctx.putImageData(imgData, 0, 0);
+
+      if (!suppressBleed) {
+        return workCanvas;
+      }
+
+      // 2. 估算局部紙張背景（縮小至 1/24 再平滑放大，快速模擬大範圍低通濾波）
+      const bgSmall = document.createElement("canvas");
+      bgSmall.width = Math.max(8, Math.round(dw / 24));
+      bgSmall.height = Math.max(8, Math.round(dh / 24));
+      const bgSmallCtx = bgSmall.getContext("2d");
+      bgSmallCtx.imageSmoothingEnabled = true;
+      bgSmallCtx.drawImage(workCanvas, 0, 0, bgSmall.width, bgSmall.height);
+
+      const bgFull = document.createElement("canvas");
+      bgFull.width = dw;
+      bgFull.height = dh;
+      const bgFullCtx = bgFull.getContext("2d", { willReadFrequently: true });
+      bgFullCtx.imageSmoothingEnabled = true;
+      bgFullCtx.drawImage(bgSmall, 0, 0, dw, dh);
+      const bgData = bgFullCtx.getImageData(0, 0, dw, dh).data;
+
+      // 3. 局部光照均勻化 + 柔化透頁抑制（保留字體抗鋸齒邊緣）
+      for (let i = 0, p = 0; i < d.length; i += 4, p++) {
+        const bg = Math.max(bgData[i], 20);
+        const norm = Math.min(255, (grayArr[p] / bg) * 255);
+        let out;
+        if (norm >= 188) {
+          out = 255; // 濾除淡色透頁雜訊
+        } else if (norm <= 135) {
+          out = Math.round((norm / 135) * 15); // 壓深真實印刷墨水
+        } else {
+          // 135..188 平滑線性拉伸，維持 LSTM 最佳字緣清晰度
+          out = Math.round(15 + ((norm - 135) / (188 - 135)) * 240);
+        }
+        d[i] = d[i + 1] = d[i + 2] = out;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      return workCanvas;
+    }
+
+    // 幾何與信心度感知的 Tesseract 行級清理
+    const BULLET_CHAR_REGEX = /^[•◦○●▪▫■□»«>+*\-–—=~·°|!®©¢]+$/;
+    const SHORT_BULLET_MISREAD = /^(?:o|O|0|e|c|i|l|\.|,|:|;)$/;
+    const COMMON_STARTERS = new Set(["The", "This", "That", "These", "Those", "It", "In", "On", "At", "To", "For", "Of", "By", "As", "An", "A", "I", "We", "You", "They", "He", "She", "If", "When", "While", "Although", "Because", "However", "Maps", "Most", "Dots", "Lines", "Polygons", "Title", "Scale", "Legends", "Including", "Orientation"]);
+
+    function cleanTesseractLines(lines) {
+      if (!Array.isArray(lines) || lines.length === 0) return "";
+
+      const cleanedLines = [];
+
+      for (const line of lines) {
+        const rawText = (line.text || "").trim();
+        const letters = (rawText.match(/[A-Za-z]/g) || []).length;
+        // 1. 過濾低信心度透頁雜訊行
+        if ((line.confidence || 0) < 42 || letters < 2) continue;
+
+        let words = (line.words || []).map(w => ({
+          text: (w.text || "").trim(),
+          conf: w.confidence || 0
+        })).filter(w => w.text.length > 0);
+
+        if (words.length === 0) continue;
+
+        let isBullet = false;
+
+        // 2a. 檢查前 1~4 個 token 是否出現符號 (+, •, », ◦, *, °) 後接大寫單字（如 Livi La + Maps）
+        for (let k = 0; k < Math.min(4, words.length - 1); k++) {
+          if (BULLET_CHAR_REGEX.test(words[k].text) && /^[A-Z][a-z]+/.test(words[k + 1].text)) {
+            words = words.slice(k + 1);
+            isBullet = true;
+            break;
+          }
+        }
+
+        // 2b. 檢查行首 2 個短雜訊字（如 i e It..., l e Most..., o . Dots...）
+        if (words.length >= 3 &&
+            SHORT_BULLET_MISREAD.test(words[0].text) &&
+            SHORT_BULLET_MISREAD.test(words[1].text) &&
+            /^[A-Z][a-z]+/.test(words[2].text)) {
+          words = words.slice(2);
+          isBullet = true;
+        }
+
+        // 2c. 檢查行首單一誤判字（o, O, 0, e, c, i, l），絕不誤刪大寫 I 或 A
+        if (words.length >= 2 &&
+            SHORT_BULLET_MISREAD.test(words[0].text) &&
+            words[0].text !== "I" && words[0].text !== "A" &&
+            /^[A-Z][a-z]+/.test(words[1].text)) {
+          words = words.slice(1);
+          isBullet = true;
+        }
+
+        // 2d. 檢查行首低信心度透頁鬼影字（conf < 60）後接高信心度大寫字（conf >= 72）
+        if (words.length >= 2 &&
+            words[0].conf < 60 &&
+            !COMMON_STARTERS.has(words[0].text) &&
+            words[1].conf >= 72 &&
+            /^[A-Z][a-z]{2,}/.test(words[1].text)) {
+          words = words.slice(1);
+          isBullet = true;
+        }
+
+        const lineText = words.map(w => w.text).join(" ").trim();
+        if (!lineText) continue;
+
+        const bbox = line.bbox || { y0: 0, y1: 0 };
+        cleanedLines.push({
+          text: lineText,
+          isBullet,
+          y0: bbox.y0,
+          y1: bbox.y1,
+          height: Math.max(10, bbox.y1 - bbox.y0)
+        });
+      }
+
+      // 3. 智慧合併行（句尾有標點、下一行是項目符號、或行距較大時換行）
+      let merged = "";
+      for (let i = 0; i < cleanedLines.length; i++) {
+        const cur = cleanedLines[i];
+        if (i === 0) {
+          merged = cur.text;
+          continue;
+        }
+        const prev = cleanedLines[i - 1];
+        const gap = cur.y0 - prev.y1;
+        const avgH = (prev.height + cur.height) / 2;
+        const prevEndsSentence = /[.?!]["')\]”’]*$/.test(prev.text);
+        const isLargeGap = gap > avgH * 0.75;
+
+        if (prev.text.endsWith("-") && /^[a-z]/.test(cur.text)) {
+          // 行尾連字號直接接合
+          merged = merged.slice(0, -1) + cur.text;
+        } else if (prevEndsSentence || cur.isBullet || isLargeGap) {
+          merged += "\n" + cur.text;
+        } else {
+          merged += " " + cur.text;
+        }
+      }
+
+      return merged;
+    }
+
+    async function runLocalOcr() {
+      if (!state.ocrImage) {
+        showToast("請先拍照或選取照片");
+        return;
+      }
+      if (!window.Tesseract) {
+        showToast("OCR 引擎尚在載入中，請稍候");
+        return;
+      }
+
+      const startBtn = document.getElementById("ocr-start-btn");
+      const progressBox = document.getElementById("ocr-progress-box");
+      const statusText = document.getElementById("ocr-status-text");
+      const pctText = document.getElementById("ocr-progress-pct");
+      const bar = document.getElementById("ocr-progress-bar");
+
+      startBtn.disabled = true;
+      startBtn.textContent = "⏳ 正在本機辨識中...";
+      progressBox.classList.remove("hidden");
+      statusText.textContent = "正在進行局部光照均勻化與透頁濾除...";
+      pctText.textContent = "15%";
+      bar.style.width = "15%";
+
+      try {
+        const workCanvas = buildPreprocessedCanvas();
+
+        const result = await window.Tesseract.recognize(workCanvas, "eng", {
+          logger: m => {
+            if (m.status === "recognizing text") {
+              const p = Math.round(20 + (m.progress || 0) * 78);
+              statusText.textContent = "正在本機辨識英文字元...";
+              pctText.textContent = `${p}%`;
+              bar.style.width = `${p}%`;
+            } else if (m.status) {
+              statusText.textContent = `引擎準備中：${m.status}`;
+            }
+          }
+        });
+
+        let extracted = cleanTesseractLines(result.data.lines);
+        if (!extracted) {
+          extracted = sanitizeBulletArtifacts(result.data.text || "");
+        }
+
+        statusText.textContent = "✓ 辨識完成！已自動斷句";
+        pctText.textContent = "100%";
+        bar.style.width = "100%";
+
+        if (!extracted.trim()) {
+          showToast("未偵測到清晰英文文字，請調整裁切範圍重試");
+        } else {
+          analyzeAndRenderArticle("拍照 OCR 閱讀文章", extracted, true);
+          showToast("✓ 照片辨識與斷句完成");
+        }
+      } catch (err) {
+        console.error(err);
+        statusText.textContent = "辨識發生錯誤，請重試";
+        showToast("OCR 辨識失敗");
+      } finally {
+        startBtn.disabled = false;
+        startBtn.innerHTML = "<span>🔍 開始本機辨識</span>";
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 7. Upgrade 3: 純前端免費全句繁體中文翻譯（Google Translate GTX + MyMemory 備援）
+     * ============================================================================
+     */
+    async function translateSentenceToZh(sentence) {
+      const key = sentence.trim();
+      if (state.zhCache[key]) return state.zhCache[key];
+
+      // 主要端點：Google Translate 免費 GTX 介面
+      try {
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-TW&dt=t&q=${encodeURIComponent(key)}`;
+        const res = await fetch(url);
+        if (res.ok) {
+          const data = await res.json();
+          const translated = (data[0] || []).map(part => part[0]).join("").trim();
+          if (translated) {
+            state.zhCache[key] = translated;
+            saveJsonStorage(STORAGE_KEY_TRANS, state.zhCache);
+            return translated;
+          }
+        }
+      } catch {}
+
+      // 備援端點：MyMemory API
+      try {
+        const url2 = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(key)}&langpair=en|zh-TW`;
+        const res2 = await fetch(url2);
+        if (res2.ok) {
+          const data2 = await res2.json();
+          const translated2 = (data2.responseData?.translatedText || "").trim();
+          if (translated2) {
+            state.zhCache[key] = translated2;
+            saveJsonStorage(STORAGE_KEY_TRANS, state.zhCache);
+            return translated2;
+          }
+        }
+      } catch {}
+
+      throw new Error("TRANSLATE_FAILED");
+    }
+
+    async function toggleSingleTranslation(btn, box, sentence, forceState = null) {
+      const isCurrentlyOpen = !box.classList.contains("hidden");
+      const shouldOpen = forceState !== null ? forceState : !isCurrentlyOpen;
+
+      if (!shouldOpen) {
+        box.classList.add("hidden");
+        btn.innerHTML = "譯 顯示中譯";
+        return;
+      }
+
+      box.classList.remove("hidden");
+      btn.innerHTML = "收合中譯";
+
+      if (state.zhCache[sentence]) {
+        box.innerHTML = `<span class="text-slate-700">${escapeHtml(state.zhCache[sentence])}</span>`;
+        return;
+      }
+
+      box.innerHTML = `<span class="text-slate-400 animate-pulse">翻譯中...</span>`;
+      try {
+        const zh = await translateSentenceToZh(sentence);
+        box.innerHTML = `<span class="text-slate-700">${escapeHtml(zh)}</span>`;
+      } catch {
+        box.innerHTML = `
+          <span class="text-rose-500">暫時無法取得翻譯（請確認網路連線）</span>
+          <button type="button" class="retry-zh-btn ml-2 underline text-brand font-semibold">重試</button>
+        `;
+        box.querySelector(".retry-zh-btn")?.addEventListener("click", () => {
+          toggleSingleTranslation(btn, box, sentence, true);
+        });
+      }
+    }
+
+    async function toggleAllTranslations() {
+      const btn = document.getElementById("toggle-all-zh-btn");
+      state.allZhVisible = !state.allZhVisible;
+      btn.textContent = state.allZhVisible ? "譯 全部隱藏中譯" : "譯 全部顯示中譯";
+
+      const cards = Array.from(document.querySelectorAll(".sentence-card"));
+      if (!state.allZhVisible) {
+        cards.forEach(c => {
+          c.querySelector(".zh-box")?.classList.add("hidden");
+          const tBtn = c.querySelector(".zh-toggle-btn");
+          if (tBtn) tBtn.innerHTML = "譯 顯示中譯";
+        });
+        return;
+      }
+
+      // 每批 3 句溫和請求，避免觸發限流
+      for (let i = 0; i < cards.length; i += 3) {
+        const batch = cards.slice(i, i + 3);
+        await Promise.all(batch.map(c => {
+          const tBtn = c.querySelector(".zh-toggle-btn");
+          const box = c.querySelector(".zh-box");
+          const sentence = c.dataset.sentence;
+          return toggleSingleTranslation(tBtn, box, sentence, true);
+        }));
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 8. 詞性標註與逐句卡片渲染
+     * ============================================================================
+     */
+    function normalizeWord(raw) {
+      return raw.toLowerCase().replace(/^[^a-z]+|[^a-z-]+$/g, "");
+    }
+
+    function inferPosFromEntry(cleanWord, entry) {
+      if (!entry || !entry.family) return "noun";
+      for (const [p, arr] of Object.entries(entry.family)) {
+        if (arr.some(w => w.toLowerCase() === cleanWord)) {
+          if (p === "v") return "verb";
+          if (p === "n") return "noun";
+          if (p === "adj") return "adj";
+          if (p === "adv") return "adv";
+        }
+      }
+      if (entry.verbForms && entry.verbForms.some(w => w.toLowerCase() === cleanWord)) return "verb";
+      return entry.verbForms ? "verb" : "noun";
+    }
+
+    function buildSentencePosMap(sentence) {
+      const map = {};
+      if (!window.nlp) return map;
+      try {
+        const doc = window.nlp(sentence);
+        const terms = doc.terms().json();
+        terms.forEach(item => {
+          (item.terms || []).forEach(t => {
+            const clean = normalizeWord(t.text);
+            if (!clean || STOP_WORDS.has(clean)) return;
+            const tags = t.tags || [];
+            if (tags.includes("Verb") && !tags.includes("Auxiliary") && !tags.includes("Modal")) {
+              map[clean] = "verb";
+            } else if (tags.includes("Adjective")) {
+              map[clean] = "adj";
+            } else if (tags.includes("Adverb")) {
+              map[clean] = "adv";
+            } else if (tags.includes("Noun") && !tags.includes("Pronoun")) {
+              map[clean] = "noun";
+            }
+          });
+        });
+      } catch {}
+      return map;
+    }
+
+    function getLemmaAndPos(surfaceWord, sentencePosMap) {
+      const clean = normalizeWord(surfaceWord);
+      if (!clean || clean.length <= 2 || STOP_WORDS.has(clean)) return null;
+
+      if (REVERSE_INDEX[clean]) {
+        const lemma = REVERSE_INDEX[clean];
+        const pos = sentencePosMap[clean] || inferPosFromEntry(clean, CORE_DICTIONARY[lemma]);
+        return { lemma, pos };
+      }
+
+      const pos = sentencePosMap[clean];
+      if (!pos) return null;
+
+      let lemma = clean;
+      if (window.nlp) {
+        try {
+          const doc = window.nlp(clean);
+          if (pos === "verb") {
+            const inf = doc.verbs().toInfinitive().text().trim().toLowerCase();
+            if (inf && /^[a-z-]+$/.test(inf)) lemma = inf;
+          } else if (pos === "noun") {
+            const sing = doc.nouns().toSingular().text().trim().toLowerCase();
+            if (sing && /^[a-z-]+$/.test(sing)) lemma = sing;
+          }
+        } catch {}
+      }
+
+      if (REVERSE_INDEX[lemma]) lemma = REVERSE_INDEX[lemma];
+      return { lemma, pos };
+    }
+
+    function analyzeAndRenderArticle(title, rawText, collapseSource = true) {
+      const sentences = splitStrictSentences(rawText);
+      if (sentences.length === 0) {
+        showToast("未偵測到有效英文句子，請確認輸入內容");
+        return;
+      }
+
+      state.title = (title || "").trim() || "未命名英文閱讀文章";
+      state.rawText = rawText;
+      state.sentences = sentences;
+      state.allZhVisible = false;
+
+      document.getElementById("reading-title").textContent = state.title;
+      document.getElementById("export-title-input").value = `${state.title} — 單字講義`;
+      document.getElementById("source-status-pill").textContent = `共 ${sentences.length} 句`;
+      document.getElementById("toggle-all-zh-btn").textContent = "譯 全部顯示中譯";
+      document.getElementById("inline-edit-textarea").value = sentences.join("\n");
+
+      const container = document.getElementById("reading-container");
+      container.innerHTML = "";
+
+      sentences.forEach((sentence, idx) => {
+        const posMap = buildSentencePosMap(sentence);
+        const card = document.createElement("div");
+        card.className = "sentence-card bg-white rounded-2xl p-4 sm:p-5 shadow-xs border border-slate-200/80 flex gap-3 items-start";
+        card.dataset.sentence = sentence;
+
+        // 左欄：句號與朗讀
+        const leftCol = document.createElement("div");
+        leftCol.className = "flex flex-col items-center gap-1.5 shrink-0 pt-1";
+        leftCol.innerHTML = `
+          <span class="w-6 h-6 rounded-full bg-slate-100 text-slate-500 text-xs font-bold flex items-center justify-center">${idx + 1}</span>
+          <button type="button" class="speak-sentence-btn w-7 h-7 rounded-full bg-indigo-50 hover:bg-indigo-100 text-brand text-xs flex items-center justify-center transition" title="朗讀整句">🔊</button>
+        `;
+        leftCol.querySelector(".speak-sentence-btn").addEventListener("click", () => speakText(sentence));
+
+        // 右欄：英文逐字 + 預設隱藏的中譯切換
+        const rightCol = document.createElement("div");
+        rightCol.className = "flex-1 min-w-0 space-y-2.5";
+
+        const textP = document.createElement("p");
+        textP.className = "text-slate-800 break-words";
+
+        const tokens = sentence.split(/([A-Za-z]+(?:-[A-Za-z]+)*)/g);
+        tokens.forEach(tok => {
+          if (!tok) return;
+          if (/^[A-Za-z]+(?:-[A-Za-z]+)*$/.test(tok)) {
+            const info = getLemmaAndPos(tok, posMap);
+            if (info) {
+              const span = document.createElement("span");
+              span.className = "word-token" + (state.savedWords[info.lemma] ? " is-saved" : "");
+              span.dataset.lemma = info.lemma;
+              span.dataset.pos = info.pos;
+              span.textContent = tok;
+              span.addEventListener("click", () => openWordCard(info.lemma, tok, info.pos, sentence));
+              textP.appendChild(span);
+              return;
+            }
+          }
+          textP.appendChild(document.createTextNode(tok));
+        });
+
+        // 預設隱藏的中譯按鈕與翻譯框
+        const zhWrapper = document.createElement("div");
+        zhWrapper.className = "space-y-1.5";
+        zhWrapper.innerHTML = `
+          <button type="button" class="zh-toggle-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-slate-100 hover:bg-indigo-50 text-slate-500 hover:text-brand transition">
+            譯 顯示中譯
+          </button>
+          <div class="zh-box hidden text-xs sm:text-sm bg-paper border border-slate-200/70 rounded-xl px-3 py-2 leading-relaxed"></div>
+        `;
+        const zhBtn = zhWrapper.querySelector(".zh-toggle-btn");
+        const zhBox = zhWrapper.querySelector(".zh-box");
+        zhBtn.addEventListener("click", () => toggleSingleTranslation(zhBtn, zhBox, sentence));
+
+        rightCol.appendChild(textP);
+        rightCol.appendChild(zhWrapper);
+
+        card.appendChild(leftCol);
+        card.appendChild(rightCol);
+        container.appendChild(card);
+      });
+
+      if (collapseSource) setSourcePanelOpen(false);
+    }
+
+    /**
+     * ============================================================================
+     * 9. 單字家族資訊卡片 (Bottom Sheet)
+     * ============================================================================
+     */
+    const POS_LABEL_MAP = {
+      verb: { text: "動詞 v.", cls: "bg-blue-50 text-blue-700" },
+      noun: { text: "名詞 n.", cls: "bg-emerald-50 text-emerald-700" },
+      adj:  { text: "形容詞 adj.", cls: "bg-violet-50 text-violet-700" },
+      adv:  { text: "副詞 adv.", cls: "bg-amber-50 text-amber-700" }
+    };
+
+    function inferVerbFormsWithCompromise(lemma, pos) {
+      if (pos !== "verb" || !window.nlp) return null;
+      try {
+        const conj = window.nlp(lemma).verbs().conjugate();
+        if (conj && conj[0]) {
+          const inf = conj[0].Infinitive || lemma;
+          const past = conj[0].PastTense || (lemma + "ed");
+          const pp = conj[0].Participle || past;
+          const ger = conj[0].Gerund || (lemma + "ing");
+          return [inf, past, pp, ger];
+        }
+      } catch {}
+      return null;
+    }
+
+    async function fetchOnlineWordData(lemma) {
+      if (state.onlineDictCache[lemma]) return state.onlineDictCache[lemma];
+      let phonetic = "";
+      let engDef = "";
+      const examples = [];
+
+      try {
+        const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(lemma)}`);
+        if (res.ok) {
+          const data = await res.json();
+          const first = data[0];
+          phonetic = first?.phonetic || first?.phonetics?.find(p => p.text)?.text || "";
+          (first?.meanings || []).slice(0, 2).forEach(m => {
+            const d = m.definitions?.[0];
+            if (d?.definition && !engDef) engDef = `[${m.partOfSpeech}] ${d.definition}`;
+            if (d?.example) examples.push(`例句：${d.example}`);
+          });
+        }
+      } catch {}
+
+      let zhGloss = "";
+      try {
+        zhGloss = await translateSentenceToZh(lemma);
+      } catch {}
+
+      const result = {
+        phonetic,
+        zh: zhGloss ? `${zhGloss}${engDef ? `（${engDef}）` : ""}` : (engDef || "（查無線上釋義，可於下方補充筆記）"),
+        examples
+      };
+      state.onlineDictCache[lemma] = result;
+      return result;
+    }
+
+    async function openWordCard(lemma, surface, pos, sentence) {
+      const wrapper = document.getElementById("word-sheet-wrapper");
+      const backdrop = document.getElementById("word-sheet-backdrop");
+      const panel = document.getElementById("word-sheet-panel");
+
+      wrapper.classList.remove("hidden");
+      wrapper.setAttribute("aria-hidden", "false");
+      requestAnimationFrame(() => {
+        backdrop.classList.remove("opacity-0");
+        panel.classList.remove("translate-y-full");
+      });
+
+      const core = CORE_DICTIONARY[lemma];
+      if (core) {
+        renderWordCardContent({
+          lemma, surface, pos, sentence,
+          phonetic: core.phonetic || "",
+          sourceTag: "內建高中／課本核心字庫",
+          level: core.level,
+          zh: core.zh,
+          verbForms: core.verbForms,
+          family: core.family,
+          grammar: core.grammar
+        });
+      } else {
+        const entry = {
+          lemma, surface, pos, sentence,
+          phonetic: "",
+          sourceTag: "線上字典查詢中...",
+          level: null,
+          zh: "正在查詢線上釋義與中文翻譯...",
+          verbForms: inferVerbFormsWithCompromise(lemma, pos),
+          family: { v: pos === "verb" ? [lemma] : [], n: pos === "noun" ? [lemma] : [], adj: pos === "adj" ? [lemma] : [], adv: pos === "adv" ? [lemma] : [] },
+          grammar: []
+        };
+        renderWordCardContent(entry);
+
+        const online = await fetchOnlineWordData(lemma);
+        if (state.currentCard && state.currentCard.lemma === lemma) {
+          entry.phonetic = online.phonetic;
+          entry.zh = online.zh;
+          entry.grammar = online.examples;
+          entry.sourceTag = "線上字典即時補充";
+          renderWordCardContent(entry);
+        }
+      }
+    }
+
+    function renderWordCardContent(data) {
+      state.currentCard = data;
+      const saved = state.savedWords[data.lemma];
+
+      document.getElementById("card-lemma").textContent = data.lemma;
+      document.getElementById("card-surface").textContent = data.surface;
+      document.getElementById("card-phonetic").textContent = data.phonetic || "";
+      document.getElementById("card-source-tag").textContent = data.sourceTag ? `• ${data.sourceTag}` : "";
+
+      const posMeta = POS_LABEL_MAP[data.pos] || { text: data.pos, cls: "bg-slate-100 text-slate-700" };
+      const posBadge = document.getElementById("card-pos-badge");
+      posBadge.textContent = posMeta.text;
+      posBadge.className = `px-2 py-0.5 text-xs font-semibold rounded-md ${posMeta.cls}`;
+
+      const levelBadge = document.getElementById("card-level-badge");
+      if (data.level) {
+        levelBadge.textContent = `大考 ${data.level} 級`;
+        levelBadge.classList.remove("hidden");
+      } else {
+        levelBadge.classList.add("hidden");
+      }
+
+      document.getElementById("card-zh").textContent = data.zh;
+
+      // 動詞四態表
+      const verbBox = document.getElementById("card-verb-box");
+      const verbGrid = document.getElementById("card-verb-grid");
+      if (data.verbForms && data.verbForms.length >= 3) {
+        verbBox.classList.remove("hidden");
+        const titles = ["原形 V", "過去式 V-ed", "過去分詞 V-pp", "現在分詞 V-ing"];
+        verbGrid.innerHTML = data.verbForms.map((f, i) => `
+          <div class="bg-white rounded-lg p-2 border border-blue-100">
+            <div class="text-[10px] text-slate-400">${titles[i] || ""}</div>
+            <div class="text-xs sm:text-sm font-bold text-slate-800 font-mono mt-0.5">${escapeHtml(f)}</div>
+          </div>
+        `).join("");
+      } else {
+        verbBox.classList.add("hidden");
+      }
+
+      // 詞類家族
+      const familyGrid = document.getElementById("card-family-grid");
+      familyGrid.innerHTML = "";
+      const labels = [
+        { key: "v", label: "動詞 v.", cls: "text-blue-700 bg-blue-50 border-blue-100" },
+        { key: "n", label: "名詞 n.", cls: "text-emerald-700 bg-emerald-50 border-emerald-100" },
+        { key: "adj", label: "形容詞 adj.", cls: "text-violet-700 bg-violet-50 border-violet-100" },
+        { key: "adv", label: "副詞 adv.", cls: "text-amber-700 bg-amber-50 border-amber-100" }
+      ];
+      let hasFamily = false;
+      labels.forEach(item => {
+        const list = data.family?.[item.key] || [];
+        if (list.length > 0) {
+          hasFamily = true;
+          const div = document.createElement("div");
+          div.className = `px-3 py-2 rounded-xl border text-xs ${item.cls}`;
+          div.innerHTML = `<span class="font-bold mr-1.5">${item.label}</span><span class="text-slate-800 font-medium">${escapeHtml(list.join(", "))}</span>`;
+          familyGrid.appendChild(div);
+        }
+      });
+      document.getElementById("card-family-box").classList.toggle("hidden", !hasFamily);
+
+      // 文法重點
+      const grammarList = document.getElementById("card-grammar-list");
+      grammarList.innerHTML = "";
+      if (data.grammar && data.grammar.length > 0) {
+        document.getElementById("card-grammar-box").classList.remove("hidden");
+        data.grammar.forEach(g => {
+          const li = document.createElement("li");
+          li.className = "flex items-start gap-2 bg-slate-50 px-3 py-2 rounded-lg border border-slate-100";
+          li.innerHTML = `<span class="text-brand font-bold">•</span><span>${escapeHtml(g)}</span>`;
+          grammarList.appendChild(li);
+        });
+      } else {
+        document.getElementById("card-grammar-box").classList.add("hidden");
+      }
+
+      const escapedSentence = escapeHtml(data.sentence);
+      const regex = new RegExp(`\\b(${data.surface.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})\\b`, "i");
+      document.getElementById("card-sentence").innerHTML = escapedSentence.replace(regex, '<strong class="text-brand bg-indigo-50 px-1 rounded">$1</strong>');
+
+      document.getElementById("card-note-input").value = saved?.note || "";
+      updateCardSaveButton(Boolean(saved));
+    }
+
+    function updateCardSaveButton(isSaved) {
+      const btn = document.getElementById("card-toggle-save-btn");
+      if (isSaved) {
+        btn.className = "w-full py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition bg-emerald-50 text-emerald-700 border-2 border-emerald-500 hover:bg-emerald-100";
+        btn.textContent = "已加入單字本 ✓（點擊可移除）";
+      } else {
+        btn.className = "w-full py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition bg-brand hover:bg-brand-hover text-white shadow-sm";
+        btn.textContent = "＋ 加入單字本";
+      }
+    }
+
+    function closeWordCard() {
+      const wrapper = document.getElementById("word-sheet-wrapper");
+      document.getElementById("word-sheet-backdrop").classList.add("opacity-0");
+      document.getElementById("word-sheet-panel").classList.add("translate-y-full");
+      setTimeout(() => {
+        wrapper.classList.add("hidden");
+        wrapper.setAttribute("aria-hidden", "true");
+      }, 280);
+    }
+
+    /**
+     * ============================================================================
+     * 10. A4 講義即時預覽與純前端 .docx 匯出 (docx.js 8.5.0 UMD)
+     * ============================================================================
+     */
+    function renderA4Preview() {
+      const container = document.getElementById("a4-preview");
+      const items = Object.values(state.savedWords);
+      const sheetTitle = document.getElementById("export-title-input").value.trim() || "高中英文閱讀單字講義";
+      const includeSentence = document.getElementById("opt-include-sentence").checked;
+      const includeGrammar = document.getElementById("opt-include-grammar").checked;
+      const quizMode = document.getElementById("opt-quiz-mode").checked;
+      const today = new Date().toLocaleDateString("zh-TW");
+
+      if (items.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-16 text-slate-400 space-y-2">
+            <p class="text-4xl">📝</p>
+            <p class="font-semibold text-slate-600">尚未加入任何單字</p>
+            <p class="text-xs">請回到閱讀畫面點擊英文單字，並按下「＋ 加入單字本」</p>
+          </div>
+        `;
+        return;
+      }
+
+      const rowsHtml = items.map(item => {
+        const verbStr = item.verbForms ? `<div class="text-[11px] text-blue-700 font-mono mt-1">${escapeHtml(item.verbForms.join(" - "))}</div>` : "";
+        const famParts = [];
+        if (item.family) {
+          if (item.family.v?.length) famParts.push(`<div><strong>v.</strong> ${escapeHtml(item.family.v.join(", "))}</div>`);
+          if (item.family.n?.length) famParts.push(`<div><strong>n.</strong> ${escapeHtml(item.family.n.join(", "))}</div>`);
+          if (item.family.adj?.length) famParts.push(`<div><strong>adj.</strong> ${escapeHtml(item.family.adj.join(", "))}</div>`);
+          if (item.family.adv?.length) famParts.push(`<div><strong>adv.</strong> ${escapeHtml(item.family.adv.join(", "))}</div>`);
+        }
+        const zhHtml = quizMode
+          ? `<div class="text-slate-300 border-b border-dashed border-slate-300 pb-0.5 mb-1">（測驗模式：請填寫中文釋義）</div>`
+          : `<div class="font-semibold text-slate-800 mb-1">${escapeHtml(item.zh)}</div>`;
+
+        const grammarHtml = (includeGrammar && item.grammar?.length)
+          ? `<ul class="list-disc pl-4 text-[11px] text-slate-600 space-y-0.5">${item.grammar.map(g => `<li>${escapeHtml(g)}</li>`).join("")}</ul>`
+          : "";
+
+        const sentenceHtml = includeSentence
+          ? `<div class="text-[11px] text-slate-600 italic leading-relaxed">${escapeHtml(item.sentence)}</div>`
+          : "";
+        const noteHtml = item.note
+          ? `<div class="mt-1 text-[11px] text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">筆記：${escapeHtml(item.note)}</div>`
+          : "";
+
+        return `
+          <tr class="border-b border-slate-200 align-top hover:bg-slate-50/70">
+            <td class="p-2.5">
+              <div class="font-bold text-slate-900 text-sm">${escapeHtml(item.lemma)}</div>
+              ${item.level ? `<span class="inline-block text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-medium mt-0.5">大考 ${item.level} 級</span>` : ""}
+              ${verbStr}
+            </td>
+            <td class="p-2.5 text-xs text-slate-700 space-y-0.5">${famParts.join("") || "—"}</td>
+            <td class="p-2.5 text-xs">${zhHtml}${grammarHtml}</td>
+            <td class="p-2.5 text-xs">${sentenceHtml}${noteHtml}</td>
+            <td class="p-2 text-center">
+              <button data-remove="${escapeHtml(item.lemma)}" class="remove-row-btn text-slate-400 hover:text-rose-600 p-1" title="移除">✕</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      container.innerHTML = `
+        <div class="border-b-2 border-brand pb-3 mb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-1">
+          <div>
+            <h3 class="text-lg sm:text-xl font-bold text-slate-900">${escapeHtml(sheetTitle)}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">來源文章：${escapeHtml(state.title)}</p>
+          </div>
+          <div class="text-xs text-slate-400">日期：${today} ｜ 共 ${items.length} 字</div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[540px]">
+            <thead>
+              <tr class="bg-brand text-white text-xs">
+                <th class="p-2.5 rounded-tl-lg w-[20%]">單字與動詞變化</th>
+                <th class="p-2.5 w-[22%]">詞類家族</th>
+                <th class="p-2.5 w-[28%]">釋義與文法重點</th>
+                <th class="p-2.5 w-[25%]">原句與筆記</th>
+                <th class="p-2.5 rounded-tr-lg w-[5%] text-center">刪</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+
+      container.querySelectorAll(".remove-row-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.remove;
+          delete state.savedWords[key];
+          persistSavedWords();
+          renderA4Preview();
+          showToast(`已移除 ${key}`);
+        });
+      });
+    }
+
+    async function buildDocxBlob() {
+      const items = Object.values(state.savedWords);
+      if (items.length === 0) {
+        showToast("講義清單是空的，請先加入單字");
+        return null;
+      }
+      if (!window.docx) {
+        showToast("Word 匯出元件尚未載入完成，請稍後再試");
+        return null;
+      }
+
+      const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, BorderStyle, ShadingType, AlignmentType } = window.docx;
+
+      const sheetTitle = document.getElementById("export-title-input").value.trim() || "高中英文閱讀單字講義";
+      const includeSentence = document.getElementById("opt-include-sentence").checked;
+      const includeGrammar = document.getElementById("opt-include-grammar").checked;
+      const quizMode = document.getElementById("opt-quiz-mode").checked;
+      const today = new Date().toLocaleDateString("zh-TW");
+
+      const fontStyle = { ascii: "Calibri", hAnsi: "Calibri", eastAsia: "微軟正黑體" };
+      const thinBorder = { style: BorderStyle.SINGLE, size: 4, color: "CBD5E1" };
+      const cellBorders = { top: thinBorder, bottom: thinBorder, left: thinBorder, right: thinBorder };
+
+      const makeRun = (text, opts = {}) => new TextRun({ text, font: fontStyle, size: opts.size || 20, bold: opts.bold, italics: opts.italics, color: opts.color });
+
+      const headers = ["單字與動詞變化", "詞類家族", "釋義與文法重點", "原句與筆記"];
+      const colWidths = [20, 22, 30, 28];
+
+      const headerRow = new TableRow({
+        tableHeader: true,
+        children: headers.map((h, i) => new TableCell({
+          width: { size: colWidths[i], type: WidthType.PERCENTAGE },
+          shading: { type: ShadingType.CLEAR, fill: "3730A3" },
+          borders: cellBorders,
+          margins: { top: 100, bottom: 100, left: 120, right: 120 },
+          children: [new Paragraph({ children: [makeRun(h, { bold: true, color: "FFFFFF", size: 20 })] })]
+        }))
+      });
+
+      const dataRows = items.map(item => {
+        const col1 = [new Paragraph({ children: [makeRun(item.lemma, { bold: true, size: 22, color: "1E293B" })] })];
+        if (item.level) col1.push(new Paragraph({ children: [makeRun(`大考 ${item.level} 級`, { size: 17, color: "B45309" })] }));
+        if (item.verbForms) col1.push(new Paragraph({ children: [makeRun(item.verbForms.join(" - "), { size: 17, color: "1D4ED8" })] }));
+
+        const col2 = [];
+        if (item.family) {
+          [["v.", item.family.v], ["n.", item.family.n], ["adj.", item.family.adj], ["adv.", item.family.adv]].forEach(([lbl, arr]) => {
+            if (arr && arr.length) {
+              col2.push(new Paragraph({ children: [makeRun(`${lbl} `, { bold: true, size: 18 }), makeRun(arr.join(", "), { size: 18 })] }));
+            }
+          });
+        }
+        if (col2.length === 0) col2.push(new Paragraph({ children: [makeRun("—", { size: 18 })] }));
+
+        const col3 = [
+          new Paragraph({
+            children: [makeRun(quizMode ? "＿＿＿＿＿＿＿＿＿＿＿＿" : item.zh, { bold: !quizMode, size: 19 })]
+          })
+        ];
+        if (includeGrammar && item.grammar?.length) {
+          item.grammar.forEach(g => col3.push(new Paragraph({ children: [makeRun(`• ${g}`, { size: 17, color: "475569" })] })));
+        }
+
+        const col4 = [];
+        if (includeSentence && item.sentence) col4.push(new Paragraph({ children: [makeRun(item.sentence, { italics: true, size: 17, color: "475569" })] }));
+        if (item.note) col4.push(new Paragraph({ children: [makeRun(`筆記：${item.note}`, { size: 17, color: "3730A3" })] }));
+        if (col4.length === 0) col4.push(new Paragraph({ children: [makeRun("", { size: 17 })] }));
+
+        return new TableRow({
+          children: [col1, col2, col3, col4].map((paras, i) => new TableCell({
+            width: { size: colWidths[i], type: WidthType.PERCENTAGE },
+            borders: cellBorders,
+            margins: { top: 90, bottom: 90, left: 110, right: 110 },
+            children: paras
+          }))
+        });
+      });
+
+      const doc = new Document({
+        sections: [{
+          children: [
+            new Paragraph({
+              alignment: AlignmentType.LEFT,
+              spacing: { after: 80 },
+              children: [makeRun(sheetTitle, { bold: true, size: 32, color: "3730A3" })]
+            }),
+            new Paragraph({
+              spacing: { after: 200 },
+              children: [makeRun(`來源文章：${state.title}　｜　日期：${today}　｜　共 ${items.length} 字`, { size: 18, color: "64748B" })]
+            }),
+            new Table({
+              width: { size: 100, type: WidthType.PERCENTAGE },
+              rows: [headerRow, ...dataRows]
+            })
+          ]
+        }]
+      });
+
+      return await Packer.toBlob(doc);
+    }
+
+    /**
+     * ============================================================================
+     * 11. UI 事件綁定與初始化
+     * ============================================================================
+     */
+    function setSourcePanelOpen(isOpen) {
+      document.getElementById("source-panel").classList.toggle("hidden", !isOpen);
+      document.getElementById("source-chevron").style.transform = isOpen ? "rotate(180deg)" : "rotate(0deg)";
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? "tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-brand text-white shadow-xs transition"
+          : "tab-btn shrink-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition";
+      });
+      document.querySelectorAll(".tab-content").forEach(el => {
+        el.classList.toggle("hidden", el.id !== `tab-${tabName}`);
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      // 折疊來源區與頁籤切換
+      document.getElementById("toggle-source-btn").addEventListener("click", () => {
+        setSourcePanelOpen(document.getElementById("source-panel").classList.contains("hidden"));
+      });
+      document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+      document.querySelectorAll(".back-to-paste-btn").forEach(btn => btn.addEventListener("click", () => switchTab("paste")));
+
+      // 字體大小與朗讀語速
+      document.querySelectorAll(".font-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.fontSize = btn.dataset.font;
+          const rc = document.getElementById("reading-container");
+          rc.classList.remove("reading-sm", "reading-md", "reading-lg");
+          rc.classList.add(`reading-${state.fontSize}`);
+          document.querySelectorAll(".font-btn").forEach(b => {
+            const active = b.dataset.font === state.fontSize;
+            b.className = active
+              ? "font-btn px-2 py-1 text-xs rounded-lg font-medium bg-brand text-white transition"
+              : "font-btn px-2 py-1 text-xs rounded-lg font-medium text-slate-600 transition";
+          });
+        });
+      });
+
+      document.getElementById("rate-toggle-btn").addEventListener("click", e => {
+        state.speechRate = state.speechRate === 1.0 ? 0.8 : 1.0;
+        e.target.textContent = `🔊 ${state.speechRate.toFixed(1)}x`;
+        showToast(`英文朗讀語速已切換為 ${state.speechRate.toFixed(1)}x`);
+      });
+
+      // 詞性色標與全部中譯切換
+      document.getElementById("pos-color-toggle").addEventListener("change", e => {
+        state.showPos = e.target.checked;
+        document.getElementById("reading-container").classList.toggle("show-pos", state.showPos);
+        document.getElementById("pos-legend").classList.toggle("hidden", !state.showPos);
+      });
+      document.getElementById("toggle-all-zh-btn").addEventListener("click", toggleAllTranslations);
+
+      // 貼上文章與內嵌重新斷句
+      document.getElementById("load-sample-btn").addEventListener("click", () => {
+        document.getElementById("input-title").value = SAMPLE_ARTICLE.title;
+        document.getElementById("input-text").value = SAMPLE_ARTICLE.text;
+        analyzeAndRenderArticle(SAMPLE_ARTICLE.title, SAMPLE_ARTICLE.text, true);
+        showToast("已載入地理課本範例");
+      });
+      document.getElementById("analyze-text-btn").addEventListener("click", () => {
+        analyzeAndRenderArticle(document.getElementById("input-title").value, document.getElementById("input-text").value, true);
+      });
+      document.getElementById("reanalyze-btn").addEventListener("click", () => {
+        analyzeAndRenderArticle(state.title, document.getElementById("inline-edit-textarea").value, true);
+        document.getElementById("inline-editor-details").open = false;
+        showToast("✓ 已重新斷句分析");
+      });
+
+      // OCR 選圖與裁切滑桿
+      document.getElementById("ocr-camera-input").addEventListener("change", e => loadOcrPhoto(e.target.files?.[0]));
+      document.getElementById("ocr-gallery-input").addEventListener("change", e => loadOcrPhoto(e.target.files?.[0]));
+      document.getElementById("ocr-reset-crop-btn").addEventListener("click", resetCropSliders);
+      document.getElementById("ocr-start-btn").addEventListener("click", runLocalOcr);
+
+      ["top", "bottom", "left", "right"].forEach(side => {
+        document.getElementById(`crop-${side}`).addEventListener("input", e => {
+          const val = Number(e.target.value);
+          state.crop[side] = val;
+          if (side === "top" && state.crop.top >= state.crop.bottom - 10) {
+            state.crop.top = state.crop.bottom - 10;
+            e.target.value = state.crop.top;
+          }
+          if (side === "bottom" && state.crop.bottom <= state.crop.top + 10) {
+            state.crop.bottom = state.crop.top + 10;
+            e.target.value = state.crop.bottom;
+          }
+          if (side === "left" && state.crop.left >= state.crop.right - 10) {
+            state.crop.left = state.crop.right - 10;
+            e.target.value = state.crop.left;
+          }
+          if (side === "right" && state.crop.right <= state.crop.left + 10) {
+            state.crop.right = state.crop.left + 10;
+            e.target.value = state.crop.right;
+          }
+          document.getElementById(`crop-${side}-val`).textContent = `${state.crop[side]}%`;
+          drawCropPreview();
+        });
+      });
+
+      // Bottom Sheet 單字卡事件
+      document.getElementById("close-word-sheet-btn").addEventListener("click", closeWordCard);
+      document.getElementById("word-sheet-backdrop").addEventListener("click", closeWordCard);
+      document.getElementById("card-speak-btn").addEventListener("click", () => {
+        if (state.currentCard) speakText(state.currentCard.lemma);
+      });
+      document.getElementById("card-toggle-save-btn").addEventListener("click", () => {
+        if (!state.currentCard) return;
+        const key = state.currentCard.lemma;
+        if (state.savedWords[key]) {
+          delete state.savedWords[key];
+          updateCardSaveButton(false);
+          showToast(`已從單字本移除 ${key}`);
+        } else {
+          state.savedWords[key] = {
+            ...state.currentCard,
+            note: document.getElementById("card-note-input").value.trim()
+          };
+          updateCardSaveButton(true);
+          showToast(`✓ 已加入單字本：${key}`);
+        }
+        persistSavedWords();
+      });
+      document.getElementById("card-note-input").addEventListener("input", e => {
+        if (state.currentCard && state.savedWords[state.currentCard.lemma]) {
+          state.savedWords[state.currentCard.lemma].note = e.target.value.trim();
+          persistSavedWords();
+        }
+      });
+
+      // 講義預覽與匯出 Modal
+      document.getElementById("open-sheet-btn").addEventListener("click", () => {
+        state.clearConfirmPending = false;
+        document.getElementById("clear-saved-btn").textContent = "🗑️ 清空清單";
+        renderA4Preview();
+        document.getElementById("export-modal").classList.remove("hidden");
+      });
+      document.getElementById("close-export-btn").addEventListener("click", () => {
+        document.getElementById("export-modal").classList.add("hidden");
+      });
+      ["export-title-input", "opt-include-sentence", "opt-include-grammar", "opt-quiz-mode"].forEach(id => {
+        document.getElementById(id).addEventListener("input", renderA4Preview);
+        document.getElementById(id).addEventListener("change", renderA4Preview);
+      });
+
+      document.getElementById("clear-saved-btn").addEventListener("click", e => {
+        if (Object.keys(state.savedWords).length === 0) return;
+        if (!state.clearConfirmPending) {
+          state.clearConfirmPending = true;
+          e.target.textContent = "⚠️ 再按一次確認清空";
+          setTimeout(() => {
+            state.clearConfirmPending = false;
+            e.target.textContent = "🗑️ 清空清單";
+          }, 3000);
+        } else {
+          state.savedWords = {};
+          state.clearConfirmPending = false;
+          e.target.textContent = "🗑️ 清空清單";
+          persistSavedWords();
+          renderA4Preview();
+          showToast("已清空所有講義單字");
+        }
+      });
+
+      document.getElementById("download-docx-btn").addEventListener("click", async () => {
+        const btn = document.getElementById("download-docx-btn");
+        const orig = btn.innerHTML;
+        btn.disabled = true;
+        btn.textContent = "⏳ 正在產生 Word 檔...";
+        try {
+          const blob = await buildDocxBlob();
+          if (blob) {
+            const filename = (document.getElementById("export-title-input").value.trim() || "LexiFlow_單字講義") + ".docx";
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast("✓ .docx 講義已開始下載");
+          }
+        } catch (err) {
+          console.error(err);
+          showToast("產生 .docx 時發生錯誤");
+        } finally {
+          btn.disabled = false;
+          btn.innerHTML = orig;
+        }
+      });
+
+      // iOS / iPadOS Web Share API
+      if (navigator.canShare) {
+        try {
+          const testFile = new File(["test"], "test.docx", { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+          if (navigator.canShare({ files: [testFile] })) {
+            const shareBtn = document.getElementById("share-docx-btn");
+            shareBtn.classList.remove("hidden");
+            shareBtn.addEventListener("click", async () => {
+              const blob = await buildDocxBlob();
+              if (!blob) return;
+              const filename = (document.getElementById("export-title-input").value.trim() || "LexiFlow_單字講義") + ".docx";
+              const file = new File([blob], filename, { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+              try { await navigator.share({ title: filename, files: [file] }); } catch {}
+            });
+          }
+        } catch {}
+      }
+
+      // 初次載入自動分析範例課文
+      document.getElementById("input-title").value = SAMPLE_ARTICLE.title;
+      document.getElementById("input-text").value = SAMPLE_ARTICLE.text;
+      document.getElementById("saved-count-badge").textContent = Object.keys(state.savedWords).length;
+
+      const initCheck = setInterval(() => {
+        if (window.nlp) {
+          clearInterval(initCheck);
+          analyzeAndRenderArticle(SAMPLE_ARTICLE.title, SAMPLE_ARTICLE.text, true);
+        }
+      }, 60);
+      setTimeout(() => {
+        clearInterval(initCheck);
+        if (state.sentences.length === 0) {
+          analyzeAndRenderArticle(SAMPLE_ARTICLE.title, SAMPLE_ARTICLE.text, true);
+        }
+      }, 1500);
+    });
+  </script>
+</body>
+</html>
