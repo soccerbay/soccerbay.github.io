@@ -1,0 +1,7 @@
+name = "en-reading-proxy"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# 改成你的 GitHub Pages 網址（不含路徑），多個用逗號分隔
+ALLOWED_ORIGINS = "https://你的帳號.github.io"

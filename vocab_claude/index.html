@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>讀英文．存單字</title>
+  <meta name="description" content="貼上 YouTube、新聞網址或拍一頁英文，逐句閱讀、點單字看詞形變化與文法，勾選後匯出 Word 講義。">
+  <meta name="theme-color" content="#1D2B4F">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="config.js"></script>
+  <script src="vendor/compromise.min.js" defer></script>
+  <script src="vendor/readability.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到主要內容</a>
+  <header class="topbar">
+    <button class="brand" id="homeBtn" type="button" title="回到首頁">讀英文．存單字</button>
+    <nav class="top-actions">
+      <button id="historyBtn" type="button">最近閱讀</button>
+      <button id="settingsBtn" type="button">設定</button>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- 來源輸入 -->
+    <section id="intake" class="intake">
+      <h1>今天想讀什麼？</h1>
+      <p class="lede">貼上 YouTube 或英文新聞網址，或拍一頁英文。文章會拆成一句一句，每個單字都點得開。</p>
+
+      <div class="source-tabs" role="tablist" aria-label="文章來源">
+        <button role="tab" id="tab-yt" data-src="yt" aria-selected="true" aria-controls="form-yt">YouTube</button>
+        <button role="tab" id="tab-web" data-src="web" aria-selected="false" aria-controls="form-web">網頁文章</button>
+        <button role="tab" id="tab-photo" data-src="photo" aria-selected="false" aria-controls="form-photo">照片</button>
+        <button role="tab" id="tab-paste" data-src="paste" aria-selected="false" aria-controls="form-paste">貼上文字</button>
+      </div>
+
+      <form id="form-yt" class="src-panel" role="tabpanel" aria-labelledby="tab-yt">
+        <label for="ytUrl">YouTube 影片網址</label>
+        <div class="row">
+          <input id="ytUrl" type="text" inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…" required>
+          <button class="primary" type="submit">讀取字幕</button>
+        </div>
+        <p class="hint">優先使用影片的英文字幕；沒有的話改用 YouTube 自動產生的英文字幕。</p>
+      </form>
+
+      <form id="form-web" class="src-panel" role="tabpanel" aria-labelledby="tab-web" hidden>
+        <label for="webUrl">英文文章網址</label>
+        <div class="row">
+          <input id="webUrl" type="text" inputmode="url" autocomplete="off" placeholder="https://www.bbc.com/news/…" required>
+          <button class="primary" type="submit">讀取文章</button>
+        </div>
+        <p class="hint">會抓取標題與內文。需要登入或付費才能看的文章抓不到，可以改用「貼上文字」。</p>
+      </form>
+
+      <div id="form-photo" class="src-panel" role="tabpanel" aria-labelledby="tab-photo" hidden>
+        <div class="row photo-buttons">
+          <label class="file-btn primary">拍照
+            <input id="camInput" type="file" accept="image/*" capture="environment">
+          </label>
+          <label class="file-btn">選取照片
+            <input id="picInput" type="file" accept="image/*" multiple>
+          </label>
+        </div>
+        <ol id="thumbs" class="thumbs" aria-label="已選的照片"></ol>
+        <button id="ocrBtn" class="primary wide" type="button" hidden>辨識照片中的英文</button>
+        <p class="hint">文字辨識在你的手機或平板上進行，照片不會上傳。多張照片會依順序接成一篇。</p>
+      </div>
+
+      <form id="form-paste" class="src-panel" role="tabpanel" aria-labelledby="tab-paste" hidden>
+        <label for="pasteTitle">標題（選填）</label>
+        <input id="pasteTitle" type="text" placeholder="例：Unit 3 Reading">
+        <label for="pasteText">英文內容</label>
+        <textarea id="pasteText" rows="8" placeholder="貼上英文文章，或 YouTube「顯示轉錄稿」複製下來的文字" required></textarea>
+        <button class="primary wide" type="submit">開始閱讀</button>
+      </form>
+
+      <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+
+      <section id="recent" class="recent" hidden>
+        <h2>繼續閱讀</h2>
+        <ul id="recentList"></ul>
+      </section>
+    </section>
+
+    <!-- 照片辨識後的校對 -->
+    <section id="proof" class="proof" hidden>
+      <h2>先校對一下</h2>
+      <p class="lede">照片辨識難免有錯字，可以直接在下面修改，改好再開始閱讀。</p>
+      <label for="proofTitle">標題</label>
+      <input id="proofTitle" type="text">
+      <label for="proofText">辨識結果</label>
+      <textarea id="proofText" rows="14"></textarea>
+      <div class="row end">
+        <button id="proofCancel" type="button">取消</button>
+        <button id="proofGo" class="primary" type="button">開始閱讀</button>
+      </div>
+    </section>
+
+    <!-- 閱讀 -->
+    <section id="reader" class="reader" hidden>
+      <div class="doc-head">
+        <p id="docSource" class="doc-source"></p>
+        <h2 id="docTitle" class="doc-title"></h2>
+        <div class="doc-tools">
+          <button id="videoBtn" type="button" hidden aria-pressed="false">顯示影片</button>
+          <button id="fontDown" type="button" aria-label="字變小">A−</button>
+          <button id="fontUp" type="button" aria-label="字變大">A＋</button>
+          <button id="editBtn" type="button">修改原文</button>
+          <label class="lv-select">標示級別
+            <select id="lvMark">
+              <option value="">不標示</option>
+              <option value="4">Level 4 以上</option>
+              <option value="5">Level 5 以上</option>
+              <option value="6">Level 6 與表外</option>
+              <option value="out">只標表外單字</option>
+            </select>
+          </label>
+        </div>
+        <div id="levelStats" class="level-stats" hidden></div>
+        <p class="doc-hint">點任何一個名詞、動詞、形容詞或副詞，就會出現單字卡。</p>
+      </div>
+      <div id="playerWrap" class="player-wrap" hidden><div id="player"></div></div>
+      <div id="text" class="text" lang="en"></div>
+    </section>
+  </main>
+
+  <!-- 單字卡 -->
+  <aside id="card" class="card" hidden aria-labelledby="cardWord" tabindex="-1">
+    <div class="card-grip" aria-hidden="true"></div>
+    <button class="card-close" id="cardClose" type="button" aria-label="關閉單字卡">✕</button>
+    <div id="cardBody" class="card-body"></div>
+  </aside>
+
+  <!-- 單字本列 -->
+  <div id="bookbar" class="bookbar" hidden>
+    <button id="openBook" type="button">
+      <span>單字本</span>
+      <span class="counts"><b id="cntW">0</b> 個單字・<b id="cntG">0</b> 個文法</span>
+      <span class="go">預覽與下載</span>
+    </button>
+  </div>
+
+  <!-- 單字本／Word 預覽 -->
+  <div id="book" class="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="bookTitle">
+    <div class="sheet-head">
+      <h2 id="bookTitle">單字本</h2>
+      <button id="bookClose" type="button" aria-label="關閉">✕</button>
+    </div>
+    <div class="sheet-tabs" role="tablist">
+      <button role="tab" id="btab-list" aria-selected="true" data-tab="list">勾選清單</button>
+      <button role="tab" id="btab-preview" aria-selected="false" data-tab="preview">Word 預覽</button>
+    </div>
+    <div id="bookList" class="book-list" role="tabpanel" aria-labelledby="btab-list"></div>
+    <div id="bookPreview" class="book-preview" role="tabpanel" aria-labelledby="btab-preview" hidden>
+      <div id="previewBox" class="preview-box"></div>
+    </div>
+    <div class="sheet-foot">
+      <label class="check"><input id="optFullText" type="checkbox"> 附上全文（逐句編號）</label>
+      <button id="downloadBtn" class="primary" type="button">下載 Word 檔</button>
+    </div>
+  </div>
+
+  <dialog id="settings" class="dialog">
+    <form method="dialog">
+      <h2>設定</h2>
+      <fieldset>
+        <legend>朗讀</legend>
+        <label class="check"><input type="radio" name="accent" value="en-US" checked> 美式發音</label>
+        <label class="check"><input type="radio" name="accent" value="en-GB"> 英式發音</label>
+        <label for="rate">速度 <output id="rateOut">1.0</output></label>
+        <input id="rate" type="range" min="0.6" max="1.2" step="0.1" value="1">
+      </fieldset>
+      <fieldset id="aiField">
+        <legend>AI 解析（選填）</legend>
+        <p class="hint" id="aiHint">貼上自己的 Google Gemini API 金鑰後，可以讓 AI 依照句子說明單字，也能在影片沒有字幕時聽寫影片。金鑰只存在這台裝置的瀏覽器。</p>
+        <label for="geminiKey">Gemini API 金鑰</label>
+        <input id="geminiKey" type="password" autocomplete="off" placeholder="AIza…">
+      </fieldset>
+      <fieldset>
+        <legend>資料</legend>
+        <button id="clearData" type="button" class="danger">清除這台裝置上的閱讀紀錄</button>
+      </fieldset>
+      <div class="row end"><button class="primary" value="ok">完成</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="history" class="dialog">
+    <form method="dialog">
+      <h2>最近閱讀</h2>
+      <ul id="historyList" class="history-list"></ul>
+      <div class="row end"><button class="primary" value="ok">關閉</button></div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <footer class="site-foot">
+    <p>單字級別依據大考中心《高中英文參考詞彙表》（111 學年度起適用），著作權屬財團法人大學入學考試中心基金會所有，僅供非營利目的使用。</p>
+    <p>字典資料：ECDICT（MIT）、WordNet（Princeton）、word_forms（MIT）。文字辨識：Tesseract.js。斷句：compromise。</p>
+  </footer>
+</body>
+</html>
