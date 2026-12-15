@@ -24,6 +24,7 @@
 | 字典：中文釋義、詞形變化、字族、動詞句型 | 瀏覽器讀 `data/dict/`（9.7 MB，依字首分成 579 個小檔，點到才下載） | 不需要 |
 | 大考級別、難度分布 | 瀏覽器讀 `data/levels.json`（約 6,000 個詞彙加上變化形，共 17,177 筆） | 不需要 |
 | 單字文法句型 | 瀏覽器讀 `data/grammar.tsv`（老師可自行編輯） | 不需要 |
+| 字族衍生字的新例句（沒有 AI 時） | 瀏覽器讀 `data/wordex.json`（約 8,000 字的 WordNet 例句，0.55 MB，第一次需要時才下載） | 不需要 |
 | 照片文字辨識 | 瀏覽器（Tesseract.js，模型放在 `vendor/tesseract/`） | **不需要，照片不會上傳** |
 | Word 講義產生與預覽 | 瀏覽器（docx、docx-preview） | 不需要 |
 | PDF 講義 | 瀏覽器（pdfmake，內嵌思源黑體子集 2.6 MB，第一次下載 PDF 時才載入） | 不需要 |
@@ -155,6 +156,13 @@ Gemini 的模型名稱會隨版本更新，`config.js` 的 `GEMINI_MODELS` 會�
 
 翻譯旁邊會註明來源，並提醒「僅供參考」。
 
+## 單字本的例句
+
+- 從文章裡點的字：例句欄放**原文句子**，並標示「第 N 句」。
+- 從字族、同組詞點開再加入的字（不在原文裡）：例句欄放**新例句**，並標示「新例句」與來源：
+  1. 有設定 AI（Gemini）時，AI 依照該字的詞性與意思造一個高中程度的新例句，附中文翻譯。
+  2. 沒有 AI 時，改用 WordNet 裡該詞性最常用兩個字義的例句（`data/wordex.json`），再用「逐句中譯」的翻譯方式附上中文。約 35% 的字族衍生字有這種例句，其他字會提示可以設定 AI。
+
 ## 文法例句從哪裡來
 
 勾選進單字本的文法，會依序找例句：
@@ -191,7 +199,7 @@ Gemini 的模型名稱會隨版本更新，`config.js` 的 `GEMINI_MODELS` 會�
 ```bash
 pip install pdfplumber
 python tools/parse_ceec.py 高中英文參考詞彙表.pdf   # 產生 tools/ceec_list.tsv、tools/ceec_appendix.tsv
-python tools/build_dict.py ecdict.csv               # 重建 data/dict/ 與 data/levels.json
+python tools/build_dict.py ecdict.csv               # 重建 data/dict/、data/levels.json、data/wordex.json
 ```
 
 ## 老師可以調整的地方
@@ -242,6 +250,7 @@ config.js                      老師設定
 data/dict/*.json               離線字典（依字首分片）
 data/grammar.tsv               單字文法句型表
 data/levels.json               大考級別索引
+data/wordex.json               WordNet 例句（字族衍生字的新例句）
 tools/ceec_list.tsv            從 PDF 抽出的大考詞彙表（詞條、單字、詞類、級別）
 vendor/                        第三方函式庫（compromise、Readability、docx、docx-preview、JSZip、Tesseract.js、pdfmake）
 vendor/fonts/                  PDF 用字型子集（思源黑體 TC、DejaVu）
