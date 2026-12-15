@@ -79,7 +79,7 @@ export async function buildDocx(doc, { fullText = false, stats = null } = {}) {
   if (words.length) {
     const head = new D.TableRow({
       tableHeader: true,
-      children: ['單字', '中文釋義', '詞形變化與字族', '原文例句'].map((h, i) => cell(D, COLS[i], [p(D, [new D.TextRun({ text: h, bold: true, color: INK })])], true))
+      children: ['單字', '中文釋義', '詞形變化與字族', '例句'].map((h, i) => cell(D, COLS[i], [p(D, [new D.TextRun({ text: h, bold: true, color: INK })])], true))
     });
     const rows = words.map((w) => {
       const c1 = [p(D, [new D.TextRun({ text: w.lemma, bold: true, size: 26, color: INK })])];
@@ -96,7 +96,13 @@ export async function buildDocx(doc, { fullText = false, stats = null } = {}) {
       for (const [label, value] of w.family || []) {
         c3.push(p(D, [new D.TextRun({ text: label + '　', size: 18, color: MUTED }), new D.TextRun({ text: value, size: 20 })]));
       }
-      const c4 = w.sentText ? [p(D, [new D.TextRun({ text: `第 ${w.sentence} 句　`, size: 16, color: MUTED }), ...sentenceRuns(D, w.sentText, [w.surface, w.lemma], { size: 20 })])] : [];
+      const targets = [w.surface, w.lemma, ...(w.formsList || [])];
+      const c4 = w.sentText
+        ? [p(D, [new D.TextRun({ text: `第 ${w.sentence} 句　`, size: 16, color: MUTED }), ...sentenceRuns(D, w.sentText, targets, { size: 20 })])]
+        : w.ex
+          ? [p(D, [new D.TextRun({ text: '新例句　', size: 16, color: MUTED }), ...sentenceRuns(D, w.ex, targets, { size: 20 })]),
+            ...(w.exZh ? [p(D, [new D.TextRun({ text: w.exZh, size: 18, color: MUTED })])] : [])]
+          : [];
       return new D.TableRow({ cantSplit: true, children: [cell(D, COLS[0], c1), cell(D, COLS[1], c2), cell(D, COLS[2], c3), cell(D, COLS[3], c4)] });
     });
     const border = { style: D.BorderStyle.SINGLE, size: 4, color: RULE };

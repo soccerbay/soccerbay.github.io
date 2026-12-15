@@ -19,6 +19,17 @@ function loadShard(k) {
   return shards.get(k);
 }
 
+// 字族衍生字等不在原文裡的字，用 WordNet 例句當新例句：data/wordex.json，第一次需要時才下載
+const WORDEX_URL = new URL('../data/wordex.json', import.meta.url).href;
+let wordexP = null;
+export async function wordExamples(w) {
+  if (!wordexP) {
+    wordexP = fetch(WORDEX_URL).then((r) => (r.ok ? r.json() : {})).catch(() => { wordexP = null; return {}; });
+  }
+  const all = await wordexP;
+  return (w && Object.prototype.hasOwnProperty.call(all, w)) ? all[w] : null;
+}
+
 export async function getEntry(w) {
   if (!w || !/^[a-z]/.test(w)) return null;
   const d = await loadShard(shardKey(w));

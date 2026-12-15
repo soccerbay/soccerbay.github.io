@@ -39,3 +39,18 @@ export async function exampleSentence({ lemma, pattern, note }) {
   const d = parseJsonLoose(text);
   return d && d.en ? { ex: String(d.en), exZh: String(d.zh || '') } : null;
 }
+
+// 為不在原文裡的單字（例如字族衍生字）造新例句，一次可以送多個字
+export async function exampleSentencesForWords(items) {
+  const list = items.map((it, i) => `${i + 1}. ${it.lemma}（${it.pos || '詞性不限'}${it.meaning ? '，意思：' + it.meaning : ''}）`).join('\n');
+  const prompt = `你是台灣高中英文老師。請為下面每個單字各寫一個新的英文例句：用這個字、用括號裡的詞性與意思，句子簡單自然、高中生看得懂，長度 8～15 個字，並附台灣繁體中文翻譯。
+${list}
+
+只回傳 JSON 陣列，順序與上面相同，長度必須是 ${items.length}：[{"en": "英文例句", "zh": "中文翻譯"}]`;
+  const out = parseJsonLoose(await gemini({
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.5, responseMimeType: 'application/json' }
+  }, { timeout: 60000 }));
+  const arr = Array.isArray(out) ? out : out.examples || [];
+  return items.map((_, i) => (arr[i] && arr[i].en ? { ex: String(arr[i].en), exZh: String(arr[i].zh || '') } : null));
+}

@@ -5,10 +5,10 @@ import { fetchArticle } from './article.js';
 import { ocrImages, paragraphsToText } from './ocr.js';
 import { openCropper, thumbnail } from './crop.js';
 import { fromParagraphs, fromCaptions, sentencesToText, textToParagraphs, parsePastedTranscript } from './nlp.js';
-import { lookup, onlineDefine, getEntry } from './dict.js';
+import { lookup, onlineDefine, getEntry, wordExamples } from './dict.js';
 import { patternsFor, contextNotes, matchHere, loadGrammar, exampleFor } from './grammar.js';
 import { aiAvailable, workerUrl } from './net.js';
-import { explainWord, exampleSentence } from './ai.js';
+import { explainWord, exampleSentence, exampleSentencesForWords } from './ai.js';
 import { buildDocx, renderPreview, fitPreview, loadDocxLibs } from './docx-build.js';
 import { buildPdf } from './pdf-build.js';
 import { translateSentences, VIA_LABEL } from './translate.js';
@@ -481,12 +481,13 @@ async function openCard(si, ti, btn) {
   keepVisible(btn);
 }
 
-async function openWord(word) {
+// 從字族、同組詞點開的字（不在原文裡）；pos 是字族的詞性分類（n／v／a／r）
+async function openWord(word, pos = '') {
   openCardShell(null);
   const info = await lookup(word, []);
   const pats = await patternsFor(info);
-  state.current = { info, sentence: null };
-  renderCard(info, { notes: [], pats, sentence: null });
+  state.current = { info, sentence: null, pos };
+  renderCard(info, { notes: [], pats, sentence: null, pos });
 }
 
 function formsRows(info) {
@@ -524,7 +525,7 @@ function levelText(info) {
   return '大考詞彙表以外';
 }
 
-function snapshot(info, sentence) {
+function snapshot(info, sentence, pos = '') {
   const e = info.entry || {};
   const x = e.x || {};
   return {
@@ -541,7 +542,8 @@ function snapshot(info, sentence) {
       .concat(e.va?.length ? [['同組詞', e.va.map(([w, g]) => `${w} ${g}`).join('、')]] : []),
     formsList: Object.values(x).concat(info.surface).filter(Boolean),
     sentence: sentence?.i || null,
-    sentText: sentence?.text || ''
+    sentText: sentence?.text || '',
+    exPos: pos || (e.pos || [])[0] || ''
   };
 }
 
@@ -549,11 +551,15 @@ function isSavedWord(lemma) { return state.doc.saved.words.some((w) => w.id === 
 function gramId(lemma, p) { return lemma + '|' + p; }
 function isSavedGram(id) { return state.doc.saved.grammar.some((g) => g.id === id); }
 
-function toggleWord(info, sentence, btn) {
+function toggleWord(info, sentence, btn, pos = '') {
   const saved = state.doc.saved.words;
   const i = saved.findIndex((w) => w.id === info.lemma);
   if (i >= 0) saved.splice(i, 1);
-  else saved.push(snapshot(info, sentence));
+  else {
+    const item = snapshot(info, sentence, pos);
+    saved.push(item);
+    if (!item.sentText) attachWordExamples([item]); // 不在原文裡的字：造新例句
+  }
   store.saveDoc(state.doc);
   refreshMarks();
   setSaveButton(btn, i < 0);
@@ -587,6 +593,54 @@ async function prepareExamples(doc) {
     if (!g.ex) await attachExample(g, entry);
     g.forms = [g.lemma, g.surface, ...Object.values(entry?.x || {})].filter(Boolean);
   }
+  await attachWordExamples(doc.saved.words.filter((w) => !w.sentText && !w.ex));
+}
+
+// ── 單字的新例句（字族衍生字等不在原文裡的字）──────────────
+const POS_NAME = { n: 'n. 名詞', v: 'v. 動詞', a: 'adj. 形容詞', r: 'adv. 副詞' };
+async function pickWordNetExample(lemma, entry, pos) {
+  const wx = entry?.wx || await wordExamples(lemma);
+  if (!wx) return '';
+  return wx[pos] || Object.values(wx)[0] || '';
+}
+function meaningFor(w, pos) {
+  const prefix = { n: /^n\./, v: /^v[ti]?\./, a: /^(?:adj|a)\./, r: /^(?:adv|ad)\./ }[pos];
+  const line = (w.trans || []).find((t) => prefix && prefix.test(t)) || (w.trans || [])[0] || '';
+  return line.replace(/^(?:[a-z]+\.\s*)+/, '').split(/[；;]/)[0].slice(0, 30);
+}
+function highlightNode(text, targets) {
+  const p = el('p', { class: 'example' });
+  const words = [...new Set(targets.filter(Boolean))].sort((a, b) => b.length - a.length);
+  const re = new RegExp(`\\b(${words.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})\\b`, 'i');
+  const m = words.length && text.match(re);
+  if (m) p.append(text.slice(0, m.index), el('b', { text: m[0] }), text.slice(m.index + m[0].length));
+  else p.append(text);
+  return p;
+}
+const wordExampleJobs = new Map();
+function attachWordExamples(items) {
+  const todo = items.filter((w) => !w.sentText && !w.ex && !wordExampleJobs.has(w));
+  if (!todo.length) return Promise.all(items.map((w) => wordExampleJobs.get(w)).filter(Boolean));
+  const job = (async () => {
+    if (aiAvailable()) {
+      try {
+        const out = await exampleSentencesForWords(todo.map((w) => ({ lemma: w.lemma, pos: POS_NAME[w.exPos] || '', meaning: meaningFor(w, w.exPos) })));
+        out.forEach((r, i) => { if (r) Object.assign(todo[i], { ex: r.ex, exZh: r.exZh, exSrc: 'ai' }); });
+      } catch {}
+    }
+    for (const w of todo.filter((x) => !x.ex)) {
+      const entry = await getEntry(w.lemma);
+      const ex = await pickWordNetExample(w.lemma, entry, w.exPos);
+      if (!ex) continue;
+      let exZh = '';
+      try { const [tr] = await translateSentences([ex]); if (tr?.t) exZh = tr.t; } catch {}
+      Object.assign(w, { ex, exZh, exSrc: 'wordnet' });
+    }
+    if (state.doc) store.saveDoc(state.doc);
+  })();
+  todo.forEach((w) => wordExampleJobs.set(w, job));
+  job.finally(() => todo.forEach((w) => wordExampleJobs.delete(w)));
+  return job;
 }
 
 function gramCheckbox(info, g, sentence, here) {
@@ -615,7 +669,7 @@ function gramCheckbox(info, g, sentence, here) {
     g.z ? el('span', { class: 'note' }, '　' + g.z) : null));
 }
 
-function renderCard(info, { notes, pats, sentence, tokens, ti }) {
+function renderCard(info, { notes, pats, sentence, tokens, ti, pos = '' }) {
   const e = info.entry || {};
   const body = $('#cardBody');
   const parts = [];
@@ -680,7 +734,7 @@ function renderCard(info, { notes, pats, sentence, tokens, ti }) {
       const row = el('div', { class: 'fam-row' }, el('span', { text: FAM_LABEL[k] }));
       const cell = el('div');
       for (const [w, g, lv] of list) {
-        cell.append(el('button', { type: 'button', class: 'famw', text: w, onclick: () => openWord(w) }), ' ',
+        cell.append(el('button', { type: 'button', class: 'famw', text: w, onclick: () => openWord(w, k) }), ' ',
           el('span', { class: 'gl' }, g, lv ? el('span', { class: 'lvtag', title: `大考 Level ${lv}`, text: 'L' + lv }) : null));
       }
       row.append(cell);
@@ -729,6 +783,16 @@ function renderCard(info, { notes, pats, sentence, tokens, ti }) {
   }
   parts.push(gsec);
 
+  if (!sentence) {
+    const wxSec = el('section', { class: 'wx' });
+    wxSec.hidden = true;
+    parts.push(wxSec);
+    pickWordNetExample(info.lemma, e, pos).then((wx) => {
+      if (!wx) return;
+      wxSec.append(el('h4', { text: '例句（WordNet）' }), highlightNode(wx, [info.lemma, info.surface, ...Object.values(e.x || {})]));
+      wxSec.hidden = false;
+    });
+  }
   if (sentence) {
     const ex = el('p', { class: 'example' });
     const re = new RegExp(`\\b(${info.surface.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})\\b`, 'i');
@@ -744,7 +808,7 @@ function renderCard(info, { notes, pats, sentence, tokens, ti }) {
 
   const saveBtn = el('button', { type: 'button', class: 'primary' });
   setSaveButton(saveBtn, isSavedWord(info.lemma));
-  saveBtn.addEventListener('click', () => toggleWord(info, sentence, saveBtn));
+  saveBtn.addEventListener('click', () => toggleWord(info, sentence, saveBtn, pos));
   const actions = el('div', { class: 'card-actions' }, saveBtn);
   if (sentence) actions.append(el('button', { type: 'button', text: '🔊 唸整句', onclick: () => speak(sentence.text) }));
   parts.push(actions);
@@ -778,7 +842,8 @@ function renderBookList() {
   items.push(el('h3', { text: `單字（${words.length}）` }));
   if (!words.length) items.push(el('p', { class: 'empty', text: '還沒有單字。在文章裡點一個字，按「加入單字本」。' }));
   words.forEach((w, i) => items.push(el('div', { class: 'book-item' },
-    el('div', { class: 'main' }, el('div', { class: 'hw' }, w.lemma, w.level ? el('span', { class: 'lvtag', text: w.level.replace('大考 ', '').replace('Level ', 'L') }) : null), el('div', { class: 'sub', text: [w.posLabel, (w.trans || [])[0]].filter(Boolean).join(' ') })),
+    el('div', { class: 'main' }, el('div', { class: 'hw' }, w.lemma, w.level ? el('span', { class: 'lvtag', text: w.level.replace('大考 ', '').replace('Level ', 'L') }) : null), el('div', { class: 'sub', text: [w.posLabel, ((w.trans || [])[0] || '').replace(w.posLabel ? /^(?:[a-z]+\.\s*)+/ : /^$/, '')].filter(Boolean).join(' ') }),
+      w.sentText ? null : el('div', { class: 'ex', dataset: { wid: w.id } }, wordExampleNodes(w))),
     el('button', { type: 'button', text: '移除', onclick: () => { words.splice(i, 1); store.saveDoc(state.doc); refreshMarks(); renderBookList(); } }))));
   items.push(el('h3', { text: `文法（${grammar.length}）` }));
   if (!grammar.length) items.push(el('p', { class: 'empty', text: '還沒有文法。在單字卡的「單字文法」勾選句型。' }));
@@ -787,6 +852,14 @@ function renderBookList() {
       el('div', { class: 'ex', dataset: { gid: g.id } }, g.ex ? exampleNodes(g) : el('span', { class: 'muted', text: '例句產生中…' }))),
     el('button', { type: 'button', text: '移除', onclick: () => { grammar.splice(i, 1); store.saveDoc(state.doc); refreshMarks(); renderBookList(); } }))));
   box.replaceChildren(...items);
+  // 不在原文裡的單字：補上新例句後更新畫面
+  const pendingWords = words.filter((w) => !w.sentText && (!w.ex || wordExampleJobs.has(w)));
+  if (pendingWords.length) attachWordExamples(pendingWords).then(() => {
+    for (const w of pendingWords) {
+      const slot = box.querySelector(`.ex[data-wid="${CSS.escape(w.id)}"]`);
+      if (slot) slot.replaceChildren(wordExampleNodes(w, true));
+    }
+  });
   // 舊的紀錄或剛勾選的項目還沒有例句：補上後更新畫面
   (async () => {
     for (const g of grammar.filter((x) => !x.ex)) {
@@ -795,6 +868,11 @@ function renderBookList() {
       if (slot) slot.replaceChildren(g.ex ? exampleNodes(g) : el('span', { class: 'muted', text: '找不到合適的例句（設定 AI 金鑰後可自動產生）' }));
     }
   })();
+}
+function wordExampleNodes(w, finished = false) {
+  if (!w.ex) return el('span', { class: 'muted', text: finished ? '找不到合適的例句（設定 AI 金鑰後可自動產生）' : '新例句產生中…' });
+  return el('span', {}, el('span', { class: 'src', text: '新例句　' }), el('span', { class: 'exen', text: w.ex }), w.exZh ? el('span', { class: 'muted', text: '　' + w.exZh }) : null,
+    w.exSrc === 'ai' ? el('span', { class: 'src', text: '　（AI 例句）' }) : w.exSrc === 'wordnet' ? el('span', { class: 'src', text: '　（WordNet 例句）' }) : null);
 }
 function exampleNodes(g) {
   return el('span', {}, el('span', { class: 'exen', text: g.ex }), g.exZh ? el('span', { class: 'muted', text: '　' + g.exZh }) : null,

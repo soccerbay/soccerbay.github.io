@@ -65,7 +65,7 @@ export async function buildPdf(doc, { fullText = false, stats = null } = {}) {
   // 一、單字
   content.push({ text: `一、單字（${words.length} 個）`, style: 'h1' });
   if (words.length) {
-    const head = ['單字', '中文釋義', '詞形變化與字族', '原文例句'].map((t) => ({ text: t, color: INK, fillColor: HEAD_FILL, fontSize: 9.5 }));
+    const head = ['單字', '中文釋義', '詞形變化與字族', '例句'].map((t) => ({ text: t, color: INK, fillColor: HEAD_FILL, fontSize: 9.5 }));
     const body = [head];
     for (const w of words) {
       const c1 = [{ text: w.lemma, font: 'Serif', bold: true, fontSize: 12, color: INK }];
@@ -78,9 +78,13 @@ export async function buildPdf(doc, { fullText = false, stats = null } = {}) {
       const c3 = [...(w.forms || []), ...(w.family || [])].map(([label, value]) => ({
         text: [{ text: label + '　', fontSize: 8.5, color: MUTED }, { text: value, fontSize: 9.5 }], margin: [0, 0, 0, 2]
       }));
+      const targets = [w.surface, w.lemma, ...(w.formsList || [])];
       const c4 = w.sentText
-        ? [{ text: [{ text: `第 ${w.sentence} 句　`, fontSize: 8, color: MUTED }, ...sentenceRuns(w.sentText, [w.surface, w.lemma], { fontSize: 9.5 })] }]
-        : [{ text: '' }];
+        ? [{ text: [{ text: `第 ${w.sentence} 句　`, fontSize: 8, color: MUTED }, ...sentenceRuns(w.sentText, targets, { fontSize: 9.5 })] }]
+        : w.ex
+          ? [{ text: [{ text: '新例句　', fontSize: 8, color: MUTED }, ...sentenceRuns(w.ex, targets, { fontSize: 9.5 })] },
+            ...(w.exZh ? [{ text: w.exZh, fontSize: 8.5, color: MUTED, margin: [0, 2, 0, 0] }] : [])]
+          : [{ text: '' }];
       body.push([{ stack: c1 }, { stack: c2 }, { stack: c3.length ? c3 : [{ text: '' }] }, { stack: c4 }]);
     }
     content.push({
