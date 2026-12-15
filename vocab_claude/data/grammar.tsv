@@ -1,566 +1,567 @@
 # 單字文法句型表（老師可自行增修）
-# 格式：單字原形<Tab>句型<Tab>中文說明
+# 格式：單字原形<Tab>句型<Tab>中文說明<Tab>例句<Tab>例句中譯
 # - 單字一律寫原形（動詞原形、名詞單數、形容詞原級）。同一個字可以有多列。
+# - 例句會放進單字本與講義的「文法」段落；沒有例句時，網站會改用 AI（有設定才會）或 WordNet 例句。
 # - 以 # 開頭的列是註解，會被忽略。用 Excel 編輯時請另存成「Unicode 文字（Tab 分隔）」或直接在 GitHub 網頁上修改。
 # - 這份表找不到的動詞，網站會改用 WordNet 的動詞句型（較籠統）。
-word	pattern	note
+word	pattern	note	example	example_zh
 # ── 動詞 + to V ─────────────────────────────
-want	want + to V	想要做…
-want	want + O + to V	想要某人做…
-hope	hope + to V	希望做…（hope 不接 O + to V）
-hope	hope + that 子句	希望…
-wish	wish + to V	想要（較正式）
-wish	wish + (that) S + 過去式／had p.p.	但願…（與現在／過去事實相反的假設語氣）
-decide	decide + to V	決定做…
-decide	decide + on／upon + N／V-ing	決定選…
-plan	plan + to V	計畫做…
-plan	plan + on + V-ing	打算做…（口語）
-agree	agree + to V	同意做…
-agree	agree + with + 人／意見	同意某人／看法
-agree	agree + to + 提議／計畫	同意（提議、條件）
-agree	agree + on + 事項	（雙方）對…達成共識
-refuse	refuse + to V	拒絕做…
-promise	promise + to V	答應做…
-promise	promise + O + that 子句	向某人保證…
-expect	expect + to V	預期會…
-expect	expect + O + to V	期待某人做…
-expect	be expected + to V	被預期／應該…
-afford	can／can't afford + to V	負擔得起／不起做…
-afford	can't afford + N	買不起…
-manage	manage + to V	設法做到…（成功了）
-fail	fail + to V	沒能做到…；未能…
-fail	never fail + to V	總是會…
-tend	tend + to V	傾向於…；往往…
-seem	seem + to V	似乎…
-seem	It seems + that 子句	看起來好像…
-seem	seem + adj.	看起來…（連綴動詞）
-appear	appear + to V	似乎…
-appear	It appears + that 子句	看來…
-appear	appear + adj.	看起來…（連綴動詞）
-pretend	pretend + to V	假裝做…
-pretend	pretend + that 子句	假裝…
-offer	offer + to V	主動提議要做…
-offer	offer + O + sth／offer + sth + to + O	提供某人某物
-intend	intend + to V	打算做…
-intend	intend + O + to V	打算讓某人做…
-intend	be intended + for + N	專為…而設計／準備
-intend	be intended + to V	目的是要…
-choose	choose + to V	選擇做…
-prepare	prepare + to V	準備做…
-prepare	prepare + for + N	為…做準備
-prepare	be prepared + to V	願意／準備好做…
-learn	learn + to V	學會做…
-learn	learn + from + N	從…學到
-need	need + to V	需要做…
-need	need + V-ing（= need + to be p.p.）	需要被…（主詞是物）
-deserve	deserve + to V／N	值得…；應得…
-threaten	threaten + to V	威脅要…
-hesitate	hesitate + to V	猶豫去做…
-hesitate	Don't hesitate to + V	請不要客氣…
-struggle	struggle + to V	努力掙扎著…
-struggle	struggle + with + N	與…奮鬥
-attempt	attempt + to V	嘗試做…
-aim	aim + to V	目標是…
-aim	aim + at + N／V-ing	以…為目標
-arrange	arrange + to V	安排做…
-arrange	arrange + for + O + to V	安排某人做…
-claim	claim + to V	聲稱…
-claim	claim + that 子句	聲稱…
-determine	be determined + to V	下定決心做…
-long	long + to V／for + N	渴望…
-strive	strive + to V／for + N	努力爭取…
+want	want + to V	想要做…	I want to learn Japanese this summer.	我今年夏天想學日文。
+want	want + O + to V	想要某人做…	My parents want me to study medicine.	我爸媽希望我讀醫科。
+hope	hope + to V	希望做…（hope 不接 O + to V）	She hopes to visit Japan next year.	她希望明年去日本。
+hope	hope + that 子句	希望…	I hope that you will feel better soon.	希望你很快就好起來。
+wish	wish + to V	想要（較正式）	I wish to speak to the manager.	我想和經理談談。
+wish	wish + (that) S + 過去式／had p.p.	但願…（與現在／過去事實相反的假設語氣）	I wish I had more time to read.	但願我有更多時間讀書。
+decide	decide + to V	決定做…	Tom decided to join the school band.	湯姆決定加入學校樂隊。
+decide	decide + on／upon + N／V-ing	決定選…	We decided on the blue jacket.	我們決定買那件藍色外套。
+plan	plan + to V	計畫做…	They plan to open a new store in May.	他們計畫五月開一家新店。
+plan	plan + on + V-ing	打算做…（口語）	I'm planning on staying home this weekend.	我打算這個週末待在家。
+agree	agree + to V	同意做…	He agreed to help me with my homework.	他答應幫我寫功課。
+agree	agree + with + 人／意見	同意某人／看法	I agree with you about the movie.	關於那部電影，我同意你的看法。
+agree	agree + to + 提議／計畫	同意（提議、條件）	The teacher agreed to our plan.	老師同意了我們的計畫。
+agree	agree + on + 事項	（雙方）對…達成共識	The two sides agreed on a new date.	雙方對新的日期達成共識。
+refuse	refuse + to V	拒絕做…	The boy refused to eat his vegetables.	那個男孩不肯吃蔬菜。
+promise	promise + to V	答應做…	Dad promised to take us to the zoo.	爸爸答應帶我們去動物園。
+promise	promise + O + that 子句	向某人保證…	She promised me that she would call.	她向我保證會打電話。
+expect	expect + to V	預期會…	We expect to finish the project by Friday.	我們預計星期五前完成這個專題。
+expect	expect + O + to V	期待某人做…	The coach expects us to practice every day.	教練要我們每天練習。
+expect	be expected + to V	被預期／應該…	Students are expected to arrive on time.	學生應該準時到校。
+afford	can／can't afford + to V	負擔得起／不起做…	We can't afford to buy a new car.	我們買不起新車。
+afford	can't afford + N	買不起…	Many young people can't afford a house.	很多年輕人買不起房子。
+manage	manage + to V	設法做到…（成功了）	He managed to finish the race.	他設法跑完了比賽。
+fail	fail + to V	沒能做到…；未能…	The plan failed to attract new members.	這個計畫沒能吸引新成員。
+fail	never fail + to V	總是會…	Her stories never fail to make me laugh.	她的故事總是能逗我笑。
+tend	tend + to V	傾向於…；往往…	Prices tend to rise before the holidays.	假期前物價往往會上漲。
+seem	seem + to V	似乎…	The dog seems to understand every word.	那隻狗似乎聽得懂每個字。
+seem	It seems + that 子句	看起來好像…	It seems that nobody is at home.	看起來好像沒有人在家。
+seem	seem + adj.	看起來…（連綴動詞）	You seem tired today.	你今天看起來很累。
+appear	appear + to V	似乎…	The machine appears to be broken.	這台機器似乎壞了。
+appear	It appears + that 子句	看來…	It appears that the rain has stopped.	看來雨已經停了。
+appear	appear + adj.	看起來…（連綴動詞）	The old man appeared calm.	那位老人看起來很平靜。
+pretend	pretend + to V	假裝做…	He pretended to be asleep.	他假裝睡著了。
+pretend	pretend + that 子句	假裝…	She pretended that she didn't see me.	她假裝沒看到我。
+offer	offer + to V	主動提議要做…	My neighbor offered to carry my bags.	我的鄰居主動說要幫我提袋子。
+offer	offer + O + sth／offer + sth + to + O	提供某人某物	The hotel offered us a free breakfast.	飯店提供我們免費早餐。
+intend	intend + to V	打算做…	I intend to study abroad after high school.	我打算高中畢業後出國讀書。
+intend	intend + O + to V	打算讓某人做…	The teacher intends us to read three books this term.	老師打算讓我們這學期讀三本書。
+intend	be intended + for + N	專為…而設計／準備	This dictionary is intended for beginners.	這本字典是為初學者編的。
+intend	be intended + to V	目的是要…	The new rule is intended to reduce noise.	這條新規定是為了減少噪音。
+choose	choose + to V	選擇做…	She chose to stay at home.	她選擇待在家。
+prepare	prepare + to V	準備做…	The team is preparing to leave.	隊伍正準備出發。
+prepare	prepare + for + N	為…做準備	We are preparing for the final exam.	我們正在準備期末考。
+prepare	be prepared + to V	願意／準備好做…	I'm prepared to work hard.	我已經準備好要努力。
+learn	learn + to V	學會做…	My little brother learned to swim last summer.	我弟弟去年夏天學會游泳。
+learn	learn + from + N	從…學到	We can learn from our mistakes.	我們可以從錯誤中學習。
+need	need + to V	需要做…	You need to drink more water.	你需要多喝水。
+need	need + V-ing（= need + to be p.p.）	需要被…（主詞是物）	My bike needs fixing.	我的腳踏車需要修理。
+deserve	deserve + to V／N	值得…；應得…	You deserve a rest after all that work.	做了那麼多事，你該休息一下。
+threaten	threaten + to V	威脅要…	The workers threatened to go on strike.	工人威脅要罷工。
+hesitate	hesitate + to V	猶豫去做…	He hesitated to tell her the truth.	他猶豫要不要告訴她真相。
+hesitate	Don't hesitate to + V	請不要客氣…	Don't hesitate to ask if you have questions.	有問題請儘管問。
+struggle	struggle + to V	努力掙扎著…	The small company struggled to survive.	那家小公司苦撐求生存。
+struggle	struggle + with + N	與…奮鬥	Many students struggle with math.	很多學生對數學很頭痛。
+attempt	attempt + to V	嘗試做…	The climbers attempted to reach the top.	登山客試圖攻頂。
+aim	aim + to V	目標是…	The program aims to help poor families.	這個計畫的目標是幫助貧困家庭。
+aim	aim + at + N／V-ing	以…為目標	The ad is aimed at teenagers.	這則廣告以青少年為對象。
+arrange	arrange + to V	安排做…	We arranged to meet at the station.	我們約好在車站碰面。
+arrange	arrange + for + O + to V	安排某人做…	I arranged for a taxi to pick us up.	我安排了一輛計程車來接我們。
+claim	claim + to V	聲稱…	He claims to know the singer.	他聲稱認識那位歌手。
+claim	claim + that 子句	聲稱…	The company claims that its product is safe.	那家公司聲稱產品很安全。
+determine	be determined + to V	下定決心做…	She is determined to win the contest.	她下定決心要贏得比賽。
+long	long + to V／for + N	渴望…	The children longed for summer vacation.	孩子們渴望放暑假。
+strive	strive + to V／for + N	努力爭取…	We should strive to do our best.	我們應該努力做到最好。
 # ── 動詞 + V-ing ────────────────────────────
-enjoy	enjoy + V-ing	喜歡做…
-enjoy	enjoy oneself	玩得愉快
-avoid	avoid + V-ing	避免做…
-finish	finish + V-ing	做完…
-mind	mind + V-ing	介意做…
-mind	Would you mind + V-ing?	你介意…嗎？（請求）
-mind	mind + O's／O + V-ing	介意某人做…
-practice	practice + V-ing	練習做…
-quit	quit + V-ing	戒除；停止做…
-consider	consider + V-ing	考慮做…
-consider	consider + O + (to be) + N／adj.	認為…是…
-suggest	suggest + V-ing	建議做…
-suggest	suggest + that + S + (should) + 原形V	建議…（that 子句用原形動詞）
-deny	deny + V-ing	否認做過…
-admit	admit + V-ing／having p.p.	承認做了…
-admit	admit + that 子句	承認…
-keep	keep + V-ing	一直做…
-keep	keep + O + adj.／V-ing	使…保持…
-keep	keep + O + from + V-ing	阻止某人做…
-imagine	imagine + V-ing	想像做…
-imagine	imagine + O + V-ing	想像某人做…
-risk	risk + V-ing	冒…的風險
-risk	at the risk of + V-ing	冒著…的風險
-miss	miss + V-ing	錯過做…；懷念做…
-postpone	postpone + V-ing	延後做…
-delay	delay + V-ing	延後做…
-resist	resist + V-ing	抗拒做…
-resist	can't resist + V-ing	忍不住…
-appreciate	appreciate + V-ing／N	感謝；欣賞
-appreciate	I'd appreciate it if + S + 過去式	如果…我會很感激
-involve	involve + V-ing	涉及；需要做…
-involve	be involved + in + N／V-ing	參與…；捲入…
-mention	mention + V-ing	提到做過…
-recommend	recommend + V-ing	建議做…
-recommend	recommend + that + S + (should) + 原形V	建議…（原形動詞）
-dislike	dislike + V-ing	不喜歡做…
-escape	escape + V-ing／from + N	逃過…；從…逃脫
-tolerate	tolerate + V-ing／N	容忍…
-help	can't help + V-ing	忍不住…
-help	help + O + (to) + V	幫助某人做…
-help	help + O + with + N	幫某人處理…
-help	help oneself to + N	請自行取用…
-give	give up + V-ing／N	放棄…
-give	give + O + sth／give + sth + to + O	給某人某物（雙賓）
-put	put off + V-ing	延後…
-put	put up with + N	忍受…
-feel	feel like + V-ing	想要做…
-feel	feel + adj.	感覺…（連綴動詞）
-feel	feel + O + V／V-ing	感覺到某人／物…（感官動詞）
-look	look forward to + V-ing／N	期待…（to 是介系詞）
-look	look + adj.	看起來…（連綴動詞）
-look	look like + N	看起來像…
-look	look at + O + V／V-ing	看著某人…（感官動詞）
-look	look for + N	尋找…
-look	look into + N	調查…
-look	look up to + N	尊敬…
-look	look down on + N	看不起…
-use	be used to + V-ing／N	習慣於…（to 是介系詞）
-use	used to + 原形V	過去常常…（現在不再）
-use	be used + to V	被用來做…
-use	be used + for + N／V-ing	被用來…
-get	get used to + V-ing／N	逐漸習慣…
-get	get + O + to V	說服／讓某人做…
-get	get + O + p.p.	請人把…弄好（使役，被動）
-get	get + adj.	變得…（連綴動詞）
-object	object to + V-ing／N	反對…（to 是介系詞）
-devote	devote + O + to + V-ing／N	把…奉獻於…
-devote	be devoted to + V-ing／N	致力於…
-contribute	contribute to + N／V-ing	促成；有助於；捐助
-commit	be committed to + V-ing／N	致力於…
-commit	commit a crime／mistake	犯罪／犯錯
-spend	spend + 時間／金錢 + (in) V-ing	花時間／錢做…
-spend	spend + 時間／金錢 + on + N	把時間／錢花在…
+enjoy	enjoy + V-ing	喜歡做…	I enjoy listening to music before bed.	我喜歡睡前聽音樂。
+enjoy	enjoy oneself	玩得愉快	Did you enjoy yourself at the party?	你在派對上玩得開心嗎？
+avoid	avoid + V-ing	避免做…	Try to avoid eating too much sugar.	盡量避免吃太多糖。
+finish	finish + V-ing	做完…	Have you finished writing your report?	你的報告寫完了嗎？
+mind	mind + V-ing	介意做…	I don't mind waiting a few minutes.	我不介意等幾分鐘。
+mind	Would you mind + V-ing?	你介意…嗎？（請求）	Would you mind opening the window?	你介意打開窗戶嗎？
+mind	mind + O's／O + V-ing	介意某人做…	Do you mind my sitting here?	你介意我坐這裡嗎？
+practice	practice + V-ing	練習做…	She practices playing the piano every night.	她每天晚上練習彈鋼琴。
+quit	quit + V-ing	戒除；停止做…	My uncle quit smoking last year.	我叔叔去年戒菸了。
+consider	consider + V-ing	考慮做…	We are considering moving to Taichung.	我們正在考慮搬到台中。
+consider	consider + O + (to be) + N／adj.	認為…是…	Many people consider him a hero.	很多人認為他是英雄。
+suggest	suggest + V-ing	建議做…	He suggested taking the train instead.	他建議改搭火車。
+suggest	suggest + that + S + (should) + 原形V	建議…（that 子句用原形動詞）	The doctor suggested that he get more sleep.	醫生建議他多睡一點。
+deny	deny + V-ing	否認做過…	The boy denied breaking the window.	那個男孩否認打破窗戶。
+admit	admit + V-ing／having p.p.	承認做了…	She admitted taking the money.	她承認拿了那筆錢。
+admit	admit + that 子句	承認…	I admit that I was wrong.	我承認我錯了。
+keep	keep + V-ing	一直做…	The baby kept crying all night.	寶寶整晚哭個不停。
+keep	keep + O + adj.／V-ing	使…保持…	Please keep the door closed.	請讓門保持關著。
+keep	keep + O + from + V-ing	阻止某人做…	The rain kept us from going out.	下雨讓我們沒辦法出門。
+imagine	imagine + V-ing	想像做…	Can you imagine living on the moon?	你能想像住在月球上嗎？
+imagine	imagine + O + V-ing	想像某人做…	I can't imagine my dad dancing.	我無法想像我爸跳舞的樣子。
+risk	risk + V-ing	冒…的風險	He risked losing his job to help her.	他冒著丟掉工作的風險幫她。
+risk	at the risk of + V-ing	冒著…的風險	He spoke up at the risk of losing friends.	他冒著失去朋友的風險說出來。
+miss	miss + V-ing	錯過做…；懷念做…	I miss playing basketball with my old classmates.	我懷念和以前同學打籃球的日子。
+postpone	postpone + V-ing	延後做…	They postponed holding the meeting until Monday.	他們把會議延到星期一。
+delay	delay + V-ing	延後做…	Don't delay sending your application.	別拖延寄出申請。
+resist	resist + V-ing	抗拒做…	He resisted telling anyone the secret.	他忍住沒把祕密告訴任何人。
+resist	can't resist + V-ing	忍不住…	I can't resist eating chocolate.	我忍不住要吃巧克力。
+appreciate	appreciate + V-ing／N	感謝；欣賞	I appreciate your helping me.	謝謝你幫我。
+appreciate	I'd appreciate it if + S + 過去式	如果…我會很感激	I'd appreciate it if you turned down the music.	如果你把音樂關小聲，我會很感激。
+involve	involve + V-ing	涉及；需要做…	The job involves traveling a lot.	這份工作需要常常出差。
+involve	be involved + in + N／V-ing	參與…；捲入…	Many students were involved in the project.	很多學生參與了這個專題。
+mention	mention + V-ing	提到做過…	He mentioned seeing you at the library.	他提到在圖書館看到你。
+recommend	recommend + V-ing	建議做…	I recommend reading the book before seeing the movie.	我建議先讀書再看電影。
+recommend	recommend + that + S + (should) + 原形V	建議…（原形動詞）	The guide recommended that we bring water.	導遊建議我們帶水。
+dislike	dislike + V-ing	不喜歡做…	Many people dislike getting up early.	很多人不喜歡早起。
+escape	escape + V-ing／from + N	逃過…；從…逃脫	The bird escaped from its cage.	那隻鳥從籠子裡逃了出來。
+tolerate	tolerate + V-ing／N	容忍…	The teacher won't tolerate cheating.	老師不會容忍作弊。
+help	can't help + V-ing	忍不住…	I couldn't help laughing at his joke.	聽到他的笑話，我忍不住笑了。
+help	help + O + (to) + V	幫助某人做…	Could you help me carry this box?	你能幫我搬這個箱子嗎？
+help	help + O + with + N	幫某人處理…	My sister helped me with my English.	我姊姊幫我讀英文。
+help	help oneself to + N	請自行取用…	Please help yourself to some cake.	請自己拿蛋糕吃。
+give	give up + V-ing／N	放棄…	Never give up trying.	永遠不要放棄嘗試。
+give	give + O + sth／give + sth + to + O	給某人某物（雙賓）	Grandma gave me a red envelope.	奶奶給了我一個紅包。
+put	put off + V-ing	延後…	Stop putting off doing your homework.	別再拖延寫功課了。
+put	put up with + N	忍受…	I can't put up with the noise anymore.	我再也受不了這噪音了。
+feel	feel like + V-ing	想要做…	I feel like eating noodles tonight.	我今晚想吃麵。
+feel	feel + adj.	感覺…（連綴動詞）	I feel sleepy after lunch.	我午餐後覺得很睏。
+feel	feel + O + V／V-ing	感覺到某人／物…（感官動詞）	I felt the ground shake.	我感覺到地面在搖晃。
+look	look forward to + V-ing／N	期待…（to 是介系詞）	I'm looking forward to seeing you.	我很期待見到你。
+look	look + adj.	看起來…（連綴動詞）	The cake looks delicious.	這個蛋糕看起來很好吃。
+look	look like + N	看起來像…	That cloud looks like a rabbit.	那朵雲看起來像一隻兔子。
+look	look at + O + V／V-ing	看著某人…（感官動詞）	Look at the kids playing in the park.	看那些在公園玩的孩子。
+look	look for + N	尋找…	I'm looking for my keys.	我在找我的鑰匙。
+look	look into + N	調查…	The police are looking into the accident.	警方正在調查這起事故。
+look	look up to + N	尊敬…	Many young players look up to him.	很多年輕球員都很尊敬他。
+look	look down on + N	看不起…	Don't look down on people who are poor.	不要看不起窮人。
+use	be used to + V-ing／N	習慣於…（to 是介系詞）	I'm used to getting up early.	我習慣早起。
+use	used to + 原形V	過去常常…（現在不再）	I used to walk to school.	我以前都走路上學。
+use	be used + to V	被用來做…	This knife is used to cut bread.	這把刀是用來切麵包的。
+use	be used + for + N／V-ing	被用來…	Bamboo is used for making furniture.	竹子被用來做家具。
+get	get used to + V-ing／N	逐漸習慣…	She soon got used to living in the city.	她很快就習慣了城市生活。
+get	get + O + to V	說服／讓某人做…	I finally got my brother to clean his room.	我終於讓我弟打掃他的房間。
+get	get + O + p.p.	請人把…弄好（使役，被動）	I need to get my hair cut.	我得去剪頭髮。
+get	get + adj.	變得…（連綴動詞）	It's getting dark outside.	外面天色漸漸暗了。
+object	object to + V-ing／N	反對…（to 是介系詞）	Many parents object to having school on Saturdays.	很多家長反對星期六上課。
+devote	devote + O + to + V-ing／N	把…奉獻於…	She devoted her life to helping children.	她一生致力於幫助兒童。
+devote	be devoted to + V-ing／N	致力於…	The museum is devoted to local history.	這座博物館專門介紹地方歷史。
+contribute	contribute to + N／V-ing	促成；有助於；捐助	Exercise contributes to good health.	運動有助於身體健康。
+commit	be committed to + V-ing／N	致力於…	The city is committed to reducing pollution.	這座城市致力於減少污染。
+commit	commit a crime／mistake	犯罪／犯錯	Everyone commits mistakes sometimes.	每個人有時都會犯錯。
+spend	spend + 時間／金錢 + (in) V-ing	花時間／錢做…	I spent two hours doing my homework.	我花了兩個小時寫功課。
+spend	spend + 時間／金錢 + on + N	把時間／錢花在…	She spends a lot of money on clothes.	她花很多錢買衣服。
 # ── 接 to V 或 V-ing，意思不同 ───────────────
-remember	remember + to V	記得要去做（還沒做）
-remember	remember + V-ing	記得做過（已做過）
-forget	forget + to V	忘了要去做（沒做）
-forget	forget + V-ing	忘了做過（已做過）
-stop	stop + to V	停下來去做另一件事
-stop	stop + V-ing	停止正在做的事
-stop	stop + O + from + V-ing	阻止某人做…
-try	try + to V	努力設法做…
-try	try + V-ing	試試看做…
-regret	regret + to V	遺憾要（告知）…
-regret	regret + V-ing／having p.p.	後悔做了…
-mean	mean + to V	打算做…
-mean	mean + V-ing	意味著…
-go	go on + to V	接著做另一件事
-go	go on + V-ing	繼續做同一件事
-go	go + V-ing	去從事（活動），如 go shopping
-go	go + adj.	變成…（多為負面，如 go bad）
+remember	remember + to V	記得要去做（還沒做）	Remember to lock the door when you leave.	離開時記得鎖門。
+remember	remember + V-ing	記得做過（已做過）	I remember meeting her at the party.	我記得在派對上見過她。
+forget	forget + to V	忘了要去做（沒做）	I forgot to bring my umbrella.	我忘了帶傘。
+forget	forget + V-ing	忘了做過（已做過）	I'll never forget seeing the sunrise on Yushan.	我永遠忘不了在玉山看日出。
+stop	stop + to V	停下來去做另一件事	We stopped to buy some drinks.	我們停下來買飲料。
+stop	stop + V-ing	停止正在做的事	Please stop talking in class.	上課請不要再講話。
+stop	stop + O + from + V-ing	阻止某人做…	The fence stops the dog from running away.	圍籬讓狗跑不出去。
+try	try + to V	努力設法做…	I tried to call you, but you were busy.	我試著打給你，但你在忙。
+try	try + V-ing	試試看做…	Try adding some salt to the soup.	湯裡加點鹽試試看。
+regret	regret + to V	遺憾要（告知）…	We regret to inform you that the show is canceled.	很遺憾通知您，表演取消了。
+regret	regret + V-ing／having p.p.	後悔做了…	I regret not studying harder.	我後悔沒更用功念書。
+mean	mean + to V	打算做…	I didn't mean to hurt your feelings.	我不是故意要傷你的心。
+mean	mean + V-ing	意味著…	Missing the bus means walking to school.	沒趕上公車就得走路上學。
+go	go on + to V	接著做另一件事	After high school, she went on to study law.	高中畢業後，她接著去讀法律。
+go	go on + V-ing	繼續做同一件事	He went on talking for an hour.	他繼續講了一個小時。
+go	go + V-ing	去從事（活動），如 go shopping	Let's go swimming this afternoon.	我們今天下午去游泳吧。
+go	go + adj.	變成…（多為負面，如 go bad）	The milk has gone bad.	牛奶壞掉了。
 # ── 接 to V 或 V-ing，意思相近 ───────────────
-like	like + to V／V-ing	喜歡做…
-like	would like + to V	想要做…
-like	would like + O + to V	想要某人做…
-love	love + to V／V-ing	喜愛做…
-hate	hate + to V／V-ing	討厭做…
-begin	begin + to V／V-ing	開始做…
-start	start + to V／V-ing	開始做…
-continue	continue + to V／V-ing	繼續做…
-prefer	prefer + to V／V-ing	比較喜歡…
-prefer	prefer + A + to + B	喜歡 A 勝過 B
-prefer	prefer + to V + rather than + V	寧願…而不願…
+like	like + to V／V-ing	喜歡做…	I like reading comics on weekends.	我週末喜歡看漫畫。
+like	would like + to V	想要做…	I would like to order a cup of tea.	我想點一杯茶。
+like	would like + O + to V	想要某人做…	I'd like you to meet my cousin.	我想介紹我表哥給你認識。
+love	love + to V／V-ing	喜愛做…	My grandpa loves telling old stories.	我爺爺很愛講老故事。
+hate	hate + to V／V-ing	討厭做…	I hate waiting in long lines.	我討厭排長隊。
+begin	begin + to V／V-ing	開始做…	It began to rain after lunch.	午餐後開始下雨。
+start	start + to V／V-ing	開始做…	She started learning the guitar at ten.	她十歲開始學吉他。
+continue	continue + to V／V-ing	繼續做…	Prices continue to rise.	物價持續上漲。
+prefer	prefer + to V／V-ing	比較喜歡…	I prefer to walk to school.	我比較喜歡走路上學。
+prefer	prefer + A + to + B	喜歡 A 勝過 B	I prefer tea to coffee.	比起咖啡，我比較喜歡茶。
+prefer	prefer + to V + rather than + V	寧願…而不願…	I prefer to stay home rather than go out in the rain.	我寧願待在家，也不願冒雨出門。
 # ── 動詞 + 受詞 + to V ──────────────────────
-ask	ask + O + to V	要求某人做…
-ask	ask + O + for + N	向某人要…
-ask	ask + that + S + (should) + 原形V	要求…（原形動詞）
-tell	tell + O + to V	叫某人做…
-tell	tell + O + that 子句	告訴某人…
-allow	allow + O + to V	允許某人做…
-allow	allow + V-ing	允許（做某事）
-allow	be allowed + to V	被允許做…
-permit	permit + O + to V	允許某人做…
-encourage	encourage + O + to V	鼓勵某人做…
-force	force + O + to V	強迫某人做…
-force	be forced + to V	被迫做…
-advise	advise + O + to V	勸告某人做…
-advise	advise + V-ing	建議做…
-advise	advise + that + S + (should) + 原形V	建議…（原形動詞）
-invite	invite + O + to V／to + N	邀請某人做…／參加…
-persuade	persuade + O + to V	說服某人做…
-persuade	persuade + O + into + V-ing	說服某人做…
-remind	remind + O + to V	提醒某人做…
-remind	remind + O + of + N	使某人想起…
-warn	warn + O + to V／not to V	警告某人（不要）做…
-warn	warn + O + of／about + N	警告某人注意…
-enable	enable + O + to V	使某人能夠做…
-require	require + O + to V	要求某人做…
-require	require + that + S + (should) + 原形V	規定…（原形動詞）
-require	be required + to V	被要求做…
-teach	teach + O + to V	教某人做…
-teach	teach + O + sth	教某人某事（雙賓）
-urge	urge + O + to V	敦促某人做…
-order	order + O + to V	命令某人做…
-cause	cause + O + to V	導致某人／物…
-cause	cause + O + sth	給某人帶來…
+ask	ask + O + to V	要求某人做…	The teacher asked us to turn off our phones.	老師要我們關掉手機。
+ask	ask + O + for + N	向某人要…	He asked his father for some money.	他向他爸爸要了一些錢。
+ask	ask + that + S + (should) + 原形V	要求…（原形動詞）	The principal asked that every student wear a uniform.	校長要求每位學生都穿制服。
+tell	tell + O + to V	叫某人做…	Mom told me to clean my room.	媽媽叫我打掃房間。
+tell	tell + O + that 子句	告訴某人…	He told me that he was moving to Tainan.	他告訴我他要搬到台南。
+allow	allow + O + to V	允許某人做…	My parents allow me to play games on weekends.	我爸媽允許我週末玩遊戲。
+allow	allow + V-ing	允許（做某事）	The museum doesn't allow taking photos.	博物館不准拍照。
+allow	be allowed + to V	被允許做…	Students are not allowed to use phones in class.	學生上課時不准用手機。
+permit	permit + O + to V	允許某人做…	The visa permits you to work here.	這個簽證允許你在這裡工作。
+encourage	encourage + O + to V	鼓勵某人做…	My teacher encouraged me to enter the contest.	老師鼓勵我參加比賽。
+force	force + O + to V	強迫某人做…	The storm forced us to stay indoors.	暴風雨迫使我們待在室內。
+force	be forced + to V	被迫做…	The store was forced to close.	這家店被迫關門。
+advise	advise + O + to V	勸告某人做…	The doctor advised him to stop smoking.	醫生勸他戒菸。
+advise	advise + V-ing	建議做…	I'd advise leaving early to avoid traffic.	我建議早點出發，避開車潮。
+advise	advise + that + S + (should) + 原形V	建議…（原形動詞）	Experts advise that children sleep nine hours a night.	專家建議兒童每晚睡九小時。
+invite	invite + O + to V／to + N	邀請某人做…／參加…	She invited me to her birthday party.	她邀請我參加她的生日派對。
+persuade	persuade + O + to V	說服某人做…	I persuaded my friend to join the club.	我說服朋友加入社團。
+persuade	persuade + O + into + V-ing	說服某人做…	He persuaded his parents into buying a dog.	他說服爸媽買一隻狗。
+remind	remind + O + to V	提醒某人做…	Please remind me to call Grandma.	請提醒我打電話給奶奶。
+remind	remind + O + of + N	使某人想起…	This song reminds me of my childhood.	這首歌讓我想起童年。
+warn	warn + O + to V／not to V	警告某人（不要）做…	The sign warns visitors not to feed the monkeys.	告示警告遊客不要餵猴子。
+warn	warn + O + of／about + N	警告某人注意…	The weather report warned us of heavy rain.	氣象報告警告我們會有大雨。
+enable	enable + O + to V	使某人能夠做…	The internet enables us to learn anywhere.	網路讓我們隨處都能學習。
+require	require + O + to V	要求某人做…	The school requires all students to wear helmets when cycling.	學校規定所有學生騎車都要戴安全帽。
+require	require + that + S + (should) + 原形V	規定…（原形動詞）	The law requires that every driver wear a seat belt.	法律規定每位駕駛都要繫安全帶。
+require	be required + to V	被要求做…	Visitors are required to show their tickets.	訪客必須出示門票。
+teach	teach + O + to V	教某人做…	My father taught me to ride a bike.	爸爸教我騎腳踏車。
+teach	teach + O + sth	教某人某事（雙賓）	Ms. Lin teaches us history.	林老師教我們歷史。
+urge	urge + O + to V	敦促某人做…	The government urged people to save water.	政府呼籲民眾節約用水。
+order	order + O + to V	命令某人做…	The officer ordered the driver to stop.	警員命令駕駛停車。
+cause	cause + O + to V	導致某人／物…	The heavy rain caused the river to rise.	大雨使河水上漲。
+cause	cause + O + sth	給某人帶來…	The mistake caused us a lot of trouble.	這個錯誤給我們帶來很多麻煩。
 # ── 使役與感官動詞 ──────────────────────────
-make	make + O + 原形V	使某人做…（使役）
-make	be made + to V	被迫做…（被動時要加 to）
-make	make + O + adj.／N	使…變得…
-make	make it	成功；趕上
-make	make sure + (that) 子句	確定…
-make	be made of／from + N	由…製成（看得出／看不出原料）
-let	let + O + 原形V	讓某人做…（使役）
-have	have + O + 原形V	叫某人做…（使役）
-have	have + O + p.p.	請人把…（被動）
-have	have + p.p.	完成式（已經…）
-have	have to + 原形V	必須…
-have	have trouble／difficulty + (in) V-ing	做…有困難
-see	see + O + V／V-ing	看見某人做／正在做…（感官動詞）
-watch	watch + O + V／V-ing	看著某人做…（感官動詞）
-hear	hear + O + V／V-ing	聽見某人做…（感官動詞）
-hear	hear of／about + N	聽說…
-hear	hear from + 人	收到某人的消息
-notice	notice + O + V／V-ing	注意到某人做…（感官動詞）
-observe	observe + O + V／V-ing	觀察到某人做…
-listen	listen to + O + V／V-ing	聽某人做…
-smell	smell + adj.	聞起來…（連綴動詞）
+make	make + O + 原形V	使某人做…（使役）	The movie made me cry.	那部電影讓我哭了。
+make	be made + to V	被迫做…（被動時要加 to）	He was made to apologize.	他被迫道歉。
+make	make + O + adj.／N	使…變得…	The news made her happy.	這個消息讓她很開心。
+make	make it	成功；趕上	We made it to the station just in time.	我們及時趕到車站。
+make	make sure + (that) 子句	確定…	Make sure that you turn off the lights.	務必把燈關掉。
+make	be made of／from + N	由…製成（看得出／看不出原料）	This table is made of wood.	這張桌子是木頭做的。
+let	let + O + 原形V	讓某人做…（使役）	Let me help you with that bag.	我來幫你拿那個袋子。
+have	have + O + 原形V	叫某人做…（使役）	I'll have him call you back.	我會叫他回你電話。
+have	have + O + p.p.	請人把…（被動）	She had her car washed yesterday.	她昨天把車拿去洗。
+have	have + p.p.	完成式（已經…）	I have finished my homework.	我已經寫完功課了。
+have	have to + 原形V	必須…	We have to leave now.	我們現在得走了。
+have	have trouble／difficulty + (in) V-ing	做…有困難	I have trouble remembering new words.	我很難記住新單字。
+see	see + O + V／V-ing	看見某人做／正在做…（感官動詞）	I saw a cat climbing the tree.	我看到一隻貓正在爬樹。
+watch	watch + O + V／V-ing	看著某人做…（感官動詞）	We watched the sun go down.	我們看著太陽落下。
+hear	hear + O + V／V-ing	聽見某人做…（感官動詞）	I heard someone knocking on the door.	我聽到有人在敲門。
+hear	hear of／about + N	聽說…	Have you heard about the new teacher?	你聽說新老師的事了嗎？
+hear	hear from + 人	收到某人的消息	I haven't heard from Amy for weeks.	我好幾個星期沒有艾咪的消息了。
+notice	notice + O + V／V-ing	注意到某人做…（感官動詞）	Did you notice anyone leaving the room?	你有注意到有人離開房間嗎？
+observe	observe + O + V／V-ing	觀察到某人做…	Scientists observed the birds building nests.	科學家觀察到鳥在築巢。
+listen	listen to + O + V／V-ing	聽某人做…	We listened to the band play our favorite song.	我們聽樂團演奏我們最愛的歌。
+smell	smell + adj.	聞起來…（連綴動詞）	The flowers smell sweet.	這些花聞起來很香。
 # ── 連綴動詞 ────────────────────────────────
-become	become + adj.／N	變成…
-sound	sound + adj.	聽起來…
-sound	sound like + N	聽起來像…
-taste	taste + adj.	嚐起來…
-remain	remain + adj.／N	仍然是…
-stay	stay + adj.	保持…
-grow	grow + adj.	逐漸變得…
-grow	grow up	長大
-turn	turn + adj.	變成…（如 turn red）
-turn	turn + O + into + N	把…變成…
-prove	prove + (to be) + adj.／N	證明是…
-prove	prove + that 子句	證明…
+become	become + adj.／N	變成…	He became a famous writer.	他成了知名作家。
+sound	sound + adj.	聽起來…	Your plan sounds great.	你的計畫聽起來很棒。
+sound	sound like + N	聽起來像…	That sounds like a good idea.	那聽起來是個好主意。
+taste	taste + adj.	嚐起來…	This soup tastes salty.	這湯喝起來很鹹。
+remain	remain + adj.／N	仍然是…	The weather remained cold all week.	天氣整週都很冷。
+stay	stay + adj.	保持…	Try to stay calm during the test.	考試時盡量保持冷靜。
+grow	grow + adj.	逐漸變得…	The days grow shorter in winter.	冬天白天變得越來越短。
+grow	grow up	長大	I grew up in a small town.	我在一個小鎮長大。
+turn	turn + adj.	變成…（如 turn red）	The leaves turn yellow in autumn.	秋天葉子變黃。
+turn	turn + O + into + N	把…變成…	They turned the old factory into a museum.	他們把舊工廠改建成博物館。
+prove	prove + (to be) + adj.／N	證明是…	The test proved to be easy.	結果這次考試很簡單。
+prove	prove + that 子句	證明…	The photo proves that he was there.	這張照片證明他當時在場。
 # ── 建議／要求／堅持 + that S (should) 原形V ─────
-insist	insist + that + S + (should) + 原形V	堅持（應該）…
-insist	insist + on + V-ing／N	堅持要…
-demand	demand + that + S + (should) + 原形V	要求…（原形動詞）
-demand	demand + to V	要求做…
-request	request + that + S + (should) + 原形V	要求…（原形動詞）
-propose	propose + that + S + (should) + 原形V	提議…（原形動詞）
-propose	propose + V-ing／to V	提議做…／打算做…
+insist	insist + that + S + (should) + 原形V	堅持（應該）…	My mother insisted that I wear a jacket.	媽媽堅持要我穿外套。
+insist	insist + on + V-ing／N	堅持要…	He insisted on paying for dinner.	他堅持要請吃晚餐。
+demand	demand + that + S + (should) + 原形V	要求…（原形動詞）	The workers demanded that the company raise their pay.	工人要求公司加薪。
+demand	demand + to V	要求做…	The customer demanded to see the manager.	那位顧客要求見經理。
+request	request + that + S + (should) + 原形V	要求…（原形動詞）	The library requests that visitors keep quiet.	圖書館要求訪客保持安靜。
+propose	propose + that + S + (should) + 原形V	提議…（原形動詞）	I propose that we have the party on Saturday.	我提議派對辦在星期六。
+propose	propose + V-ing／to V	提議做…／打算做…	She proposed taking a short break.	她提議休息一下。
 # ── 其他常考動詞句型 ────────────────────────
-take	It takes + O + 時間 + to V	某人花多少時間做…
-take	take part in + N	參加…
-take	take care of + N	照顧…
-take	take advantage of + N	利用…
-take	take place	發生；舉行
-cost	sth + cost + O + 金錢	某物花某人多少錢
-prevent	prevent + O + from + V-ing	阻止某人做…
-prohibit	prohibit + O + from + V-ing	禁止某人做…
-ban	ban + O + from + V-ing	禁止某人做…
-provide	provide + O + with + sth	提供某人某物
-provide	provide + sth + for／to + O	提供某物給某人
-supply	supply + O + with + sth	供應某人某物
-accuse	accuse + O + of + N／V-ing	指控某人…
-blame	blame + O + for + N	因…責怪某人
-blame	blame + sth + on + O	把…歸咎於某人
-thank	thank + O + for + N／V-ing	為…感謝某人
-forgive	forgive + O + for + N／V-ing	原諒某人…
-congratulate	congratulate + O + on + N／V-ing	為…恭喜某人
-depend	depend on／upon + N	依賴；取決於…
-rely	rely on／upon + N	依賴…
-consist	consist of + N	由…組成
-consist	consist in + N	在於…
-result	result in + N	導致…（後面是結果）
-result	result from + N	起因於…（後面是原因）
-lead	lead to + N	導致…
-lead	lead + O + to V	使某人做…
-apply	apply for + N	申請…
-apply	apply to + N	適用於…；向…申請
-apply	apply + sth + to + N	把…應用在…
-focus	focus on + N／V-ing	專注於…
-succeed	succeed in + V-ing	成功做到…
-succeed	succeed + 人	接替某人
-participate	participate in + N	參加…
-deal	deal with + N	處理…
-cope	cope with + N	應付…
-protect	protect + O + from／against + N	保護…免於…
-compare	compare + A + with／to + B	把 A 和 B 比較
-compare	compare + A + to + B	把 A 比喻成 B
-compare	(as) compared with／to + N	和…相比
-regard	regard + A + as + B	把 A 視為 B
-think	think of + A + as + B	把 A 視為 B
-think	think + that 子句	認為…
-think	think about／of + V-ing	考慮做…
-refer	refer to + N	提到；參考；指的是
-refer	refer to + A + as + B	稱 A 為 B
-belong	belong to + N	屬於…（不用進行式、被動）
-approve	approve of + N／V-ing	贊成…
-care	care about + N	在乎…
-care	care for + N	照顧；喜歡
-worry	worry about + N／V-ing	擔心…
-complain	complain about／of + N	抱怨…
-complain	complain + to + 人 + about + N	向某人抱怨…
-apologize	apologize + to + 人 + for + N／V-ing	為…向某人道歉
-wait	wait for + O + to V	等某人做…
-search	search for + N	搜尋…
-search	search + 地方 + for + N	在某處搜尋…
-account	account for + N	說明；占（比例）
-stand	stand for + N	代表…
-stand	can't stand + V-ing	無法忍受…
-respond	respond to + N	回應…
-react	react to + N	對…起反應
-adapt	adapt to + N	適應…
-adjust	adjust to + N／V-ing	調整以適應…
-arise	arise from + N	由…引起
-come	come up with + N	想出（點子）
-come	come across + N	偶然遇見…
-come	when it comes to + N／V-ing	說到…（to 是介系詞）
-catch	catch up with + N	趕上…
-keep	keep up with + N	跟上…
-benefit	benefit from + N	從…獲益
-suffer	suffer from + N	受…之苦；罹患…
-recover	recover from + N	從…中恢復
-differ	differ from + N	與…不同
-distinguish	distinguish + A + from + B	區分 A 與 B
-turn	turn out + (to be) + adj.／N	結果是…
-point	point out + that 子句／N	指出…
-figure	figure out + N	想出；弄懂
-carry	carry out + N	執行；實行
-bring	bring about + N	帶來；造成
-set	set up + N	建立；設立
-find	find + O + adj.／N	發現…是…
-find	find out + N／that 子句	查明…
-believe	believe + that 子句	相信…
-believe	believe in + N	信任；相信…存在
-believe	be believed + to V	被認為…
-say	It is said + that 子句／S + be said + to V	據說…
-know	be known as + N	以…（身分）著稱
-know	be known for + N	因…而有名
-know	be known to + 人	為…所知
-know	know how + to V	知道如何做…
-afraid	be afraid of + N／V-ing	害怕…
+take	It takes + O + 時間 + to V	某人花多少時間做…	It takes me twenty minutes to get to school.	我到學校要花二十分鐘。
+take	take part in + N	參加…	Over 500 runners took part in the race.	超過五百名跑者參加了這場比賽。
+take	take care of + N	照顧…	Who will take care of your cat?	誰會照顧你的貓？
+take	take advantage of + N	利用…	Take advantage of the sunny weather and go hiking.	趁天氣晴朗去健行吧。
+take	take place	發生；舉行	The concert will take place in the park.	音樂會將在公園舉行。
+cost	sth + cost + O + 金錢	某物花某人多少錢	This bag cost me 800 dollars.	這個包包花了我八百元。
+prevent	prevent + O + from + V-ing	阻止某人做…	Wearing a mask can prevent you from catching a cold.	戴口罩可以防止你感冒。
+prohibit	prohibit + O + from + V-ing	禁止某人做…	The law prohibits drivers from using phones.	法律禁止駕駛使用手機。
+ban	ban + O + from + V-ing	禁止某人做…	The player was banned from playing for two games.	那位球員被禁賽兩場。
+provide	provide + O + with + sth	提供某人某物	The school provides students with free lunch.	學校提供學生免費午餐。
+provide	provide + sth + for／to + O	提供某物給某人	The hotel provides towels for its guests.	飯店提供毛巾給房客。
+supply	supply + O + with + sth	供應某人某物	The farm supplies the city with fresh milk.	這座農場供應城市新鮮牛奶。
+accuse	accuse + O + of + N／V-ing	指控某人…	They accused him of lying.	他們指控他說謊。
+blame	blame + O + for + N	因…責怪某人	Don't blame yourself for the accident.	別為這次意外責怪自己。
+blame	blame + sth + on + O	把…歸咎於某人	He blamed the mistake on his partner.	他把錯誤歸咎於他的搭檔。
+thank	thank + O + for + N／V-ing	為…感謝某人	Thank you for helping me move.	謝謝你幫我搬家。
+forgive	forgive + O + for + N／V-ing	原諒某人…	Please forgive me for being late.	請原諒我遲到。
+congratulate	congratulate + O + on + N／V-ing	為…恭喜某人	We congratulated her on winning first prize.	我們恭喜她得了第一名。
+depend	depend on／upon + N	依賴；取決於…	Our trip depends on the weather.	我們的旅行要看天氣。
+rely	rely on／upon + N	依賴…	You can always rely on your friends.	你隨時都可以依靠朋友。
+consist	consist of + N	由…組成	The team consists of eleven players.	這支隊伍由十一名球員組成。
+consist	consist in + N	在於…	Happiness consists in being content.	幸福在於知足。
+result	result in + N	導致…（後面是結果）	The fire resulted in serious damage.	這場火災造成嚴重損失。
+result	result from + N	起因於…（後面是原因）	The flood resulted from days of heavy rain.	這場水災是連日大雨造成的。
+lead	lead to + N	導致…	Too much stress can lead to health problems.	壓力太大可能導致健康問題。
+lead	lead + O + to V	使某人做…	What led you to choose this school?	是什麼讓你選擇這所學校？
+apply	apply for + N	申請…	She applied for a job at the bank.	她應徵了銀行的工作。
+apply	apply to + N	適用於…；向…申請	This rule applies to all students.	這條規定適用於所有學生。
+apply	apply + sth + to + N	把…應用在…	We can apply this method to other problems.	我們可以把這個方法用在其他問題上。
+focus	focus on + N／V-ing	專注於…	Please focus on your work.	請專心做你的事。
+succeed	succeed in + V-ing	成功做到…	He succeeded in passing the driving test.	他順利通過了駕照考試。
+succeed	succeed + 人	接替某人	Ms. Wang will succeed Mr. Chen as principal.	王老師將接替陳老師擔任校長。
+participate	participate in + N	參加…	All students must participate in the sports day.	所有學生都必須參加運動會。
+deal	deal with + N	處理…	The teacher knows how to deal with difficult students.	老師知道怎麼應付難帶的學生。
+cope	cope with + N	應付…	It's hard to cope with so much homework.	要應付這麼多功課很辛苦。
+protect	protect + O + from／against + N	保護…免於…	Sunscreen protects your skin from the sun.	防曬乳保護你的皮膚不被曬傷。
+compare	compare + A + with／to + B	把 A 和 B 比較	Don't compare yourself with others.	別拿自己跟別人比。
+compare	compare + A + to + B	把 A 比喻成 B	Life is often compared to a journey.	人生常被比喻成一趟旅程。
+compare	(as) compared with／to + N	和…相比	Compared with last year, prices are higher.	和去年相比，物價比較高。
+regard	regard + A + as + B	把 A 視為 B	Many people regard the dog as part of the family.	很多人把狗當作家人。
+think	think of + A + as + B	把 A 視為 B	I think of her as my sister.	我把她當作自己的妹妹。
+think	think + that 子句	認為…	I think that the test was too hard.	我覺得這次考試太難了。
+think	think about／of + V-ing	考慮做…	We're thinking about buying a new computer.	我們在考慮買一台新電腦。
+refer	refer to + N	提到；參考；指的是	Who are you referring to?	你指的是誰？
+refer	refer to + A + as + B	稱 A 為 B	People refer to New York as the Big Apple.	人們稱紐約為大蘋果。
+belong	belong to + N	屬於…（不用進行式、被動）	This book belongs to the library.	這本書是圖書館的。
+approve	approve of + N／V-ing	贊成…	My parents don't approve of my staying up late.	我爸媽不贊成我熬夜。
+care	care about + N	在乎…	He only cares about money.	他只在乎錢。
+care	care for + N	照顧；喜歡	Nurses care for sick people.	護理師照顧病人。
+worry	worry about + N／V-ing	擔心…	Don't worry about the test.	別擔心考試。
+complain	complain about／of + N	抱怨…	The neighbors complained about the noise.	鄰居抱怨噪音。
+complain	complain + to + 人 + about + N	向某人抱怨…	She complained to the waiter about the cold soup.	她向服務生抱怨湯是冷的。
+apologize	apologize + to + 人 + for + N／V-ing	為…向某人道歉	I apologized to my friend for forgetting her birthday.	我向朋友道歉忘了她的生日。
+wait	wait for + O + to V	等某人做…	We waited for the rain to stop.	我們等雨停。
+search	search for + N	搜尋…	The police are searching for the missing boy.	警方正在搜尋失蹤的男孩。
+search	search + 地方 + for + N	在某處搜尋…	I searched the whole house for my wallet.	我翻遍整間屋子找我的皮夾。
+account	account for + N	說明；占（比例）	Students account for half of the visitors.	學生占訪客的一半。
+stand	stand for + N	代表…	"UN" stands for "United Nations."	UN 代表聯合國。
+stand	can't stand + V-ing	無法忍受…	I can't stand waiting in the cold.	我受不了在寒風中等待。
+respond	respond to + N	回應…	She didn't respond to my message.	她沒有回我的訊息。
+react	react to + N	對…起反應	How did your parents react to the news?	你爸媽對這個消息有什麼反應？
+adapt	adapt to + N	適應…	Animals must adapt to changes in their environment.	動物必須適應環境的變化。
+adjust	adjust to + N／V-ing	調整以適應…	It took me a week to adjust to the new school.	我花了一週才適應新學校。
+arise	arise from + N	由…引起	Many problems arise from poor communication.	很多問題起因於溝通不良。
+come	come up with + N	想出（點子）	She came up with a great idea.	她想出了一個好點子。
+come	come across + N	偶然遇見…	I came across an old photo in the drawer.	我在抽屜裡偶然發現一張舊照片。
+come	when it comes to + N／V-ing	說到…（to 是介系詞）	When it comes to cooking, my dad is the best.	說到做菜，我爸是最厲害的。
+catch	catch up with + N	趕上…	Walk faster, or we won't catch up with them.	走快一點，不然我們追不上他們。
+keep	keep up with + N	跟上…	It's hard to keep up with the latest news.	要跟上最新消息很不容易。
+benefit	benefit from + N	從…獲益	Everyone can benefit from regular exercise.	每個人都能從規律運動中受益。
+suffer	suffer from + N	受…之苦；罹患…	Many people suffer from back pain.	很多人受背痛之苦。
+recover	recover from + N	從…中恢復	He has fully recovered from his illness.	他已經完全康復了。
+differ	differ from + N	與…不同	My opinion differs from yours.	我的意見和你的不同。
+distinguish	distinguish + A + from + B	區分 A 與 B	Can you distinguish a frog from a toad?	你分得出青蛙和蟾蜍嗎？
+turn	turn out + (to be) + adj.／N	結果是…	The party turned out to be a lot of fun.	結果派對非常好玩。
+point	point out + that 子句／N	指出…	The teacher pointed out my spelling mistakes.	老師指出了我的拼字錯誤。
+figure	figure out + N	想出；弄懂	I can't figure out this math problem.	我解不出這道數學題。
+carry	carry out + N	執行；實行	The students carried out a simple experiment.	學生們做了一個簡單的實驗。
+bring	bring about + N	帶來；造成	The internet has brought about many changes.	網路帶來了許多改變。
+set	set up + N	建立；設立	They set up a club for book lovers.	他們成立了一個讀書社。
+find	find + O + adj.／N	發現…是…	I found the book very interesting.	我覺得這本書很有趣。
+find	find out + N／that 子句	查明…	I found out that the store was closed.	我發現那家店關門了。
+believe	believe + that 子句	相信…	I believe that you can do it.	我相信你做得到。
+believe	believe in + N	信任；相信…存在	Do you believe in ghosts?	你相信有鬼嗎？
+believe	be believed + to V	被認為…	The painting is believed to be very old.	這幅畫被認為年代非常久遠。
+say	It is said + that 子句／S + be said + to V	據說…	It is said that the old house is haunted.	據說那棟老房子鬧鬼。
+know	be known as + N	以…（身分）著稱	Taipei 101 was once known as the tallest building in the world.	台北 101 曾經是世界第一高樓。
+know	be known for + N	因…而有名	Tainan is known for its delicious snacks.	台南以美味小吃聞名。
+know	be known to + 人	為…所知	The story is known to every child.	這個故事每個孩子都知道。
+know	know how + to V	知道如何做…	Do you know how to play chess?	你會下西洋棋嗎？
+afraid	be afraid of + N／V-ing	害怕…	My little sister is afraid of the dark.	我妹妹怕黑。
 # ── 形容詞句型 ──────────────────────────────
-afraid	be afraid + to V	不敢做…
-afraid	I'm afraid + (that) 子句	恐怕…
-interested	be interested in + N／V-ing	對…有興趣
-interesting	It is interesting + to V／that 子句	…很有趣
-good	be good at + N／V-ing	擅長…
-good	be good for + N	對…有益
-bad	be bad at + N／V-ing	不擅長…
-bad	be bad for + N	對…有害
-famous	be famous for + N	以…聞名
-famous	be famous as + 身分	以…身分聞名
-responsible	be responsible for + N／V-ing	負責…；是…的原因
-aware	be aware of + N／that 子句	知道；察覺…
-capable	be capable of + V-ing／N	有能力做…
-able	be able + to V	能夠做…
-similar	be similar to + N	和…相似
-different	be different from + N	和…不同
-familiar	be familiar with + N	（人）熟悉…
-familiar	be familiar to + 人	（事物）為某人所熟悉
-proud	be proud of + N／V-ing	以…為榮
-proud	take pride in + N	以…為傲
-full	be full of + N	充滿…
-full	be filled with + N	充滿…
-tired	be tired of + N／V-ing	厭倦…
-tired	be tired from + N	因…而疲累
-satisfied	be satisfied with + N	對…滿意
-concerned	be concerned about + N	擔心…
-concerned	be concerned with + N	與…有關
-concerned	as far as + N + be concerned	就…而言
-likely	be likely + to V	可能會…
-likely	It is likely + that 子句	很可能…
-eager	be eager + to V	渴望做…
-eager	be eager for + N	渴望…
-willing	be willing + to V	願意做…
-ready	be ready + to V／for + N	準備好做／好迎接…
-sure	be sure + to V	一定會…
-sure	be sure of／about + N	確信…
-supposed	be supposed + to V	應該要…
-worried	be worried about + N	擔心…
-angry	be angry with／at + 人	對某人生氣
-angry	be angry about／at + 事	對某事生氣
-excited	be excited about + N	對…感到興奮
-fond	be fond of + N／V-ing	喜歡…
-jealous	be jealous of + N	嫉妒…
-keen	be keen on + N／V-ing	熱衷於…
-keen	be keen + to V	渴望做…
-crazy	be crazy about + N	熱衷於…
-related	be related to + N	與…有關
-accustomed	be accustomed to + V-ing／N	習慣於…（to 是介系詞）
-dependent	be dependent on + N	依賴…
-independent	be independent of + N	獨立於…
-essential	be essential to／for + N	對…不可或缺
-essential	It is essential + that + S + (should) + 原形V	…是必要的（原形動詞）
-necessary	It is necessary + for + O + to V	某人有必要做…
-necessary	It is necessary + that + S + (should) + 原形V	…是必要的（原形動詞）
-important	It is important + for + O + to V	某人做…很重要
-important	It is important + that + S + (should) + 原形V	…很重要（原形動詞）
-possible	It is possible + for + O + to V	某人有可能做…
-impossible	It is impossible + for + O + to V	某人不可能做…
-difficult	It is difficult + for + O + to V	某人做…很困難
-difficult	have difficulty (in) + V-ing	做…有困難
-easy	It is easy + for + O + to V	某人做…很容易
-convenient	be convenient for + 人	對某人方便（人不當主詞）
-available	be available to／for + N	可供…使用
-suitable	be suitable for + N	適合…
-superior	be superior to + N	優於…（不用 than）
-inferior	be inferior to + N	劣於…（不用 than）
-equal	be equal to + N	等於…；能勝任…
-opposed	be opposed to + V-ing／N	反對…（to 是介系詞）
-addicted	be addicted to + N／V-ing	沉迷於…
-engaged	be engaged in + N	從事於…
-engaged	be engaged to + 人	與某人訂婚
-absorbed	be absorbed in + N	專心於…
-covered	be covered with + N	覆蓋著…
-surprised	be surprised at／by + N	對…感到驚訝
-surprised	be surprised + to V	驚訝地…
-shocked	be shocked at／by + N	對…感到震驚
-disappointed	be disappointed with／in + N	對…感到失望
-impressed	be impressed by／with + N	對…印象深刻
-ashamed	be ashamed of + N／V-ing	對…感到羞愧
-short	be short of + N	缺少…
-typical	be typical of + N	是…的典型
-worth	be worth + V-ing／N	值得…（主動形式表被動意思）
-worthwhile	It is worthwhile + to V／V-ing	值得做…
-busy	be busy + (in) V-ing	忙著做…
-busy	be busy with + N	忙於…
-successful	be successful in + V-ing／N	在…方面成功
-crucial	be crucial to／for + N	對…至關重要
-critical	be critical of + N	批評…
-critical	be critical to／for + N	對…很關鍵
-due	be due to + N	由於…；預定…
-due	due to + N	因為…（介系詞片語）
-grateful	be grateful to + 人 + for + N	為…感謝某人
-sensitive	be sensitive to + N	對…敏感
-free	be free from／of + N	沒有…；免於…
-free	be free + to V	可自由做…
-enough	adj./adv. + enough + to V	足以做…（enough 放在形容詞後）
-enough	enough + N + to V	有足夠的…做…
-too	too + adj. + to V	太…而不能…
-so	so + adj./adv. + that 子句	如此…以致於…
-such	such + (a/an) + adj. + N + that 子句	如此…以致於…
+afraid	be afraid + to V	不敢做…	He was afraid to ask questions in class.	他不敢在課堂上發問。
+afraid	I'm afraid + (that) 子句	恐怕…	I'm afraid that we're out of milk.	恐怕牛奶喝完了。
+interested	be interested in + N／V-ing	對…有興趣	I'm interested in learning about space.	我對太空知識很有興趣。
+interesting	It is interesting + to V／that 子句	…很有趣	It is interesting to watch people at the night market.	在夜市看人很有趣。
+good	be good at + N／V-ing	擅長…	She is good at drawing.	她很會畫畫。
+good	be good for + N	對…有益	Vegetables are good for your health.	蔬菜對健康有益。
+bad	be bad at + N／V-ing	不擅長…	I'm bad at remembering names.	我很不會記人名。
+bad	be bad for + N	對…有害	Staying up late is bad for your skin.	熬夜對皮膚不好。
+famous	be famous for + N	以…聞名	Hualien is famous for its beautiful mountains.	花蓮以美麗的山景聞名。
+famous	be famous as + 身分	以…身分聞名	He is famous as a singer.	他是有名的歌手。
+responsible	be responsible for + N／V-ing	負責…；是…的原因	Who is responsible for cleaning the classroom?	誰負責打掃教室？
+aware	be aware of + N／that 子句	知道；察覺…	Are you aware of the danger?	你知道有危險嗎？
+capable	be capable of + V-ing／N	有能力做…	She is capable of running a big company.	她有能力經營一家大公司。
+able	be able + to V	能夠做…	Will you be able to come tomorrow?	你明天能來嗎？
+similar	be similar to + N	和…相似	My bag is similar to yours.	我的包包和你的很像。
+different	be different from + N	和…不同	Life in the city is different from life in the country.	城市生活和鄉村生活不一樣。
+familiar	be familiar with + N	（人）熟悉…	Are you familiar with this area?	你熟悉這一帶嗎？
+familiar	be familiar to + 人	（事物）為某人所熟悉	His face looks familiar to me.	他的臉我看起來很眼熟。
+proud	be proud of + N／V-ing	以…為榮	We are proud of our team.	我們以我們的隊伍為榮。
+proud	take pride in + N	以…為傲	She takes pride in her work.	她對自己的工作很自豪。
+full	be full of + N	充滿…	The box was full of old letters.	箱子裡裝滿了舊信。
+full	be filled with + N	充滿…	The room was filled with laughter.	房間裡充滿了笑聲。
+tired	be tired of + N／V-ing	厭倦…	I'm tired of eating the same food every day.	我厭倦了每天吃一樣的東西。
+tired	be tired from + N	因…而疲累	He was tired from the long walk.	走了那麼遠，他累壞了。
+satisfied	be satisfied with + N	對…滿意	Are you satisfied with your score?	你對你的分數滿意嗎？
+concerned	be concerned about + N	擔心…	Parents are concerned about their children's safety.	父母擔心孩子的安全。
+concerned	be concerned with + N	與…有關	This book is concerned with Taiwanese history.	這本書和台灣史有關。
+concerned	as far as + N + be concerned	就…而言	As far as I'm concerned, the plan is fine.	就我而言，這個計畫沒問題。
+likely	be likely + to V	可能會…	It is likely to rain tomorrow.	明天可能會下雨。
+likely	It is likely + that 子句	很可能…	It is likely that the train will be late.	火車很可能會誤點。
+eager	be eager + to V	渴望做…	The students are eager to start the trip.	學生們迫不及待要出發旅行。
+eager	be eager for + N	渴望…	The fans were eager for the game to begin.	球迷急著等比賽開始。
+willing	be willing + to V	願意做…	Are you willing to help?	你願意幫忙嗎？
+ready	be ready + to V／for + N	準備好做／好迎接…	Are you ready for the trip?	你準備好去旅行了嗎？
+sure	be sure + to V	一定會…	Be sure to call me when you arrive.	到了一定要打給我。
+sure	be sure of／about + N	確信…	I'm sure about the answer.	我很確定這個答案。
+supposed	be supposed + to V	應該要…	You are supposed to be in class now.	你現在應該在上課。
+worried	be worried about + N	擔心…	She is worried about her grandmother.	她很擔心奶奶。
+angry	be angry with／at + 人	對某人生氣	My mom was angry with me for lying.	媽媽因為我說謊而生我的氣。
+angry	be angry about／at + 事	對某事生氣	People are angry about the price increase.	民眾對漲價很不滿。
+excited	be excited about + N	對…感到興奮	The kids are excited about the trip.	孩子們對這趟旅行很興奮。
+fond	be fond of + N／V-ing	喜歡…	My grandpa is fond of gardening.	我爺爺很喜歡園藝。
+jealous	be jealous of + N	嫉妒…	He is jealous of his brother's success.	他嫉妒他哥哥的成功。
+keen	be keen on + N／V-ing	熱衷於…	She is keen on photography.	她熱衷攝影。
+keen	be keen + to V	渴望做…	He is keen to learn more about robots.	他很想多了解機器人。
+crazy	be crazy about + N	熱衷於…	My brother is crazy about soccer.	我哥哥超迷足球。
+related	be related to + N	與…有關	Is this problem related to the last one?	這個問題和上一題有關嗎？
+accustomed	be accustomed to + V-ing／N	習慣於…（to 是介系詞）	I'm accustomed to working at night.	我習慣在晚上工作。
+dependent	be dependent on + N	依賴…	Young children are dependent on their parents.	幼兒依賴父母。
+independent	be independent of + N	獨立於…	She wants to be independent of her family.	她想要不靠家人獨立生活。
+essential	be essential to／for + N	對…不可或缺	Water is essential to life.	水對生命不可或缺。
+essential	It is essential + that + S + (should) + 原形V	…是必要的（原形動詞）	It is essential that everyone follow the rules.	大家都必須遵守規則。
+necessary	It is necessary + for + O + to V	某人有必要做…	It is necessary for you to bring your ID card.	你必須帶身分證。
+necessary	It is necessary + that + S + (should) + 原形V	…是必要的（原形動詞）	It is necessary that he see a doctor.	他有必要去看醫生。
+important	It is important + for + O + to V	某人做…很重要	It is important for students to get enough sleep.	學生睡眠充足很重要。
+important	It is important + that + S + (should) + 原形V	…很重要（原形動詞）	It is important that she arrive on time.	她準時到達很重要。
+possible	It is possible + for + O + to V	某人有可能做…	Is it possible for us to finish today?	我們今天有可能做完嗎？
+impossible	It is impossible + for + O + to V	某人不可能做…	It is impossible for me to wake up at five.	要我五點起床是不可能的。
+difficult	It is difficult + for + O + to V	某人做…很困難	It is difficult for beginners to speak fast.	初學者很難講得快。
+difficult	have difficulty (in) + V-ing	做…有困難	He has difficulty reading small print.	他看小字有困難。
+easy	It is easy + for + O + to V	某人做…很容易	It is easy for kids to learn new languages.	小孩學新語言很容易。
+convenient	be convenient for + 人	對某人方便（人不當主詞）	Is Friday convenient for you?	星期五你方便嗎？
+available	be available to／for + N	可供…使用	The free Wi-Fi is available to all visitors.	所有訪客都可以使用免費 Wi-Fi。
+suitable	be suitable for + N	適合…	This movie is not suitable for children.	這部電影不適合兒童觀看。
+superior	be superior to + N	優於…（不用 than）	This phone is superior to the old model.	這支手機比舊款好。
+inferior	be inferior to + N	劣於…（不用 than）	Cheap shoes are often inferior to expensive ones.	便宜的鞋子品質常常比貴的差。
+equal	be equal to + N	等於…；能勝任…	One kilometer is equal to 1,000 meters.	一公里等於一千公尺。
+opposed	be opposed to + V-ing／N	反對…（to 是介系詞）	Many residents are opposed to building the factory.	很多居民反對蓋工廠。
+addicted	be addicted to + N／V-ing	沉迷於…	He is addicted to online games.	他沉迷於線上遊戲。
+engaged	be engaged in + N	從事於…	She is engaged in research on ocean life.	她從事海洋生物研究。
+engaged	be engaged to + 人	與某人訂婚	My cousin is engaged to a doctor.	我表姊和一位醫生訂婚了。
+absorbed	be absorbed in + N	專心於…	He was absorbed in his book.	他專心看他的書。
+covered	be covered with + N	覆蓋著…	The mountain is covered with snow.	山上覆蓋著雪。
+surprised	be surprised at／by + N	對…感到驚訝	We were surprised at the result.	我們對結果感到驚訝。
+surprised	be surprised + to V	驚訝地…	I was surprised to see him there.	我很驚訝在那裡看到他。
+shocked	be shocked at／by + N	對…感到震驚	Everyone was shocked by the news.	大家都被這則新聞嚇到了。
+disappointed	be disappointed with／in + N	對…感到失望	I was disappointed with the ending of the movie.	我對電影的結局很失望。
+impressed	be impressed by／with + N	對…印象深刻	The judges were impressed by her voice.	評審對她的歌聲印象深刻。
+ashamed	be ashamed of + N／V-ing	對…感到羞愧	He was ashamed of lying to his mother.	他為對媽媽說謊感到羞愧。
+short	be short of + N	缺少…	We are short of money this month.	我們這個月手頭很緊。
+typical	be typical of + N	是…的典型	This kind of weather is typical of Taipei in spring.	這種天氣是台北春天的典型天氣。
+worth	be worth + V-ing／N	值得…（主動形式表被動意思）	This museum is worth visiting.	這座博物館值得一遊。
+worthwhile	It is worthwhile + to V／V-ing	值得做…	It is worthwhile to learn a second language.	學第二外語是值得的。
+busy	be busy + (in) V-ing	忙著做…	Mom is busy cooking dinner.	媽媽正忙著煮晚餐。
+busy	be busy with + N	忙於…	I'm busy with my science project.	我在忙科展專題。
+successful	be successful in + V-ing／N	在…方面成功	She was successful in finding a new job.	她順利找到了新工作。
+crucial	be crucial to／for + N	對…至關重要	Teamwork is crucial to winning.	團隊合作是獲勝的關鍵。
+critical	be critical of + N	批評…	The article is critical of the new policy.	這篇文章批評新政策。
+critical	be critical to／for + N	對…很關鍵	Clean water is critical for health.	乾淨的水對健康至關重要。
+due	be due to + N	由於…；預定…	The delay was due to bad weather.	延誤是因為天氣不好。
+due	due to + N	因為…（介系詞片語）	Due to the typhoon, school was closed.	因為颱風，學校停課。
+grateful	be grateful to + 人 + for + N	為…感謝某人	I'm grateful to my teacher for her help.	我很感謝老師的幫忙。
+sensitive	be sensitive to + N	對…敏感	My skin is sensitive to sunlight.	我的皮膚對陽光很敏感。
+free	be free from／of + N	沒有…；免於…	This food is free from sugar.	這種食物不含糖。
+free	be free + to V	可自由做…	You are free to leave at any time.	你隨時都可以離開。
+enough	adj./adv. + enough + to V	足以做…（enough 放在形容詞後）	She is old enough to drive.	她已經到了可以開車的年紀。
+enough	enough + N + to V	有足夠的…做…	We have enough time to finish the work.	我們有足夠的時間完成工作。
+too	too + adj. + to V	太…而不能…	The box is too heavy to lift.	這個箱子太重，搬不起來。
+so	so + adj./adv. + that 子句	如此…以致於…	He was so tired that he fell asleep at once.	他累到馬上就睡著了。
+such	such + (a/an) + adj. + N + that 子句	如此…以致於…	It was such a hot day that we stayed inside.	那天實在太熱，我們都待在室內。
 # ── 名詞句型 ────────────────────────────────
-ability	the ability + to V	做…的能力
-decision	make a decision + to V	決定做…
-intention	have no intention of + V-ing	無意做…
-intention	the intention + to V	做…的意圖
-attempt	make an attempt + to V	試圖做…
-effort	make an effort + to V	努力做…
-effort	in an effort + to V	為了…（努力）
-chance	have a chance + to V	有機會做…
-chance	the chance of + V-ing	…的可能性
-opportunity	an opportunity + to V／for + N	做…的機會
-reason	the reason for + N	…的原因
-reason	the reason + (why／that) + 子句	…的原因（不說 because）
-solution	the solution to + N	…的解決方法（用 to）
-key	the key to + N／V-ing	…的關鍵（用 to）
-answer	the answer to + N	…的答案（用 to）
-access	have access to + N	可以使用／接近…（不可數）
-approach	an approach to + N／V-ing	處理…的方法（用 to）
-attitude	an attitude toward(s) + N	對…的態度
-effect	have an effect on + N	對…有影響
-effect	take effect	生效
-impact	have an impact on + N	對…有衝擊
-influence	have an influence on + N	對…有影響
-interest	(an) interest in + N	對…的興趣
-interest	in the interest(s) of + N	為了…的利益
-increase	an increase in + N	…的增加（用 in）
-decrease	a decrease in + N	…的減少（用 in）
-rise	a rise in + N	…的上升
-drop	a drop in + N	…的下降
-lack	(a) lack of + N	缺乏…
-lack	lack + N（動詞不加 of）	缺乏…
-demand	(a) demand for + N	對…的需求
-need	(a) need for + N	對…的需要
-need	in need of + N	需要…
-respect	respect for + N	對…的尊重
-desire	a desire for + N／to V	對…的渴望
-belief	(a) belief in + N	相信…
-contribution	make a contribution to + N	對…做出貢獻
-damage	do／cause damage to + N	對…造成損害（不可數）
-threat	a threat to + N	對…的威脅
-way	the way + to V／of + V-ing	做…的方法
-way	in the way	擋路
-way	on the way (to + N)	在（去…的）路上
-importance	attach importance to + N	重視…
-advantage	have an advantage over + N	比…有優勢
-advantage	take advantage of + N	利用…
-cause	the cause of + N	…的原因
-result	as a result (of + N)	（由於…）結果
-research	do research on／into + N	研究…（不可數）
-emphasis	put／place emphasis on + N	強調…
-focus	the focus on + N	對…的重視
-point	There is no point (in) + V-ing	做…沒有意義
-use	It is no use + V-ing	做…沒有用
-use	make use of + N	利用…
-trouble	have trouble + (in) V-ing	做…有困難
-role	play a(n) … role in + N	在…中扮演…角色
-part	play a(n) … part in + N	在…中扮演…角色
+ability	the ability + to V	做…的能力	Dogs have the ability to smell things from far away.	狗能聞到很遠的氣味。
+decision	make a decision + to V	決定做…	He made a decision to study harder.	他決定要更用功。
+intention	have no intention of + V-ing	無意做…	I have no intention of moving again.	我無意再搬家。
+intention	the intention + to V	做…的意圖	She announced her intention to run for class leader.	她宣布有意參選班長。
+attempt	make an attempt + to V	試圖做…	He made an attempt to fix the computer himself.	他試著自己修電腦。
+effort	make an effort + to V	努力做…	Please make an effort to be on time.	請盡量準時。
+effort	in an effort + to V	為了…（努力）	In an effort to save money, she cooks at home.	為了省錢，她在家煮飯。
+chance	have a chance + to V	有機會做…	I had a chance to meet the author.	我有機會見到作者。
+chance	the chance of + V-ing	…的可能性	What's the chance of winning the lottery?	中樂透的機率有多大？
+opportunity	an opportunity + to V／for + N	做…的機會	The trip is a great opportunity to practice English.	這趟旅行是練習英文的好機會。
+reason	the reason for + N	…的原因	What's the reason for your absence?	你缺席的原因是什麼？
+reason	the reason + (why／that) + 子句	…的原因（不說 because）	The reason why I'm late is that I missed the bus.	我遲到是因為沒趕上公車。
+solution	the solution to + N	…的解決方法（用 to）	We need a solution to the traffic problem.	我們需要解決交通問題的辦法。
+key	the key to + N／V-ing	…的關鍵（用 to）	Practice is the key to learning a language.	練習是學好語言的關鍵。
+answer	the answer to + N	…的答案（用 to）	Do you know the answer to question five?	你知道第五題的答案嗎？
+access	have access to + N	可以使用／接近…（不可數）	Every student has access to the computer room.	每位學生都可以使用電腦教室。
+approach	an approach to + N／V-ing	處理…的方法（用 to）	We need a new approach to teaching math.	我們需要用新方法教數學。
+attitude	an attitude toward(s) + N	對…的態度	She has a positive attitude toward life.	她對人生抱持正面的態度。
+effect	have an effect on + N	對…有影響	Music can have a strong effect on our mood.	音樂對心情可能有很大的影響。
+effect	take effect	生效	The new law will take effect next month.	新法下個月生效。
+impact	have an impact on + N	對…有衝擊	Phones have a big impact on our daily lives.	手機對我們的日常生活影響很大。
+influence	have an influence on + N	對…有影響	My grandfather had a great influence on me.	我爺爺對我影響很深。
+interest	(an) interest in + N	對…的興趣	He has a strong interest in science.	他對科學很有興趣。
+interest	in the interest(s) of + N	為了…的利益	The rule was made in the interests of safety.	這條規定是為了安全而訂的。
+increase	an increase in + N	…的增加（用 in）	There was an increase in the number of tourists.	觀光客人數增加了。
+decrease	a decrease in + N	…的減少（用 in）	There has been a decrease in crime.	犯罪率下降了。
+rise	a rise in + N	…的上升	A rise in prices worries many families.	物價上漲讓許多家庭擔心。
+drop	a drop in + N	…的下降	There was a sudden drop in temperature.	氣溫突然下降。
+lack	(a) lack of + N	缺乏…	The plants died from a lack of water.	這些植物因為缺水而死了。
+lack	lack + N（動詞不加 of）	缺乏…	He lacks confidence.	他缺乏自信。
+demand	(a) demand for + N	對…的需求	There is a growing demand for electric cars.	電動車的需求越來越大。
+need	(a) need for + N	對…的需要	There is a need for more teachers.	需要更多老師。
+need	in need of + N	需要…	The old bridge is in need of repair.	那座舊橋需要修理。
+respect	respect for + N	對…的尊重	We should show respect for older people.	我們應該尊重長輩。
+desire	a desire for + N／to V	對…的渴望	She has a strong desire to travel the world.	她非常想環遊世界。
+belief	(a) belief in + N	相信…	His belief in himself helped him succeed.	他對自己的信心幫助他成功。
+contribution	make a contribution to + N	對…做出貢獻	She made a great contribution to science.	她對科學做出了很大的貢獻。
+damage	do／cause damage to + N	對…造成損害（不可數）	The typhoon caused serious damage to the farms.	颱風對農田造成嚴重損害。
+threat	a threat to + N	對…的威脅	Plastic is a threat to sea animals.	塑膠對海洋動物是一大威脅。
+way	the way + to V／of + V-ing	做…的方法	This is the best way to learn new words.	這是學新單字最好的方法。
+way	in the way	擋路	Please move your bag. It's in the way.	請移開你的包包，它擋到路了。
+way	on the way (to + N)	在（去…的）路上	I saw an accident on the way to school.	我在上學途中看到一場車禍。
+importance	attach importance to + N	重視…	Our school attaches great importance to reading.	我們學校很重視閱讀。
+advantage	have an advantage over + N	比…有優勢	Tall players have an advantage over short ones.	高個子球員比矮的有優勢。
+advantage	take advantage of + N	利用…	Take advantage of this chance to ask questions.	趁這個機會問問題吧。
+cause	the cause of + N	…的原因	Smoking is a major cause of cancer.	吸菸是罹癌的主因之一。
+result	as a result (of + N)	（由於…）結果	He didn't study. As a result, he failed the test.	他沒念書，結果考試不及格。
+research	do research on／into + N	研究…（不可數）	Scientists are doing research on bird songs.	科學家正在研究鳥的鳴叫聲。
+emphasis	put／place emphasis on + N	強調…	Our teacher puts emphasis on speaking.	我們老師重視口說。
+focus	the focus on + N	對…的重視	The focus on test scores puts pressure on students.	看重考試分數給學生帶來壓力。
+point	There is no point (in) + V-ing	做…沒有意義	There is no point in arguing with him.	跟他爭論沒有意義。
+use	It is no use + V-ing	做…沒有用	It is no use crying over spilled milk.	覆水難收，哭也沒用。
+use	make use of + N	利用…	We should make good use of our time.	我們應該好好利用時間。
+trouble	have trouble + (in) V-ing	做…有困難	I had trouble finding your house.	我費了一番工夫才找到你家。
+role	play a(n) … role in + N	在…中扮演…角色	Parents play an important role in a child's life.	父母在孩子的生命中扮演重要角色。
+part	play a(n) … part in + N	在…中扮演…角色	Sleep plays a big part in learning.	睡眠在學習中占了很重要的部分。
 # ── 不可數名詞 ──────────────────────────────
-information	不可數名詞	不加 s；a piece of information
-advice	不可數名詞	不加 s；a piece of advice（動詞是 advise）
-news	不可數名詞	字尾有 s 但視為單數：The news is…
-furniture	不可數名詞	a piece of furniture
-equipment	不可數名詞	a piece of equipment
-homework	不可數名詞	不加 s；do homework
-knowledge	不可數名詞	但可說 a good knowledge of…
-evidence	不可數名詞	a piece of evidence
-luggage	不可數名詞	a piece of luggage（美式多用 baggage）
-baggage	不可數名詞	a piece of baggage
-traffic	不可數名詞	heavy traffic（不說 many traffic）
-progress	不可數名詞	make progress（不說 a progress）
-weather	不可數名詞	不說 a nice weather；What nice weather!
-fun	不可數名詞	have fun；不說 a fun
-pollution	不可數名詞	air pollution
-feedback	不可數名詞	give feedback on + N
-money	不可數名詞	much money／a lot of money
-scenery	不可數名詞	整體景色；可數的「景色」用 scene
-machinery	不可數名詞	機械（總稱）；單一台用 machine
-jewelry	不可數名詞	a piece of jewelry
-clothing	不可數名詞	衣物（總稱）；可數用 clothes（複數）
-vocabulary	不可數名詞（多半）	字彙量：a large vocabulary
-behavior	不可數名詞	行為
-permission	不可數名詞	ask for permission
-software	不可數名詞	a piece of software
-garbage	不可數名詞	垃圾
-trash	不可數名詞	垃圾
-rubbish	不可數名詞	垃圾（英式）
-mail	不可數名詞	郵件
-work	不可數名詞（工作）	work = 工作（不可數）；a work／works = 作品
-paper	不可數名詞（紙）	paper = 紙（不可數）；a paper = 報紙／報告
-staff	集合名詞	全體員工，視為複數或單數
-police	集合名詞	恆為複數：The police are…
-people	複數名詞	people 是 person 的複數；a people = 一個民族
+information	不可數名詞	不加 s；a piece of information	The website gives useful information about bus times.	這個網站提供公車時刻的實用資訊。
+advice	不可數名詞	不加 s；a piece of advice（動詞是 advise）	Let me give you a piece of advice.	讓我給你一個建議。
+news	不可數名詞	字尾有 s 但視為單數：The news is…	The news is good.	這是個好消息。
+furniture	不可數名詞	a piece of furniture	We bought some new furniture for the living room.	我們幫客廳買了一些新家具。
+equipment	不可數名詞	a piece of equipment	The gym has a lot of new equipment.	健身房有很多新器材。
+homework	不可數名詞	不加 s；do homework	I have a lot of homework tonight.	我今晚有很多功課。
+knowledge	不可數名詞	但可說 a good knowledge of…	Reading increases your knowledge.	閱讀能增加你的知識。
+evidence	不可數名詞	a piece of evidence	There is no evidence that he stole the bike.	沒有證據顯示他偷了腳踏車。
+luggage	不可數名詞	a piece of luggage（美式多用 baggage）	How much luggage are you taking?	你要帶多少行李？
+baggage	不可數名詞	a piece of baggage	Please put your baggage on the scale.	請把您的行李放在磅秤上。
+traffic	不可數名詞	heavy traffic（不說 many traffic）	There is heavy traffic on the highway today.	今天高速公路車很多。
+progress	不可數名詞	make progress（不說 a progress）	You have made great progress in English.	你的英文進步很多。
+weather	不可數名詞	不說 a nice weather；What nice weather!	What nice weather we're having!	今天天氣真好！
+fun	不可數名詞	have fun；不說 a fun	We had a lot of fun at the beach.	我們在海邊玩得很開心。
+pollution	不可數名詞	air pollution	Air pollution is a serious problem in big cities.	空氣污染是大城市的嚴重問題。
+feedback	不可數名詞	give feedback on + N	The teacher gave us feedback on our essays.	老師針對我們的作文給了意見。
+money	不可數名詞	much money／a lot of money	I don't have much money left.	我剩下的錢不多了。
+scenery	不可數名詞	整體景色；可數的「景色」用 scene	The scenery in Taroko is amazing.	太魯閣的風景令人讚嘆。
+machinery	不可數名詞	機械（總稱）；單一台用 machine	The factory bought new machinery.	工廠買了新的機械設備。
+jewelry	不可數名詞	a piece of jewelry	She doesn't wear much jewelry.	她不太戴首飾。
+clothing	不可數名詞	衣物（總稱）；可數用 clothes（複數）	Bring warm clothing for the mountain trip.	上山旅行要帶保暖的衣物。
+vocabulary	不可數名詞（多半）	字彙量：a large vocabulary	Reading every day helps you build a large vocabulary.	每天閱讀能幫你累積大量字彙。
+behavior	不可數名詞	行為	His behavior in class has improved.	他上課的表現進步了。
+permission	不可數名詞	ask for permission	You need permission to leave early.	提早離開需要經過許可。
+software	不可數名詞	a piece of software	This software is free to download.	這套軟體可以免費下載。
+garbage	不可數名詞	垃圾	Please take out the garbage.	請把垃圾拿出去倒。
+trash	不可數名詞	垃圾	Don't leave trash on the beach.	不要把垃圾留在海灘上。
+rubbish	不可數名詞	垃圾（英式）	The street was full of rubbish after the festival.	節慶過後街上滿是垃圾。
+mail	不可數名詞	郵件	Did we get any mail today?	我們今天有收到郵件嗎？
+work	不可數名詞（工作）	work = 工作（不可數）；a work／works = 作品	I have a lot of work to do.	我有很多工作要做。
+paper	不可數名詞（紙）	paper = 紙（不可數）；a paper = 報紙／報告	Can I borrow a piece of paper?	可以借我一張紙嗎？
+staff	集合名詞	全體員工，視為複數或單數	The hotel staff are very friendly.	飯店的員工都很友善。
+police	集合名詞	恆為複數：The police are…	The police are looking for the driver.	警方正在找那名駕駛。
+people	複數名詞	people 是 person 的複數；a people = 一個民族	Many people came to the concert.	很多人來聽音樂會。
 # ── 副詞與連接副詞 ──────────────────────────
-hardly	hardly（否定副詞）	幾乎不；句首時主詞動詞倒裝：Hardly had S p.p. when…
-hard	hard ≠ hardly	hard = 努力地；hardly = 幾乎不
-rarely	rarely（否定副詞）	很少；放句首時倒裝：Rarely do S + V
-seldom	seldom（否定副詞）	很少；放句首時倒裝：Seldom do S + V
-never	never（否定副詞）	放句首時倒裝：Never have I + p.p.
-scarcely	scarcely（否定副詞）	幾乎不；Scarcely had S p.p. when…
-only	Only + 副詞／介系詞片語 + 倒裝	Only then did I realize…
-only	not only A but (also) B	不但 A 而且 B
-even	even + 比較級	甚至更…
-still	still + 比較級	還要更…
-yet	not … yet	還沒…（否定句、疑問句）
-already	already	已經（常與完成式連用）
-ever	Have you ever + p.p.?	曾經…嗎？
-ago	時間 + ago	…以前（搭配過去式；不用完成式）
-recently	recently	最近（常搭配現在完成式或過去式）
-lately	lately	最近（常搭配現在完成式）
-late	late ≠ lately	late = 晚；lately = 最近
-near	near ≠ nearly	near = 近；nearly = 幾乎
-high	high ≠ highly	high = 高地；highly = 非常、高度地
-close	close ≠ closely	close = 靠近；closely = 仔細地、密切地
-most	most ≠ mostly	most = 最；mostly = 大部分、主要地
-however	however（連接副詞）	然而；前面用分號或句號，不能單獨連接兩個句子
-therefore	therefore（連接副詞）	因此；; therefore,
-moreover	moreover（連接副詞）	此外
-besides	besides（副詞／介系詞）	此外；besides + N／V-ing = 除了…之外還有
-nevertheless	nevertheless（連接副詞）	儘管如此
-meanwhile	meanwhile（連接副詞）	同時
-instead	instead（副詞）	反而；instead of + N／V-ing = 而不是…
-otherwise	otherwise（連接副詞）	否則
+hardly	hardly（否定副詞）	幾乎不；句首時主詞動詞倒裝：Hardly had S p.p. when…	I could hardly believe my eyes.	我幾乎不敢相信自己的眼睛。
+hard	hard ≠ hardly	hard = 努力地；hardly = 幾乎不	She works hard, but she hardly rests.	她工作很努力，卻幾乎不休息。
+rarely	rarely（否定副詞）	很少；放句首時倒裝：Rarely do S + V	Rarely do we see such a beautiful sunset.	我們很少看到這麼美的夕陽。
+seldom	seldom（否定副詞）	很少；放句首時倒裝：Seldom do S + V	He seldom eats breakfast.	他很少吃早餐。
+never	never（否定副詞）	放句首時倒裝：Never have I + p.p.	Never have I seen so many stars.	我從沒看過這麼多星星。
+scarcely	scarcely（否定副詞）	幾乎不；Scarcely had S p.p. when…	Scarcely had I arrived when it began to rain.	我一到就開始下雨了。
+only	Only + 副詞／介系詞片語 + 倒裝	Only then did I realize…	Only then did I realize my mistake.	直到那時我才發現自己的錯誤。
+only	not only A but (also) B	不但 A 而且 B	She is not only smart but also kind.	她不但聰明，而且善良。
+even	even + 比較級	甚至更…	Today is even hotter than yesterday.	今天比昨天還要熱。
+still	still + 比較級	還要更…	This book is good, but that one is still better.	這本書不錯，但那本更好。
+yet	not … yet	還沒…（否定句、疑問句）	I haven't finished my report yet.	我的報告還沒寫完。
+already	already	已經（常與完成式連用）	The movie has already started.	電影已經開始了。
+ever	Have you ever + p.p.?	曾經…嗎？	Have you ever been to Kenting?	你去過墾丁嗎？
+ago	時間 + ago	…以前（搭配過去式；不用完成式）	I moved to Taipei three years ago.	我三年前搬到台北。
+recently	recently	最近（常搭配現在完成式或過去式）	Have you seen any good movies recently?	你最近有看什麼好電影嗎？
+lately	lately	最近（常搭配現在完成式）	I haven't been sleeping well lately.	我最近都睡不好。
+late	late ≠ lately	late = 晚；lately = 最近	He got up late, and lately he has been late for school often.	他起得晚，最近常常上學遲到。
+near	near ≠ nearly	near = 近；nearly = 幾乎	We live near the park, and we nearly missed the bus.	我們住在公園附近，而且差點錯過公車。
+high	high ≠ highly	high = 高地；highly = 非常、高度地	The kite flew high, and everyone spoke highly of the girl who made it.	風箏飛得很高，大家都很稱讚做風箏的女孩。
+close	close ≠ closely	close = 靠近；closely = 仔細地、密切地	Stand close to me and watch closely.	站近一點，仔細看。
+most	most ≠ mostly	most = 最；mostly = 大部分、主要地	The guests were mostly students.	賓客大多是學生。
+however	however（連接副詞）	然而；前面用分號或句號，不能單獨連接兩個句子	The test was hard. However, most students passed.	考試很難，然而大多數學生都及格了。
+therefore	therefore（連接副詞）	因此；; therefore,	It was raining; therefore, the game was canceled.	當時在下雨，因此比賽取消了。
+moreover	moreover（連接副詞）	此外	The hotel is cheap. Moreover, it is close to the station.	這家飯店很便宜，而且離車站很近。
+besides	besides（副詞／介系詞）	此外；besides + N／V-ing = 除了…之外還有	Besides English, she speaks Japanese.	除了英文，她還會說日文。
+nevertheless	nevertheless（連接副詞）	儘管如此	The road was dangerous. Nevertheless, they kept going.	路況很危險，儘管如此，他們還是繼續前進。
+meanwhile	meanwhile（連接副詞）	同時	Mom cooked dinner. Meanwhile, Dad set the table.	媽媽煮晚餐，同時爸爸擺好餐具。
+instead	instead（副詞）	反而；instead of + N／V-ing = 而不是…	Let's walk instead of taking a taxi.	我們用走的，不要搭計程車。
+otherwise	otherwise（連接副詞）	否則	Hurry up; otherwise, you'll be late.	快點，不然你會遲到。

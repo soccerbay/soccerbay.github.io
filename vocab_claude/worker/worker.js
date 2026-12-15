@@ -8,12 +8,14 @@
  *   GET  /health          → 測試用
  *   GET  /yt?v=影片ID      → 英文字幕（手動字幕優先，其次自動產生字幕）
  *   GET  /fetch?url=網址   → 代抓網頁 HTML（只限 http/https 的文字內容）
+ *   POST /translate       → 逐句中譯（Google 翻譯免費端點，失敗再用 MyMemory）
  *   POST /gemini          → 代呼叫 Gemini（需設定祕密變數 GEMINI_API_KEY；沒設定就停用）
  *
  * 環境變數（Cloudflare 後台 → Worker → Settings → Variables）
  *   ALLOWED_ORIGINS  允許呼叫的網站，逗號分隔，例：https://你的帳號.github.io
  *                    （空白代表任何網站都能用，不建議）
  *   GEMINI_API_KEY   （選填，請用 Secret 類型）Gemini 金鑰
+ *   MYMEMORY_EMAIL   （選填）MyMemory 備援翻譯用的 email，可提高每日免費額度
  */
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -44,6 +46,7 @@ export default {
       if (url.pathname === '/yt') return await handleYouTube(url, cors);
       if (url.pathname === '/fetch') return await handleFetch(url, cors);
       if (url.pathname === '/gemini' && request.method === 'POST') return await handleGemini(request, env, cors);
+      if (url.pathname === '/translate' && request.method === 'POST') return await handleTranslate(request, env, cors);
       return json({ error: 'NOT_FOUND' }, 404, cors);
     } catch (e) {
       return json({ error: e.code || 'ERROR', message: e.message, languages: e.languages }, e.status || 502, cors);
@@ -195,4 +198,38 @@ async function handleGemini(request, env, cors) {
     body: JSON.stringify(payload)
   });
   return new Response(r.body, { status: r.status, headers: { ...cors, 'Content-Type': 'application/json; charset=utf-8' } });
+}
+
+// ── 逐句中譯 ─────────────────────────────────────────────
+async function googleTranslate(text, tl) {
+  const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=${tl}&dt=t&q=${encodeURIComponent(text)}`, { headers: { 'User-Agent': UA } });
+  if (!r.ok) throw fail('TR_GOOGLE', 'Google 翻譯 HTTP ' + r.status);
+  const d = await r.json();
+  const out = (d?.[0] || []).map((x) => x?.[0] || '').join('');
+  if (!out) throw fail('TR_GOOGLE', 'Google 翻譯回傳空白');
+  return out;
+}
+
+async function myMemory(text, tl, email) {
+  const de = email ? `&de=${encodeURIComponent(email)}` : '';
+  const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 480))}&langpair=en|${tl}${de}`);
+  const d = await r.json().catch(() => ({}));
+  const t = d?.responseData?.translatedText || '';
+  if (!r.ok || d.responseStatus >= 400 || !t || /MYMEMORY WARNING|QUOTA/i.test(t)) throw fail('TR_MYMEMORY', 'MyMemory 無法使用');
+  return t;
+}
+
+async function handleTranslate(request, env, cors) {
+  const { texts, tl = 'zh-TW' } = await request.json();
+  if (!Array.isArray(texts) || !texts.length || texts.length > 20) throw fail('BAD_INPUT', '一次最多 20 句', 400);
+  if (!/^[a-zA-Z-]{2,8}$/.test(tl)) throw fail('BAD_INPUT', '語言代碼不正確', 400);
+  const clean = texts.map((t) => String(t || '').slice(0, 1000));
+  try {
+    const translations = await Promise.all(clean.map((t) => googleTranslate(t, tl)));
+    return json({ translations, via: 'google' }, 200, cors);
+  } catch {
+    const translations = [];
+    for (const t of clean) translations.push(await myMemory(t, tl, env.MYMEMORY_EMAIL));
+    return json({ translations, via: 'mymemory' }, 200, cors);
+  }
 }

@@ -186,6 +186,20 @@ def load_ceec():
     return ceec, groups, pairs, appendix
 
 
+def verb_examples(word: str, forms) -> list[str]:
+    """WordNet 例句（必須包含這個動詞），給沒有老師句型的動詞當文法例句"""
+    pat = re.compile(r"\b(" + "|".join(re.escape(f) for f in {word, *[f for f in forms if f]}) + r")\b", re.I)
+    out = []
+    for syn in wn.synsets(word, pos="v"):
+        for ex in syn.examples():
+            ex = ex.strip().strip('"')
+            if pat.search(ex) and 4 <= len(ex.split()) <= 16 and ex not in out:
+                out.append(ex[0].upper() + ex[1:] + ("" if ex[-1] in ".!?" else "."))
+        if len(out) >= 2:
+            break
+    return out[:2]
+
+
 def main(csv_path: str) -> None:
     ceec, ceec_groups, ceec_pairs, appendix = load_ceec()
     wanted = set(ceec) | set(appendix)
@@ -487,6 +501,9 @@ def main(csv_path: str) -> None:
                 g = verb_frames(w)
                 if g:
                     e["g"] = g
+                    ge = verb_examples(w, [x.get(k) for k in ("p", "d", "i", "3")])
+                    if ge:
+                        e["ge"] = ge
         if w in ceec:
             e["lv"] = ceec[w]["lv"]
             e["cp"] = ceec[w]["cp"]

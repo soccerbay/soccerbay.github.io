@@ -2,13 +2,16 @@
 import { $, $$, el, fmtTime, hashString, toast, cfg, settings, saveSettings, speak, AppError } from './util.js';
 import { parseVideoId, fetchTranscript, transcribeWithAI } from './youtube.js';
 import { fetchArticle } from './article.js';
-import { ocrFiles } from './ocr.js';
+import { ocrImages, paragraphsToText } from './ocr.js';
+import { openCropper, thumbnail } from './crop.js';
 import { fromParagraphs, fromCaptions, sentencesToText, textToParagraphs, parsePastedTranscript } from './nlp.js';
-import { lookup, onlineDefine } from './dict.js';
-import { patternsFor, contextNotes, matchHere, loadGrammar } from './grammar.js';
+import { lookup, onlineDefine, getEntry } from './dict.js';
+import { patternsFor, contextNotes, matchHere, loadGrammar, exampleFor } from './grammar.js';
 import { aiAvailable, workerUrl } from './net.js';
-import { explainWord } from './ai.js';
+import { explainWord, exampleSentence } from './ai.js';
 import { buildDocx, renderPreview, fitPreview, loadDocxLibs } from './docx-build.js';
+import { buildPdf } from './pdf-build.js';
+import { translateSentences, VIA_LABEL } from './translate.js';
 import * as store from './store.js';
 import { loadLevels, levelInfo } from './levels.js';
 
@@ -162,15 +165,24 @@ async function loadWeb(url) {
 }
 
 // ── 照片 ────────────────────────────────────────────────
-function addPhotos(files) {
-  for (const f of files) if (f.type.startsWith('image/')) state.photos.push({ file: f, url: URL.createObjectURL(f) });
-  renderThumbs();
+// 每加入一張照片就先開裁剪畫面；之後也可以從縮圖重新裁剪
+async function addPhotos(files) {
+  for (const f of [...files]) {
+    if (!f.type.startsWith('image/')) continue;
+    const canvas = await openCropper(f);
+    if (canvas) state.photos.push({ file: f, canvas, url: thumbnail(canvas) });
+    renderThumbs();
+  }
 }
 function renderThumbs() {
   const ol = $('#thumbs');
   ol.replaceChildren(...state.photos.map((ph, i) => el('li', {},
     el('img', { src: ph.url, alt: `第 ${i + 1} 張照片` }),
-    el('button', { type: 'button', 'aria-label': `移除第 ${i + 1} 張`, text: '✕', onclick: () => { URL.revokeObjectURL(ph.url); state.photos.splice(i, 1); renderThumbs(); } }))));
+    el('button', { type: 'button', class: 'thumb-x', 'aria-label': `移除第 ${i + 1} 張`, text: '✕', onclick: () => { state.photos.splice(i, 1); renderThumbs(); } }),
+    el('button', { type: 'button', class: 'thumb-crop', text: '裁剪', 'aria-label': `重新裁剪第 ${i + 1} 張`, onclick: async () => {
+      const canvas = await openCropper(ph.file);
+      if (canvas) { ph.canvas = canvas; ph.url = thumbnail(canvas); renderThumbs(); }
+    } }))));
   $('#ocrBtn').hidden = !state.photos.length;
   $('#ocrBtn').textContent = state.photos.length > 1 ? `辨識這 ${state.photos.length} 張照片中的英文` : '辨識照片中的英文';
 }
@@ -178,11 +190,12 @@ async function runOcr() {
   if (!state.photos.length) return;
   setBusy(true);
   try {
-    const paras = await ocrFiles(state.photos.map((p) => p.file), (msg, prog) => status(msg, { progress: prog }));
-    if (!paras.length) throw new AppError('OCR_EMPTY', '照片裡找不到英文字。請拍清楚一點、光線充足、文字擺正再試一次。');
+    const paras = await ocrImages(state.photos.map((p) => p.canvas || p.file), (msg, prog) => status(msg, { progress: prog }));
+    if (!paras.length) throw new AppError('OCR_EMPTY', '照片裡找不到英文字。請拍清楚一點、光線充足，再用「裁剪」只框住要讀的段落。');
     status('');
-    $('#proofTitle').value = paras[0].split(' ').slice(0, 8).join(' ');
-    $('#proofText').value = paras.join('\n\n');
+    const first = paras.find((p) => p.heading) || paras[0];
+    $('#proofTitle').value = first.heading ? first.text : first.text.split(' ').slice(0, 8).join(' ');
+    $('#proofText').value = paragraphsToText(paras);
     $('#proof').dataset.mode = 'photo';
     show('proof');
   } catch (e) {
@@ -215,6 +228,7 @@ function renderReader() {
     const num = el('div', { class: 'num' }, String(s.i));
     if (s.start != null && d.videoId) num.append(el('button', { type: 'button', class: 'ts', dataset: { t: s.start }, 'aria-label': `從 ${fmtTime(s.start)} 播放`, text: '▶ ' + fmtTime(s.start) }));
     const body = el('div', { class: 's' });
+    if (s.listStart && (s.list === '•' || s.list === '◦')) body.append(el('span', { class: 'bullet', 'aria-hidden': 'true', text: s.list }));
     s.tokens.forEach((t, ti) => {
       if (!t.click || !t.text) { body.append(t.pre + t.text + t.post); return; }
       // 單字和緊貼的標點包在一起，避免標點被換到下一行
@@ -222,13 +236,19 @@ function renderReader() {
       const [, postP, postSp] = t.post.match(/^(.*?)(\s*)$/s);
       const li = levelInfo(t.key);
       const lv = li ? (li.lv === 0 ? 'A' : String(li.lv)) : 'out';
-      body.append(preSp, el('span', { class: 'nw' }, preP, el('button', { type: 'button', class: 'w', dataset: { s: si, t: ti, k: t.key, lv, lvl: lv === 'out' ? '外' : lv }, text: t.text }), postP), postSp);
+      body.append(preSp, el('span', { class: 'nw' }, preP, el('button', { type: 'button', class: 'w', dataset: { s: si, t: ti, k: t.key, lv, lvl: lv === 'out' ? '外' : lv === 'A' ? '附' : lv }, text: t.text }), postP), postSp);
     });
-    frag.append(el('div', { class: 'sent' + (s.paraStart ? ' para-start' : '') + (s.heading ? ' heading' : ''), dataset: { i: s.i } }, num, body));
+    // 中譯：預設不勾選，學生想看才打開（減少依賴翻譯）
+    const trRow = s.heading ? null : el('div', { class: 'trrow' },
+      el('label', { class: 'trtoggle' }, el('input', { type: 'checkbox', class: 'trbox', dataset: { si } }), '中譯'),
+      el('div', { class: 'tr', hidden: true, lang: 'zh-Hant-TW', 'aria-live': 'polite' }));
+    const listCls = s.list === '•' ? ' li1' : s.list === '◦' ? ' li2' : '';
+    frag.append(el('div', { class: 'sent' + (s.paraStart ? ' para-start' : '') + (s.heading ? ' heading' : '') + listCls, dataset: { i: s.i } }, num, el('div', { class: 'scol' }, body, trRow)));
   }
   $('#text').replaceChildren(frag);
   $('#text').classList.toggle('timed', !!d.videoId && d.sentences.some((s) => s.start != null));
   renderLevelStats();
+  applyLevelFilter();
   applyLevelMarks();
   refreshMarks();
 }
@@ -273,13 +293,119 @@ function renderLevelStats() {
   box.replaceChildren(bar, legend);
 }
 
-function applyLevelMarks() {
-  const mode = settings().lvMark || '';
-  $('#lvMark').value = mode;
+// 級別選單（可複選）：值是 '1'～'6' 與 'out'。附錄字（星期、國名…）跟著 Level 1。
+const LV_KEYS = ['1', '2', '3', '4', '5', '6', 'out'];
+const lvOf = (b) => (b.dataset.lv === 'A' ? '1' : b.dataset.lv);
+
+function getLvSet(name) {
+  const v = settings()[name];
+  if (Array.isArray(v)) return new Set(v);
+  if (name === 'lvFilter') return new Set(LV_KEYS);           // 預設：全部可點
+  if (typeof v === 'string' && v) {                           // 舊版單選設定
+    return new Set(v === 'out' ? ['out'] : LV_KEYS.filter((k) => k === 'out' || Number(k) >= Number(v)));
+  }
+  return new Set();                                           // 預設：不標示
+}
+
+function lvSummary(set, emptyText) {
+  if (set.size === LV_KEYS.length) return '全部';
+  if (!set.size) return emptyText;
+  const nums = LV_KEYS.filter((k) => k !== 'out' && set.has(k)).map(Number);
+  const parts = [];
+  for (let i = 0; i < nums.length; i++) {
+    let j = i;
+    while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
+    parts.push(j > i ? `L${nums[i]}–${nums[j]}` : `L${nums[i]}`);
+    i = j;
+  }
+  if (set.has('out')) parts.push('表外');
+  return parts.join('、');
+}
+
+function applyLevelFilter() {
+  const set = getLvSet('lvFilter');
   for (const b of $$('#text .w')) {
-    const lv = b.dataset.lv;
-    const on = mode === 'out' ? lv === 'out' : mode ? (lv === 'out' || (Number(lv) >= Number(mode))) : false;
-    b.classList.toggle('lvmark', on);
+    const off = !set.has(lvOf(b));
+    b.classList.toggle('off', off);
+    b.tabIndex = off ? -1 : 0;
+    b.setAttribute('aria-disabled', String(off));
+  }
+  $('#lvFilter .msel-val').textContent = lvSummary(set, '無');
+}
+
+function applyLevelMarks() {
+  const set = getLvSet('lvMark');
+  for (const b of $$('#text .w')) b.classList.toggle('lvmark', set.has(lvOf(b)));
+  $('#lvMark .msel-val').textContent = lvSummary(set, '不標示');
+}
+
+function initMultiSelect(root, name, apply) {
+  const btn = root.querySelector('.msel-btn');
+  const pop = root.querySelector('.msel-pop');
+  const boxes = [...pop.querySelectorAll('input[type=checkbox]')];
+  const sync = () => { const set = getLvSet(name); boxes.forEach((c) => (c.checked = set.has(c.value))); };
+  const save = () => { saveSettings({ [name]: boxes.filter((c) => c.checked).map((c) => c.value) }); apply(); };
+  const close = () => { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const open = pop.hidden;
+    $$('.msel-pop').forEach((p) => (p.hidden = true));
+    $$('.msel-btn').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+    if (open) {
+      sync(); pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
+      // 不要超出螢幕左右邊界
+      pop.style.left = '0px';
+      const r = pop.getBoundingClientRect();
+      let dx = Math.min(0, window.innerWidth - 8 - r.right);
+      if (r.left + dx < 8) dx += 8 - (r.left + dx);
+      pop.style.left = dx + 'px';
+    }
+  });
+  boxes.forEach((c) => c.addEventListener('change', save));
+  pop.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (!act) return;
+    boxes.forEach((c) => (c.checked = act === 'all'));
+    save();
+  });
+  document.addEventListener('click', close);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+}
+
+// ── 逐句中譯 ──────────────────────────────────────────────
+const trKey = (text) => hashString(text);
+
+function showTranslation(box, rec) {
+  box.replaceChildren(el('span', { text: rec.t }), el('span', { class: 'trsrc', text: `　（${VIA_LABEL[rec.v] || '機器翻譯'}，僅供參考）` }));
+}
+
+async function toggleTranslation(input) {
+  const si = Number(input.dataset.si);
+  const box = input.closest('.trrow').querySelector('.tr');
+  if (!input.checked) { box.hidden = true; return; }
+  box.hidden = false;
+  const doc = state.doc;
+  doc.tr = doc.tr || {};
+  const s = doc.sentences[si];
+  const cached = doc.tr[trKey(s.text)];
+  if (cached) { showTranslation(box, cached); return; }
+  box.replaceChildren(el('span', { class: 'muted', text: '翻譯中…' }));
+  // 順便把後面幾句還沒翻的一起送出（AI／Worker 一次翻多句，之後勾選就不用再等）
+  const batch = [s];
+  for (let j = si + 1; j < doc.sentences.length && batch.length < 10; j++) {
+    const n = doc.sentences[j];
+    if (!n.heading && !doc.tr[trKey(n.text)]) batch.push(n);
+  }
+  try {
+    const out = await translateSentences(batch.map((x) => x.text));
+    out.forEach((r, k) => { if (r?.t) doc.tr[trKey(batch[k].text)] = { t: r.t, v: r.via }; });
+    store.saveDoc(doc);
+    if (state.doc === doc && input.checked) showTranslation(box, doc.tr[trKey(s.text)]);
+  } catch (e) {
+    box.replaceChildren(el('span', { class: 'trerr', text: '翻譯失敗。' + (aiAvailable() ? '請稍後再試。' : '可以到「設定」貼上 Gemini 金鑰，或請老師設定 Worker。') }));
+    input.checked = false;
+    setTimeout(() => { if (!input.checked) box.hidden = true; }, 4000);
   }
 }
 
@@ -440,17 +566,48 @@ function setSaveButton(btn, saved) {
   btn.setAttribute('aria-pressed', String(saved));
 }
 
+// 文法例句：用符合該句型的新例句，不用原文（原文常常不是那個句型）
+async function attachExample(item, entry) {
+  if (item.ex) return item;
+  const found = await exampleFor(item, entry).catch(() => null);
+  if (found) Object.assign(item, { ex: found.ex, exZh: found.exZh, exSrc: found.src });
+  else if (aiAvailable()) {
+    try {
+      const r = await exampleSentence({ lemma: item.lemma, pattern: item.p, note: item.z });
+      if (r) Object.assign(item, { ex: r.ex, exZh: r.exZh, exSrc: 'ai' });
+    } catch {}
+  }
+  if (item.ex && state.doc) store.saveDoc(state.doc);
+  return item;
+}
+
+async function prepareExamples(doc) {
+  for (const g of doc.saved.grammar) {
+    const entry = (await getEntry(g.lemma)) || null;
+    if (!g.ex) await attachExample(g, entry);
+    g.forms = [g.lemma, g.surface, ...Object.values(entry?.x || {})].filter(Boolean);
+  }
+}
+
 function gramCheckbox(info, g, sentence, here) {
   const id = gramId(info.lemma, g.p);
   const input = el('input', { type: 'checkbox' });
   input.checked = isSavedGram(id);
-  input.addEventListener('change', () => {
+  input.addEventListener('change', async () => {
     const list = state.doc.saved.grammar;
     const i = list.findIndex((x) => x.id === id);
-    if (input.checked && i < 0) list.push({ id, lemma: info.lemma, p: g.p, z: g.z || '', src: g.src, surface: info.surface, sentence: sentence?.i || null, sentText: sentence?.text || '' });
-    if (!input.checked && i >= 0) list.splice(i, 1);
-    store.saveDoc(state.doc);
-    refreshMarks();
+    if (input.checked && i < 0) {
+      const item = { id, lemma: info.lemma, p: g.p, z: g.z || '', src: g.src, surface: info.surface, sentence: sentence?.i || null };
+      if (g.ex) Object.assign(item, { ex: g.ex, exZh: g.exZh || '', exSrc: g.src });
+      list.push(item);
+      store.saveDoc(state.doc);
+      refreshMarks();
+      await attachExample(item, info.entry);
+    } else if (!input.checked && i >= 0) {
+      list.splice(i, 1);
+      store.saveDoc(state.doc);
+      refreshMarks();
+    }
   });
   return el('label', {}, input, el('span', {},
     el('span', { class: 'pat', text: g.p }),
@@ -626,14 +783,28 @@ function renderBookList() {
   items.push(el('h3', { text: `文法（${grammar.length}）` }));
   if (!grammar.length) items.push(el('p', { class: 'empty', text: '還沒有文法。在單字卡的「單字文法」勾選句型。' }));
   grammar.forEach((g, i) => items.push(el('div', { class: 'book-item' },
-    el('div', { class: 'main' }, el('div', { class: 'hw', text: g.p }), el('div', { class: 'sub', text: [g.z, g.sentence ? `第 ${g.sentence} 句` : ''].filter(Boolean).join('　') })),
+    el('div', { class: 'main' }, el('div', { class: 'hw', text: g.p }), g.z ? el('div', { class: 'sub', text: g.z }) : null,
+      el('div', { class: 'ex', dataset: { gid: g.id } }, g.ex ? exampleNodes(g) : el('span', { class: 'muted', text: '例句產生中…' }))),
     el('button', { type: 'button', text: '移除', onclick: () => { grammar.splice(i, 1); store.saveDoc(state.doc); refreshMarks(); renderBookList(); } }))));
   box.replaceChildren(...items);
+  // 舊的紀錄或剛勾選的項目還沒有例句：補上後更新畫面
+  (async () => {
+    for (const g of grammar.filter((x) => !x.ex)) {
+      await attachExample(g, await getEntry(g.lemma));
+      const slot = box.querySelector(`.ex[data-gid="${CSS.escape(g.id)}"]`);
+      if (slot) slot.replaceChildren(g.ex ? exampleNodes(g) : el('span', { class: 'muted', text: '找不到合適的例句（設定 AI 金鑰後可自動產生）' }));
+    }
+  })();
+}
+function exampleNodes(g) {
+  return el('span', {}, el('span', { class: 'exen', text: g.ex }), g.exZh ? el('span', { class: 'muted', text: '　' + g.exZh }) : null,
+    g.exSrc === 'ai' ? el('span', { class: 'src', text: '　（AI 例句）' }) : g.exSrc === 'wordnet' ? el('span', { class: 'src', text: '　（WordNet 例句）' }) : null);
 }
 async function renderBookPreview() {
   const box = $('#previewBox');
   box.replaceChildren(el('p', { class: 'muted', text: '產生預覽中…（第一次需要下載約 1 MB 的 Word 工具）' }));
   try {
+    await prepareExamples(state.doc);
     const blob = await buildDocx(state.doc, { fullText: $('#optFullText').checked, stats: levelStats(state.doc) });
     await renderPreview(blob, box);
   } catch (e) {
@@ -643,18 +814,21 @@ async function renderBookPreview() {
 function safeName(s) {
   return (s || '英文講義').replace(/[^\p{L}\p{N} ._-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || '英文講義';
 }
-async function download() {
-  const btn = $('#downloadBtn');
-  btn.disabled = true; btn.textContent = '產生中…';
+async function download(kind) {
+  const btn = kind === 'pdf' ? $('#downloadPdfBtn') : $('#downloadBtn');
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = kind === 'pdf' ? '產生 PDF 中…' : '產生中…';
   try {
-    const blob = await buildDocx(state.doc, { fullText: $('#optFullText').checked, stats: levelStats(state.doc) });
-    const a = el('a', { href: URL.createObjectURL(blob), download: `${safeName(state.doc.title)} 單字講義.docx` });
+    await prepareExamples(state.doc);
+    const opts = { fullText: $('#optFullText').checked, stats: levelStats(state.doc) };
+    const blob = kind === 'pdf' ? await buildPdf(state.doc, opts) : await buildDocx(state.doc, opts);
+    const a = el('a', { href: URL.createObjectURL(blob), download: `${safeName(state.doc.title)} 單字講義.${kind === 'pdf' ? 'pdf' : 'docx'}` });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   } catch (e) {
-    toast('產生 Word 檔失敗：' + (e.message || e));
+    toast(`產生 ${kind === 'pdf' ? 'PDF' : 'Word 檔'}失敗：` + (e.message || e));
   } finally {
-    btn.disabled = false; btn.textContent = '下載 Word 檔';
+    btn.disabled = false; btn.textContent = label;
   }
 }
 
@@ -723,21 +897,25 @@ function bind() {
       renderReader(); show('reader');
     } else {
       openDoc({ type: 'photo', title: $('#proofTitle').value.trim() || '照片文章', paragraphs: textToParagraphs(text) });
-      state.photos.forEach((p) => URL.revokeObjectURL(p.url)); state.photos = []; renderThumbs();
+      state.photos = []; renderThumbs();
     }
   });
 
   $('#text').addEventListener('click', (e) => {
     const w = e.target.closest('.w');
-    if (w) { openCard(Number(w.dataset.s), Number(w.dataset.t), w); return; }
+    if (w) { if (!w.classList.contains('off')) openCard(Number(w.dataset.s), Number(w.dataset.t), w); return; }
     const ts = e.target.closest('.ts');
     if (ts) seek(Number(ts.dataset.t));
+  });
+  $('#text').addEventListener('change', (e) => {
+    if (e.target.classList.contains('trbox')) toggleTranslation(e.target);
   });
   $('#cardClose').addEventListener('click', closeCard);
   $('#videoBtn').addEventListener('click', toggleVideo);
   $('#fontUp').addEventListener('click', () => setFont(+0.0625));
   $('#fontDown').addEventListener('click', () => setFont(-0.0625));
-  $('#lvMark').addEventListener('change', (e) => { saveSettings({ lvMark: e.target.value }); applyLevelMarks(); });
+  initMultiSelect($('#lvFilter'), 'lvFilter', applyLevelFilter);
+  initMultiSelect($('#lvMark'), 'lvMark', applyLevelMarks);
   $('#editBtn').addEventListener('click', () => {
     if (state.doc.segments && !confirm('修改原文後，句子旁邊的影片時間會移除。要繼續嗎？')) return;
     $('#proof').dataset.mode = 'edit';
@@ -751,10 +929,13 @@ function bind() {
   $('#btab-list').addEventListener('click', () => selectBookTab('list'));
   $('#btab-preview').addEventListener('click', () => selectBookTab('preview'));
   $('#optFullText').addEventListener('change', (e) => { saveSettings({ fullText: e.target.checked }); if (!$('#bookPreview').hidden) renderBookPreview(); });
-  $('#downloadBtn').addEventListener('click', download);
+  $('#downloadBtn').addEventListener('click', () => download('docx'));
+  $('#downloadPdfBtn').addEventListener('click', () => download('pdf'));
   window.addEventListener('resize', () => { if (!$('#bookPreview').hidden) fitPreview($('#previewBox')); });
 
-  $('#homeBtn').addEventListener('click', () => { renderRecent(); show('intake'); });
+  const goHome = () => { renderRecent(); closeBook(); show('intake'); };
+  $('#homeBtn').addEventListener('click', goHome);
+  $('#newBtn').addEventListener('click', () => { goHome(); setTimeout(() => $('.source-tabs [aria-selected="true"]')?.focus(), 50); });
   $('#historyBtn').addEventListener('click', () => { renderHistory(); $('#history').showModal(); });
   $('#settingsBtn').addEventListener('click', () => $('#settings').showModal());
   document.addEventListener('keydown', (e) => {

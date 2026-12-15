@@ -7,7 +7,7 @@ window.APP_CONFIG = {
   //    有填：YouTube 字幕與新聞網頁都經由你自己的 Worker 抓取，最穩定。
   //    空白：改用下面的公共代理，能不能抓到要看運氣。
   //    例：'https://en-reading-proxy.你的帳號.workers.dev'
-  WORKER_URL: 'https://claudevocab.soccerbay.workers.dev',
+  WORKER_URL: '',
 
   // 2) 沒有 Worker 時依序嘗試的公共 CORS 代理（第三方服務，可能隨時失效或限流）。
   PUBLIC_PROXIES: [
@@ -28,6 +28,11 @@ window.APP_CONFIG = {
   ALLOW_STUDENT_KEY: true,
   GEMINI_MODELS: ['gemini-flash-latest', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash'],
 
-  // 5) 瀏覽器裡最多保留幾篇「最近閱讀」
+  // 5) 逐句中譯：沒有 Worker 也沒有 AI 時，會改用免費的 MyMemory 翻譯。
+  //    匿名使用每天每個 IP 約 5,000 字元（全校共用一個對外 IP 時很快就會用完），
+  //    填一個 email 可提高到每天約 50,000 字元。
+  TRANSLATE_EMAIL: '',
+
+  // 6) 瀏覽器裡最多保留幾篇「最近閱讀」
   MAX_SAVED_ARTICLES: 20
 };

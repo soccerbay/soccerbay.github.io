@@ -41,7 +41,7 @@ function sentencesOf(text) {
   return nlp(text).json({ offset: true, terms: { offset: true } });
 }
 
-// 一般文字：段落 → 句子
+// 一般文字：段落 → 句子（段落可帶 heading、list：'•' 項目、'◦' 子項目、'num' 編號）
 export function fromParagraphs(paragraphs) {
   const out = [];
   paragraphs.forEach((p, pi) => {
@@ -52,9 +52,13 @@ export function fromParagraphs(paragraphs) {
       out.push({ text, para: pi, heading: true, paraStart: true, tokens: toTokens(terms) });
       return;
     }
+    const prevList = paragraphs[pi - 1]?.list;
     sentencesOf(text).forEach((s, si) => {
       if (!s.text.trim()) return;
-      out.push({ text: s.text.trim(), para: pi, paraStart: si === 0, tokens: toTokens(s.terms) });
+      out.push({
+        text: s.text.trim(), para: pi, paraStart: si === 0 && !(p.list && prevList), tokens: toTokens(s.terms),
+        ...(p.list ? { list: p.list, listStart: si === 0 } : {})
+      });
     });
   });
   return out.map((s, i) => ({ ...s, i: i + 1 }));
@@ -106,26 +110,50 @@ export function fromCaptions(segments) {
   });
 }
 
-// 修改原文時用：句子 → 純文字（保留段落）
+// 修改原文時用：句子 → 純文字（保留段落、標題與項目符號）
 export function sentencesToText(sentences) {
-  let out = '', para = null;
+  let out = '', para = null, prevList = null;
   for (const s of sentences) {
-    if (para !== null && s.para !== para) out += '\n\n';
+    if (para !== null && s.para !== para) out += s.list && prevList ? '\n' : '\n\n';
     else if (out) out += ' ';
+    if (s.para !== para && (s.list === '•' || s.list === '◦')) out += s.list + ' ';
     out += s.text;
-    para = s.para;
+    para = s.para; prevList = s.list || null;
   }
   return out;
 }
 
 const TS_LINE = /^\(?(\d{1,2}):(\d{2})(?::(\d{2}))?\)?$/;
 
-// 空行分段；單一換行視為同一段（PDF、雜誌複製下來常有硬換行）
+const BULLET_LINE = /^([•◦●○▪‧·*\-–])\s+(.+)$/;
+const NUM_LINE = /^(?:\d{1,2}|[a-h])[.)]\s+\S/;
+
+// 標題：單獨一行、8 個字以內、沒有句尾標點、實詞大寫開頭（Key Points、General Circulation of the Atmosphere）
+export function isHeadingText(text) {
+  const words = text.split(' ');
+  if (words.length > 8 || /[.!?:;,]$/.test(text) || !/^[A-Z]/.test(text)) return false;
+  const caps = words.filter((w) => /^[A-Z]/.test(w)).length;
+  const small = words.filter((w) => /^(?:a|an|the|of|in|on|and|for|to|with|at|by|from|or)$/.test(w)).length;
+  return caps + small >= words.length;
+}
+
+// 空行分段；單一換行視為同一段（PDF、雜誌複製下來常有硬換行）。
+// 「• 」「◦ 」「- 」「1. 」開頭的行是清單項目，各自成一段。
 export function textToParagraphs(text) {
-  return text.replace(/\r/g, '').split(/\n\s*\n/)
-    .map((b) => b.split('\n').map((l) => l.trim()).filter((l) => l && !TS_LINE.test(l)).join(' ').replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .map((t) => ({ text: t }));
+  const out = [];
+  for (const block of text.replace(/\r/g, '').split(/\n\s*\n/)) {
+    const lines = block.split('\n').map((l) => l.trim()).filter((l) => l && !TS_LINE.test(l));
+    let cur = null;
+    for (const line of lines) {
+      const b = line.match(BULLET_LINE);
+      if (b) { if (cur) out.push(cur); cur = { text: b[2], list: b[1] === '◦' || b[1] === '○' ? '◦' : '•' }; continue; }
+      if (NUM_LINE.test(line)) { if (cur) out.push(cur); cur = { text: line, list: 'num' }; continue; }
+      if (cur) cur.text += ' ' + line; else cur = { text: line };
+    }
+    if (cur) out.push(cur);
+    if (lines.length === 1 && out.length && !out[out.length - 1].list && isHeadingText(out[out.length - 1].text.replace(/\s+/g, ' ').trim())) out[out.length - 1].heading = true;
+  }
+  return out.map((p) => ({ ...p, text: p.text.replace(/\s+/g, ' ').trim() })).filter((p) => p.text);
 }
 
 // 從 YouTube「顯示轉錄稿」複製的文字（時間一行、字幕一行）→ 字幕片段

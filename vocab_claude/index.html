@@ -20,6 +20,7 @@
   <header class="topbar">
     <button class="brand" id="homeBtn" type="button" title="回到首頁">讀英文．存單字</button>
     <nav class="top-actions">
+      <button id="newBtn" type="button">新增閱讀</button>
       <button id="historyBtn" type="button">最近閱讀</button>
       <button id="settingsBtn" type="button">設定</button>
     </nav>
@@ -67,7 +68,7 @@
         </div>
         <ol id="thumbs" class="thumbs" aria-label="已選的照片"></ol>
         <button id="ocrBtn" class="primary wide" type="button" hidden>辨識照片中的英文</button>
-        <p class="hint">文字辨識在你的手機或平板上進行，照片不會上傳。多張照片會依順序接成一篇。</p>
+        <p class="hint">選好照片後會先進入裁剪畫面：拖曳四個角，只框住要讀的段落，拍歪的頁面也會一起拉正。文字辨識在你的手機或平板上進行，照片不會上傳。多張照片會依順序接成一篇。</p>
       </div>
 
       <form id="form-paste" class="src-panel" role="tabpanel" aria-labelledby="tab-paste" hidden>
@@ -110,15 +111,34 @@
           <button id="fontDown" type="button" aria-label="字變小">A−</button>
           <button id="fontUp" type="button" aria-label="字變大">A＋</button>
           <button id="editBtn" type="button">修改原文</button>
-          <label class="lv-select">標示級別
-            <select id="lvMark">
-              <option value="">不標示</option>
-              <option value="4">Level 4 以上</option>
-              <option value="5">Level 5 以上</option>
-              <option value="6">Level 6 與表外</option>
-              <option value="out">只標表外單字</option>
-            </select>
-          </label>
+          <div class="msel" id="lvFilter">
+            <button type="button" class="msel-btn" aria-haspopup="true" aria-expanded="false">篩選級別：<span class="msel-val"></span></button>
+            <div class="msel-pop" hidden role="group" aria-label="篩選級別">
+              <p class="msel-hint">勾選的級別會加底線、可以點開單字卡</p>
+              <label class="check"><input type="checkbox" value="1"> Level 1</label>
+              <label class="check"><input type="checkbox" value="2"> Level 2</label>
+              <label class="check"><input type="checkbox" value="3"> Level 3</label>
+              <label class="check"><input type="checkbox" value="4"> Level 4</label>
+              <label class="check"><input type="checkbox" value="5"> Level 5</label>
+              <label class="check"><input type="checkbox" value="6"> Level 6</label>
+              <label class="check"><input type="checkbox" value="out"> 表外單字</label>
+              <div class="msel-actions"><button type="button" data-act="all">全選</button><button type="button" data-act="none">全不選</button></div>
+            </div>
+          </div>
+          <div class="msel" id="lvMark">
+            <button type="button" class="msel-btn" aria-haspopup="true" aria-expanded="false">標示級別：<span class="msel-val"></span></button>
+            <div class="msel-pop" hidden role="group" aria-label="標示級別">
+              <p class="msel-hint">勾選的級別會在單字右上角標出級別數字</p>
+              <label class="check"><input type="checkbox" value="1"> Level 1</label>
+              <label class="check"><input type="checkbox" value="2"> Level 2</label>
+              <label class="check"><input type="checkbox" value="3"> Level 3</label>
+              <label class="check"><input type="checkbox" value="4"> Level 4</label>
+              <label class="check"><input type="checkbox" value="5"> Level 5</label>
+              <label class="check"><input type="checkbox" value="6"> Level 6</label>
+              <label class="check"><input type="checkbox" value="out"> 表外單字</label>
+              <div class="msel-actions"><button type="button" data-act="all">全選</button><button type="button" data-act="none">全不選</button></div>
+            </div>
+          </div>
         </div>
         <div id="levelStats" class="level-stats" hidden></div>
         <p class="doc-hint">點任何一個名詞、動詞、形容詞或副詞，就會出現單字卡。</p>
@@ -160,7 +180,10 @@
     </div>
     <div class="sheet-foot">
       <label class="check"><input id="optFullText" type="checkbox"> 附上全文（逐句編號）</label>
-      <button id="downloadBtn" class="primary" type="button">下載 Word 檔</button>
+      <div class="dl-buttons">
+        <button id="downloadPdfBtn" type="button">下載 PDF</button>
+        <button id="downloadBtn" class="primary" type="button">下載 Word 檔</button>
+      </div>
     </div>
   </div>
 

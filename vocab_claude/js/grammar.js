@@ -8,11 +8,11 @@ export function loadGrammar() {
       const map = new Map();
       for (const line of txt.split(/\r?\n/)) {
         if (!line.trim() || line.startsWith('#')) continue;
-        const [word, pattern, note] = line.split('\t');
+        const [word, pattern, note, ex, exZh] = line.split('\t');
         if (!word || !pattern || word === 'word') continue;
         const k = word.trim().toLowerCase();
         if (!map.has(k)) map.set(k, []);
-        map.get(k).push({ p: pattern.trim(), z: (note || '').trim() });
+        map.get(k).push({ p: pattern.trim(), z: (note || '').trim(), ex: (ex || '').trim(), exZh: (exZh || '').trim() });
       }
       return map;
     }).catch(() => new Map());
@@ -174,4 +174,97 @@ export function matchHere(pattern, tokens, idx) {
   if (wantIng) return !!(after[0] && after[0].tags.includes('Verb') && /ing$/.test(after[0].norm));
   if (/^be\b/.test(pattern.toLowerCase()) || /^(it is|be)\b/i.test(pattern)) return before.some((t) => BE.has(t.norm));
   return false;
+}
+
+// ── 文法例句 ──────────────────────────────────────────────
+// 「本句用法」產生的句型（被動語態、完成式…）用固定的範例句，例句一定符合該文法
+const MODAL_EX = {
+  can: ['She can speak three languages.', '她會說三種語言。'],
+  could: ['Could you pass me the salt?', '可以把鹽遞給我嗎？'],
+  will: ['I will call you tonight.', '我今晚會打給你。'],
+  "'ll": ["I'll be there in five minutes.", '我五分鐘後到。'],
+  would: ['Would you like some tea?', '你想喝點茶嗎？'],
+  should: ['You should see a doctor.', '你應該去看醫生。'],
+  shall: ['Shall we take a break?', '我們休息一下好嗎？'],
+  may: ['It may rain this afternoon.', '今天下午可能會下雨。'],
+  might: ['We might go camping this weekend.', '我們這週末也許會去露營。'],
+  must: ['You must wear a helmet on a scooter.', '騎機車一定要戴安全帽。'],
+  ought: ['You ought to apologize to her.', '你應該向她道歉。']
+};
+const DO_EX = {
+  do: ['Do you like spicy food?', '你喜歡吃辣嗎？'],
+  does: ["He doesn't eat meat.", '他不吃肉。'],
+  did: ['Did you finish the report?', '你的報告寫完了嗎？']
+};
+const CAUSE_EX = {
+  make: ['The teacher made us rewrite the essay.', '老師要我們重寫作文。'],
+  let: ['My parents let me stay up late on Fridays.', '我爸媽星期五讓我晚點睡。'],
+  have: ['I had the mechanic check my brakes.', '我請技師檢查煞車。'],
+  help: ['She helped me carry the boxes.', '她幫我搬箱子。'],
+  see: ['I saw him cross the street.', '我看見他過馬路。'],
+  watch: ['We watched the children play in the park.', '我們看著孩子們在公園玩。'],
+  hear: ['I heard her sing a beautiful song.', '我聽到她唱了一首好聽的歌。'],
+  feel: ['I felt the building shake.', '我感覺到大樓在搖晃。'],
+  notice: ['Did you notice anyone leave the room?', '你有注意到誰離開房間嗎？']
+};
+const CAUSE_BASE = { makes: 'make', made: 'make', making: 'make', lets: 'let', letting: 'let', has: 'have', had: 'have', helps: 'help', helped: 'help', saw: 'see', seen: 'see', watched: 'watch', heard: 'hear', felt: 'feel', noticed: 'notice' };
+
+const CONTEXT_EX = [
+  [/^be \+ V-ing.*過去式/, 'We were watching TV when the phone rang.', '電話響的時候，我們正在看電視。'],
+  [/^be \+ V-ing/, 'My mom is cooking dinner right now.', '我媽媽現在正在煮晚餐。'],
+  [/been \+ p\.p\./, 'The old library has been turned into a café.', '舊圖書館已經被改建成咖啡廳。'],
+  [/^\S+ be \+ p\.p\./, 'The work must be finished by Friday.', '這項工作必須在星期五前完成。'],
+  [/^be \+ p\.p\..*過去式/, 'This temple was built over 200 years ago.', '這座廟建於兩百多年前。'],
+  [/^be \+ p\.p\./, 'English is spoken in many countries.', '很多國家都說英語。'],
+  [/^(had|'d) \+ p\.p\./, 'When we arrived, the movie had already started.', '我們到的時候，電影已經開始了。'],
+  [/^having \+ p\.p\./, 'Having finished his homework, he went out to play.', '寫完功課後，他就出去玩了。'],
+  [/^(have|has|'ve) \+ p\.p\./, 'I have lived in Taichung for ten years.', '我住在台中十年了。'],
+  [/^to \+ 原形動詞/, 'I went to the library to borrow some books.', '我去圖書館借書。'],
+  [/^原形動詞放句首/, 'Turn off the lights before you leave.', '離開前把燈關掉。'],
+  [/^V-ing 當名詞.*介系詞/, 'She is good at drawing animals.', '她很會畫動物。'],
+  [/^V-ing 當名詞/, 'Swimming is good exercise.', '游泳是很好的運動。'],
+  [/^V-ing 修飾/, 'The girl standing by the door is my sister.', '站在門邊的女孩是我妹妹。'],
+  [/^\S+ \+ V-ing：動詞後面接動名詞/, 'I enjoy reading novels on weekends.', '我週末喜歡看小說。'],
+  [/^V-ing：/, 'Reading before bed helps me relax.', '睡前閱讀能幫助我放鬆。'],
+  [/^p\.p\. \+ by/, 'The book written by her became a bestseller.', '她寫的那本書成了暢銷書。'],
+  [/^p\.p\. 修飾/, 'The car parked outside is mine.', '停在外面的那輛車是我的。'],
+  [/^情緒動詞 -ing/, 'The movie was so boring that I fell asleep.', '電影無聊到我睡著了。'],
+  [/^情緒動詞 -ed/, 'I was bored, so I left early.', '我覺得很無聊，所以提早離開。'],
+  [/^-ing 形容詞/, 'The ending of the story was surprising.', '這個故事的結局很出人意料。'],
+  [/^-ed 形容詞/, 'Everyone was surprised by the ending.', '大家都對結局感到意外。'],
+  [/\+ 形容詞：主詞補語/, 'The soup smells good.', '這湯聞起來很香。'],
+  [/^too \+ adj/, 'The box is too heavy to lift.', '這個箱子太重，搬不起來。'],
+  [/^so \+ adj/, 'He was so tired that he fell asleep at once.', '他累到馬上就睡著了。'],
+  [/^(a|an) \+ 單數可數名詞/, 'She bought an umbrella and a raincoat.', '她買了一把傘和一件雨衣。'],
+  [/^介系詞 /, 'We walked along the river after dinner.', '晚餐後我們沿著河邊散步。'],
+  [/^by \+ 名詞/, 'The window was broken by the strong wind.', '窗戶被強風吹破了。']
+];
+
+function contextExample(p, z) {
+  const first = p.split(/\s/)[0].toLowerCase();
+  if (/\+ 原形動詞$/.test(p) && /助動詞/.test(z) && MODAL_EX[first]) return MODAL_EX[first];
+  if (/\+ 原形動詞$/.test(p) && /否定句或疑問句/.test(z) && DO_EX[first]) return DO_EX[first];
+  if (/\+ 受詞 \+ 原形動詞/.test(p)) return CAUSE_EX[CAUSE_BASE[first] || first] || CAUSE_EX.make;
+  const s = p + '：' + z;
+  for (const [re, en, zh] of CONTEXT_EX) if (re.test(s)) return [en, zh];
+  return null;
+}
+
+// 依序找例句：老師的句型表 → 已存的（AI）例句 → 本句用法範例 → WordNet 例句
+export async function exampleFor(item, entry) {
+  if (item.ex) return { ex: item.ex, exZh: item.exZh || '', src: item.exSrc || 'saved' };
+  const table = await loadGrammar();
+  for (const k of [item.lemma, item.surface]) {
+    const hit = (table.get(k) || []).find((g) => g.p === item.p && g.ex);
+    if (hit) return { ex: hit.ex, exZh: hit.exZh, src: 'table' };
+  }
+  if (item.src === 'context') {
+    const c = contextExample(item.p, item.z || '');
+    if (c) return { ex: c[0], exZh: c[1], src: 'template' };
+  }
+  if (item.src === 'wordnet' && entry?.ge?.length) {
+    const i = Math.max(0, (entry.g || []).indexOf(item.p));
+    return { ex: entry.ge[Math.min(i, entry.ge.length - 1)], exZh: '', src: 'wordnet' };
+  }
+  return null;
 }

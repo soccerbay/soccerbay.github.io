@@ -1,5 +1,5 @@
 {
- "built": "2026-12-14",
+ "built": "2026-12-15",
  "ceec": {
   "words": 6189,
   "added": 29,
@@ -588,7 +588,7 @@
   "zy",
   "zz"
  ],
- "bytes": 9695026,
+ "bytes": 9928896,
  "sources": [
   "ECDICT (skywind3000/ECDICT, MIT License)",
   "WordNet 3.0 (Princeton University, WordNet License)",

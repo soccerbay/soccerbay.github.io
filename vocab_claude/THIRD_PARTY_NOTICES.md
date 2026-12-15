@@ -13,6 +13,9 @@
 | docx-preview | 0.4.1 | Word 預覽 | Apache-2.0 |
 | JSZip | 3.10.2 | docx-preview 的相依套件 | MIT（或 GPL-3.0，雙授權擇一） |
 | tesseract.js／tesseract.js-core | 7.0.0 | 照片文字辨識 | Apache-2.0 |
+| pdfmake | 0.3.16 | 產生 PDF | MIT |
+| Noto Sans CJK TC（思源黑體）子集 | 2.004 | PDF 中文字型 | SIL Open Font License 1.1 |
+| DejaVu Sans／Serif 子集 | 2.37 | PDF 英文與音標字型 | Bitstream Vera License（DejaVu changes are public domain） |
 | tessdata（eng，4.0.0_best_int） | 4.0.0 | 英文辨識模型 | Apache-2.0 |
 
 WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.

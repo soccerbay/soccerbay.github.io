@@ -120,11 +120,12 @@ export async function buildDocx(doc, { fullText = false, stats = null } = {}) {
         keepNext: true,
         children: [new D.TextRun({ text: g.p, bold: true, color: INK }), ...(g.z ? [new D.TextRun({ text: '　' + g.z })] : [])]
       }));
-      if (g.sentText) {
+      if (g.ex) {
         children.push(new D.Paragraph({
           indent: { left: 420 },
           spacing: { after: 80, line: 276 },
-          children: [new D.TextRun({ text: `例（第 ${g.sentence} 句）　`, size: 18, color: MUTED }), ...sentenceRuns(D, g.sentText, [g.surface], { size: 20 })]
+          children: [new D.TextRun({ text: '例　', size: 18, color: MUTED }), ...sentenceRuns(D, g.ex, g.forms || [g.lemma, g.surface], { size: 20 }),
+            ...(g.exZh ? [new D.TextRun({ text: '　' + g.exZh, size: 18, color: MUTED })] : [])]
         }));
       }
     }
@@ -140,7 +141,9 @@ export async function buildDocx(doc, { fullText = false, stats = null } = {}) {
       children.push(new D.Paragraph({
         spacing: { before: 0, after: 80, line: 300 },
         indent: { left: 560, hanging: 560 },
-        children: [new D.TextRun({ text: `${s.i}\t`, size: 16, color: MUTED }), ...sentenceRuns(D, s.text, targets, { size: 22, bold: s.heading || undefined })],
+        children: [new D.TextRun({ text: `${s.i}\t`, size: 16, color: MUTED }),
+          ...(s.listStart && (s.list === '•' || s.list === '◦') ? [new D.TextRun({ text: (s.list === '◦' ? '    ' : '') + s.list + ' ', size: 22 })] : []),
+          ...sentenceRuns(D, s.text, targets, { size: 22, bold: s.heading || undefined })],
         tabStops: [{ type: D.TabStopType.LEFT, position: 560 }]
       }));
     }

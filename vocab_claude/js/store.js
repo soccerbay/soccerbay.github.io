@@ -1,5 +1,5 @@
 // 閱讀紀錄存在這台裝置的瀏覽器（localStorage），不上傳
-import { cfg } from './util.js';
+import { cfg, hashString as hashKey } from './util.js';
 
 const INDEX = 'erv:index';
 const KEY = (id) => 'erv:doc:' + id;
@@ -18,6 +18,10 @@ export function loadDoc(id) {
 
 export function saveDoc(doc) {
   const { sentences, ...persist } = doc; // 句子每次重新斷，不存
+  if (persist.tr && sentences) {
+    const keep = new Set(sentences.map((s) => hashKey(s.text)));
+    persist.tr = Object.fromEntries(Object.entries(persist.tr).filter(([k]) => keep.has(k)));
+  }
   persist.updated = Date.now();
   const write = () => localStorage.setItem(KEY(doc.id), JSON.stringify(persist));
   let idx = readIndex().filter((d) => d.id !== doc.id);
