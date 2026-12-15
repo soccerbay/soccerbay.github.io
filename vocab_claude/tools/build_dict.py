@@ -200,6 +200,26 @@ def verb_examples(word: str, forms) -> list[str]:
     return out[:2]
 
 
+WN_POS = {"n": "n", "v": "v", "a": "a", "s": "a", "r": "r"}
+
+
+def sense_examples(word: str, forms) -> dict:
+    """各詞性最常用的前兩個字義裡、含有這個字的 WordNet 例句（5～16 字），給字族衍生字當例句"""
+    pat = re.compile(r"\b(" + "|".join(re.escape(f) for f in {word, *[f for f in forms if f]}) + r")\b", re.I)
+    out, seen = {}, defaultdict(int)
+    for syn in wn.synsets(word):
+        p = WN_POS[syn.pos()]
+        seen[p] += 1
+        if seen[p] > 2 or p in out:
+            continue
+        for ex in syn.examples():
+            ex = ex.strip().strip('"')
+            if pat.search(ex) and 5 <= len(ex.split()) <= 16:
+                out[p] = ex[0].upper() + ex[1:] + ("" if ex[-1] in ".!?" else ".")
+                break
+    return out
+
+
 def main(csv_path: str) -> None:
     ceec, ceec_groups, ceec_pairs, appendix = load_ceec()
     wanted = set(ceec) | set(appendix)
@@ -466,6 +486,7 @@ def main(csv_path: str) -> None:
         return k if len(k) == 2 else k + "_"
 
     n_entries = 0
+    wordex = {}
     for w, row in known.items():
         e = {}
         ph = clean_phonetic(row["phonetic"])
@@ -504,6 +525,10 @@ def main(csv_path: str) -> None:
                     ge = verb_examples(w, [x.get(k) for k in ("p", "d", "i", "3")])
                     if ge:
                         e["ge"] = ge
+        if "l" not in e and (w in ceec or rank(row) <= FAMILY_FREQ_LIMIT):
+            wx = sense_examples(w, list((e.get("x") or {}).values()))
+            if wx:
+                wordex[w] = wx  # 另存 data/wordex.json，字典分片維持原樣
         if w in ceec:
             e["lv"] = ceec[w]["lv"]
             e["cp"] = ceec[w]["cp"]
@@ -533,6 +558,9 @@ def main(csv_path: str) -> None:
         with open(os.path.join(OUT_DIR, f"{k}.json"), "w", encoding="utf-8") as fh:
             fh.write(s)
         total += len(s.encode())
+    with open(os.path.join(ROOT, "data", "wordex.json"), "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(wordex, ensure_ascii=False, separators=(",", ":"), sort_keys=True))
+    print("WordNet 例句", len(wordex), "字")
     # 大考級別索引：單字與它的變化形 → 級別（附錄字為 0）
     levels = {}
     for k, v in ceec.items():
