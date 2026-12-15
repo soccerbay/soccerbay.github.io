@@ -7,7 +7,7 @@ window.APP_CONFIG = {
   //    有填：YouTube 字幕與新聞網頁都經由你自己的 Worker 抓取，最穩定。
   //    空白：改用下面的公共代理，能不能抓到要看運氣。
   //    例：'https://en-reading-proxy.你的帳號.workers.dev'
-  WORKER_URL: '',
+  WORKER_URL: 'https://claudevocab.soccerbay.workers.dev',
 
   // 2) 沒有 Worker 時依序嘗試的公共 CORS 代理（第三方服務，可能隨時失效或限流）。
   PUBLIC_PROXIES: [
