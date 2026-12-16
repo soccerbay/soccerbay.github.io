@@ -1,0 +1,2554 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LexiFlow 高中英文閱讀單字本 (Phase 2.2)</title>
+
+  <!-- Google Fonts: Inter + Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#F8F9FA',
+            ink: '#1E293B',
+            brand: {
+              DEFAULT: '#4F46E5',
+              light: '#EEF2FF',
+              hover: '#4338CA',
+            },
+          },
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Compromise NLP 14.14.0 (輔助詞形還原與語境標註) -->
+  <script src="https://cdn.jsdelivr.net/npm/compromise@14.14.0/builds/compromise.min.js" defer></script>
+  <!-- Tesseract.js v5 (瀏覽器本機 WASM OCR) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+
+  <style>
+    html, body {
+      background-color: #F8F9FA;
+      color: #1E293B;
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    /* 可點擊實詞樣式 */
+    .word-token {
+      display: inline-block;
+      cursor: pointer;
+      padding: 0 2px;
+      margin: 0 1px;
+      border-radius: 5px;
+      border-bottom: 1.5px dashed #CBD5E1;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .word-token:hover, .word-token:active {
+      background-color: #E0E7FF;
+      border-bottom-color: #4F46E5;
+      color: #4F46E5;
+    }
+
+    /* 詞性色標模式 */
+    .show-pos .word-token.pos-v   { border-bottom: 2px solid #3B82F6; }
+    .show-pos .word-token.pos-n   { border-bottom: 2px solid #10B981; }
+    .show-pos .word-token.pos-adj { border-bottom: 2px solid #8B5CF6; }
+    .show-pos .word-token.pos-adv { border-bottom: 2px solid #F59E0B; }
+
+    /* 已加入單字本高亮 */
+    .word-token.is-saved {
+      background-color: #EEF2FF;
+      color: #4F46E5;
+      font-weight: 600;
+      border-bottom-style: solid;
+      border-bottom-color: #4F46E5;
+    }
+    .word-token.is-saved::after {
+      content: "✓";
+      font-size: 0.7em;
+      margin-left: 2px;
+      vertical-align: super;
+      color: #4F46E5;
+    }
+
+    /* 字體大小控制 */
+    .reading-sm { font-size: 1rem; line-height: 1.85; }
+    .reading-md { font-size: 1.12rem; line-height: 1.95; }
+    .reading-lg { font-size: 1.28rem; line-height: 2.05; }
+
+    /* Bottom Sheet 滑出動畫 */
+    .sheet-backdrop { transition: opacity 0.25s ease; }
+    .sheet-panel { transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+
+    /* 擬真 A4 預覽紙張 */
+    .a4-paper {
+      background: #FFFFFF;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
+      border: 1px solid #E2E8F0;
+    }
+
+    /* 直接拖曳裁切器樣式 */
+    .crop-stage {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .crop-mask {
+      position: absolute;
+      background: rgba(15, 23, 42, 0.62);
+      pointer-events: none;
+    }
+    .crop-handle {
+      position: absolute;
+      z-index: 20;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .crop-corner { width: 44px; height: 44px; }
+    .crop-corner::after {
+      content: "";
+      display: block;
+      width: 18px;
+      height: 18px;
+      border-color: #FFFFFF;
+      border-style: solid;
+      filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.65));
+    }
+    .crop-nw { top: -22px; left: -22px; cursor: nwse-resize; }
+    .crop-nw::after { border-width: 3.5px 0 0 3.5px; border-top-left-radius: 3px; }
+    .crop-ne { top: -22px; right: -22px; cursor: nesw-resize; }
+    .crop-ne::after { border-width: 3.5px 3.5px 0 0; border-top-right-radius: 3px; }
+    .crop-sw { bottom: -22px; left: -22px; cursor: nesw-resize; }
+    .crop-sw::after { border-width: 0 0 3.5px 3.5px; border-bottom-left-radius: 3px; }
+    .crop-se { bottom: -22px; right: -22px; cursor: nwse-resize; }
+    .crop-se::after { border-width: 0 3.5px 3.5px 0; border-bottom-right-radius: 3px; }
+
+    .crop-edge-n { top: -22px; left: 22px; right: 22px; height: 44px; cursor: ns-resize; }
+    .crop-edge-s { bottom: -22px; left: 22px; right: 22px; height: 44px; cursor: ns-resize; }
+    .crop-edge-w { left: -22px; top: 22px; bottom: 22px; width: 44px; cursor: ew-resize; }
+    .crop-edge-e { right: -22px; top: 22px; bottom: 22px; width: 44px; cursor: ew-resize; }
+
+    .crop-edge-n::after, .crop-edge-s::after {
+      content: "";
+      width: 34px;
+      height: 5px;
+      border-radius: 9999px;
+      background: #FFFFFF;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+    }
+    .crop-edge-w::after, .crop-edge-e::after {
+      content: "";
+      width: 5px;
+      height: 34px;
+      border-radius: 9999px;
+      background: #FFFFFF;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-28">
+
+  <!-- ==================== 頂部導覽列 ==================== -->
+  <header class="sticky top-0 z-30 bg-paper/95 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-4xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-brand text-white flex items-center justify-center font-bold text-sm shadow-sm shrink-0">
+          LF
+        </div>
+        <div class="truncate">
+          <h1 class="font-bold text-slate-900 text-sm sm:text-base leading-tight truncate">LexiFlow</h1>
+          <p class="text-[11px] text-slate-500 leading-tight truncate">高中英文閱讀單字本 Phase 2.2</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div class="inline-flex items-center bg-white border border-slate-200 rounded-xl p-0.5 shadow-xs" role="group" aria-label="字體大小">
+          <button data-font="sm" class="font-btn px-2 py-1 text-xs rounded-lg font-medium text-slate-600 transition">小</button>
+          <button data-font="md" class="font-btn px-2 py-1 text-xs rounded-lg font-medium bg-brand text-white transition">中</button>
+          <button data-font="lg" class="font-btn px-2 py-1 text-xs rounded-lg font-medium text-slate-600 transition">大</button>
+        </div>
+        <button id="rate-toggle-btn" class="px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-xl text-slate-700 hover:border-brand hover:text-brand transition shadow-xs" title="切換英文朗讀語速">
+          🔊 1.0x
+        </button>
+        <button id="open-settings-btn" class="w-9 h-9 flex items-center justify-center bg-white border border-slate-200 rounded-xl text-slate-700 hover:border-brand hover:text-brand transition shadow-xs relative" title="Cloudflare Worker 代理設定">
+          <span>⚙️</span>
+          <span id="worker-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主內容容器 ==================== -->
+  <main class="max-w-4xl w-full mx-auto px-3 sm:px-5 pt-4 flex-1 space-y-4">
+
+    <!-- ==================== 1. 可折疊來源輸入區 ==================== -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <button id="toggle-source-btn" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50/70 transition">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-base">📥</span>
+          <span class="font-semibold text-sm sm:text-base text-slate-800 truncate">匯入閱讀文章來源</span>
+          <span id="source-status-pill" class="text-[11px] px-2 py-0.5 rounded-full bg-brand-light text-brand font-medium shrink-0">已載入範例</span>
+        </div>
+        <span id="source-chevron" class="text-slate-400 text-sm transition-transform duration-200 rotate-180">▼</span>
+      </button>
+
+      <div id="source-panel" class="border-t border-slate-100 p-4 space-y-4">
+        <!-- 4 大來源頁籤 -->
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar pb-1" role="tablist">
+          <button data-tab="yt" class="tab-btn shrink-0 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-brand text-white shadow-xs transition">
+            🎬 YouTube 字幕
+          </button>
+          <button data-tab="news" class="tab-btn shrink-0 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+            📰 新聞網址
+          </button>
+          <button data-tab="ocr" class="tab-btn shrink-0 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+            📷 拍照 / 選圖 OCR
+          </button>
+          <button data-tab="paste" class="tab-btn shrink-0 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
+            📝 貼上文字
+          </button>
+        </div>
+
+        <!-- ==================== Tab 1: YouTube 字幕 ==================== -->
+        <div id="tab-yt" class="tab-content space-y-3">
+          <div id="yt-no-worker-alert" class="hidden bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-amber-900">
+            <div class="leading-relaxed">
+              <p class="font-bold text-sm">尚未設定 Cloudflare Worker 代理網址</p>
+              <p class="mt-0.5">抓取 YouTube 字幕需要透過免費的 Cloudflare Worker 繞過瀏覽器 CORS 保護。請先點右側按鈕貼上你的 Worker 網址。</p>
+            </div>
+            <button type="button" class="open-settings-trigger shrink-0 px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl transition">
+              ⚙️ 前往設定 Worker
+            </button>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="yt-url-input" type="url" placeholder="貼上 YouTube 網址 (watch?v=, youtu.be/, shorts/ 或 11 碼 ID)" class="flex-1 px-3.5 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+            <button id="yt-fetch-btn" type="button" class="px-5 py-3 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-xl shadow-sm transition shrink-0 flex items-center justify-center gap-1.5">
+              <span>🔍 抓取英文字幕</span>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-slate-400 font-medium">快速測試：</span>
+            <button type="button" data-yt-sample="https://www.youtube.com/watch?v=eIho2S0ZahI" class="yt-sample-chip px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 hover:text-brand text-slate-600 rounded-lg transition">
+              TED: How to speak so that people want to listen
+            </button>
+            <button type="button" data-yt-sample="https://youtu.be/arj7oStGLkU" class="yt-sample-chip px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 hover:text-brand text-slate-600 rounded-lg transition">
+              TED: Inside the mind of a master procrastinator
+            </button>
+          </div>
+
+          <div id="yt-error-box" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl p-3 leading-relaxed"></div>
+        </div>
+
+        <!-- ==================== Tab 2: 新聞網址 ==================== -->
+        <div id="tab-news" class="tab-content hidden space-y-3">
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="news-url-input" type="url" placeholder="貼上英文新聞或文章網址 (BBC, The Guardian, NPR, Wikipedia...)" class="flex-1 px-3.5 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+            <button id="news-fetch-btn" type="button" class="px-5 py-3 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-xl shadow-sm transition shrink-0 flex items-center justify-center gap-1.5">
+              <span>📰 萃取新聞正文</span>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-slate-400 font-medium">測試文章：</span>
+              <button type="button" data-news-sample="https://en.wikipedia.org/wiki/Sustainable_city" class="news-sample-chip px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 hover:text-brand text-slate-600 rounded-lg transition">
+                Wikipedia: Sustainable city
+              </button>
+              <button type="button" data-news-sample="https://www.npr.org/sections/climate/" class="news-sample-chip px-2.5 py-1 bg-slate-100 hover:bg-indigo-50 hover:text-brand text-slate-600 rounded-lg transition">
+                NPR Climate
+              </button>
+            </div>
+            <span id="news-engine-hint" class="text-[11px] text-slate-500"></span>
+          </div>
+
+          <div id="news-error-box" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-xl p-3 leading-relaxed"></div>
+        </div>
+
+        <!-- ==================== Tab 3: 拍照 / 選圖 OCR ==================== -->
+        <div id="tab-ocr" class="tab-content hidden space-y-3.5">
+          <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3 text-xs text-indigo-900 leading-relaxed">
+            <strong>🔒 本機離線課本辨識：</strong>全程在瀏覽器本機處理，不上傳雲端。支援直接拖曳四邊／四角裁切、自動傾斜校正與柔化去透頁。
+          </div>
+
+          <div id="ocr-upload-buttons" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <label class="flex items-center justify-center gap-2 px-4 py-3.5 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-xl cursor-pointer shadow-sm transition active:scale-[0.99]">
+              <span>📷 直接拍照</span>
+              <input id="ocr-camera-input" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+            <label class="flex items-center justify-center gap-2 px-4 py-3.5 bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-200 font-semibold text-sm rounded-xl cursor-pointer transition active:scale-[0.99]">
+              <span>🖼️ 從相簿選擇照片</span>
+              <input id="ocr-gallery-input" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+
+          <div id="ocr-crop-panel" class="hidden space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800 text-xs font-semibold">
+                ✋ 直接拖曳四邊／四角框選純文字區
+              </span>
+              <span id="ocr-deskew-badge" class="hidden px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-semibold"></span>
+            </div>
+
+            <div class="rounded-2xl bg-slate-900 p-3 sm:p-4 flex items-center justify-center overflow-hidden shadow-inner">
+              <div id="crop-stage" class="crop-stage relative inline-block max-w-full">
+                <img id="crop-img" alt="待裁切照片" class="block max-w-full max-h-[54vh] w-auto h-auto pointer-events-none select-none rounded" draggable="false" />
+                <div id="mask-top" class="crop-mask"></div>
+                <div id="mask-bottom" class="crop-mask"></div>
+                <div id="mask-left" class="crop-mask"></div>
+                <div id="mask-right" class="crop-mask"></div>
+                <div id="crop-box" class="absolute z-10 border-2 border-white shadow-[0_0_0_1px_rgba(15,23,42,0.5)] cursor-move" data-action="move">
+                  <div class="absolute inset-0 pointer-events-none">
+                    <div class="absolute top-1/3 left-0 right-0 h-px bg-white/35"></div>
+                    <div class="absolute top-2/3 left-0 right-0 h-px bg-white/35"></div>
+                    <div class="absolute left-1/3 top-0 bottom-0 w-px bg-white/35"></div>
+                    <div class="absolute left-2/3 top-0 bottom-0 w-px bg-white/35"></div>
+                  </div>
+                  <div class="crop-handle crop-corner crop-nw" data-action="nw"></div>
+                  <div class="crop-handle crop-corner crop-ne" data-action="ne"></div>
+                  <div class="crop-handle crop-corner crop-sw" data-action="sw"></div>
+                  <div class="crop-handle crop-corner crop-se" data-action="se"></div>
+                  <div class="crop-handle crop-edge-n" data-action="n"></div>
+                  <div class="crop-handle crop-edge-s" data-action="s"></div>
+                  <div class="crop-handle crop-edge-w" data-action="w"></div>
+                  <div class="crop-handle crop-edge-e" data-action="e"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button id="crop-rot-left" type="button" class="px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-100 active:scale-95 transition">↺ 左轉90°</button>
+                <button id="crop-rot-right" type="button" class="px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-100 active:scale-95 transition">↻ 右轉90°</button>
+                <button id="crop-full-btn" type="button" class="px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-lg text-slate-700 hover:bg-slate-100 active:scale-95 transition">⛶ 全圖重設</button>
+              </div>
+              <button id="crop-change-btn" type="button" class="px-2.5 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition">🔄 換一張圖</button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-xs text-slate-700">
+              <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium">
+                <input id="ocr-best-model-toggle" type="checkbox" checked class="accent-brand w-4 h-4 rounded" />
+                <span>高精度模型 (4.0.0_best)</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium">
+                <input id="ocr-soft-bg-toggle" type="checkbox" checked class="accent-brand w-4 h-4 rounded" />
+                <span>柔化去透頁（保留細體筆畫）</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium">
+                <input id="ocr-deskew-toggle" type="checkbox" checked class="accent-brand w-4 h-4 rounded" />
+                <span>自動傾斜校正</span>
+              </label>
+            </div>
+
+            <button id="ocr-start-btn" type="button" class="w-full py-3.5 px-4 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-xl shadow-sm transition flex items-center justify-center gap-2 active:scale-[0.99]">
+              <span>🔍 開始本機辨識</span>
+            </button>
+          </div>
+
+          <div id="ocr-progress-box" class="hidden space-y-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+            <div class="flex items-center justify-between text-xs text-slate-700">
+              <span id="ocr-status-text" class="font-medium">準備影像前處理...</span>
+              <span id="ocr-progress-pct" class="font-bold text-brand">0%</span>
+            </div>
+            <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
+              <div id="ocr-progress-bar" class="bg-brand h-2 rounded-full transition-all duration-200" style="width: 0%"></div>
+            </div>
+            <details class="pt-1">
+              <summary class="cursor-pointer text-xs font-semibold text-slate-600 hover:text-brand select-none">👁️ 檢視影像前處理結果</summary>
+              <div class="mt-2 p-2 bg-white rounded-xl border border-slate-200 flex justify-center">
+                <canvas id="ocr-processed-canvas" class="max-w-full max-h-64 object-contain rounded"></canvas>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- ==================== Tab 4: 貼上文字 ==================== -->
+        <div id="tab-paste" class="tab-content hidden space-y-3">
+          <div>
+            <label for="input-title" class="block text-xs font-medium text-slate-500 mb-1">文章標題（將作為單字講義標題）</label>
+            <input id="input-title" type="text" placeholder="例如：Sustainable Cities & Smart Mapping" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+          </div>
+          <div>
+            <label for="input-text" class="block text-xs font-medium text-slate-500 mb-1">英文文章或逐字稿內容</label>
+            <textarea id="input-text" rows="5" placeholder="請貼上英文新聞、課文、雜誌段落或逐字稿..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand leading-relaxed"></textarea>
+          </div>
+          <div class="flex flex-wrap gap-2 justify-between items-center">
+            <button id="load-demo-btn" type="button" class="px-3.5 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+              🌿 載入示範文章
+            </button>
+            <button id="analyze-text-btn" type="button" class="px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl shadow-sm transition">
+              🔍 開始斷句分析
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 來源中繼資訊橫幅 ==================== -->
+    <section id="source-meta-banner" class="hidden bg-white rounded-2xl p-3.5 sm:p-4 shadow-xs border border-slate-200/80"></section>
+
+    <!-- ==================== 2. 主畫面：逐句閱讀區 ==================== -->
+    <section class="space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+        <div class="min-w-0">
+          <h2 id="reading-title" class="text-lg sm:text-xl font-bold text-slate-900 leading-snug"></h2>
+          <p class="text-xs text-slate-500 mt-0.5">點擊畫線實詞查看完整詞族、三態變化、逐詞中釋與例句；點擊「譯 顯示中譯」檢視全句翻譯</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="toggle-all-zh-btn" type="button" class="px-3 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-xl text-slate-700 hover:border-brand hover:text-brand transition shadow-xs">
+            譯 全部顯示中譯
+          </button>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-xs text-xs font-medium text-slate-700">
+            <input id="pos-color-toggle" type="checkbox" checked class="accent-brand w-3.5 h-3.5 rounded" />
+            <span>詞性色標</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 詞性圖例 -->
+      <div id="pos-legend" class="flex flex-wrap items-center gap-3 px-1 text-[11px] text-slate-500">
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-1 rounded-full bg-blue-500"></span>動詞 (v.)</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-1 rounded-full bg-emerald-500"></span>名詞 (n.)</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-1 rounded-full bg-violet-500"></span>形容詞 (adj.)</span>
+        <span class="inline-flex items-center gap-1"><span class="w-2.5 h-1 rounded-full bg-amber-500"></span>副詞 (adv.)</span>
+      </div>
+
+      <!-- 內嵌可折疊「✏️ 編輯辨識／抓取文字」微調器 -->
+      <details id="inline-editor-details" class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <summary class="px-4 py-2.5 text-xs font-semibold text-slate-700 cursor-pointer hover:bg-slate-50 select-none flex items-center justify-between">
+          <span>✏️ 編輯辨識／抓取文字（可快速微調後重新斷句）</span>
+          <span class="text-slate-400 font-normal">展開 / 收合</span>
+        </summary>
+        <div class="p-3.5 pt-1 border-t border-slate-100 space-y-2.5">
+          <textarea id="inline-edit-textarea" rows="5" class="w-full px-3 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand leading-relaxed"></textarea>
+          <div class="flex justify-end">
+            <button id="reanalyze-btn" type="button" class="px-4 py-2 text-xs font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl shadow-xs transition">
+              🔄 重新斷句分析
+            </button>
+          </div>
+        </div>
+      </details>
+
+      <!-- 逐句閱讀容器 -->
+      <div id="reading-container" class="show-pos reading-md space-y-3"></div>
+    </section>
+  </main>
+
+  <!-- ==================== 3. 右下角懸浮講義膠囊按鈕 ==================== -->
+  <button id="open-sheet-btn" class="fixed bottom-5 right-4 sm:right-6 z-30 flex items-center gap-2 px-4 py-3 bg-brand hover:bg-brand-hover text-white font-semibold text-sm rounded-full shadow-lg shadow-indigo-900/20 transition active:scale-95">
+    <span>📄 單字講義</span>
+    <span id="saved-count-badge" class="px-2 py-0.5 text-xs font-bold bg-white text-brand rounded-full">0</span>
+  </button>
+
+  <!-- ==================== 4. 單字家族資訊卡片 (Bottom Sheet) ==================== -->
+  <div id="word-sheet-wrapper" class="fixed inset-0 z-40 hidden" aria-hidden="true">
+    <div id="word-sheet-backdrop" class="sheet-backdrop fixed inset-0 bg-slate-900/40 backdrop-blur-[2px] opacity-0"></div>
+
+    <div id="word-sheet-panel" class="sheet-panel fixed bottom-0 left-0 right-0 max-w-2xl mx-auto bg-white rounded-t-3xl shadow-2xl border-t border-slate-200 max-h-[88vh] flex flex-col translate-y-full">
+      <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+        <div class="w-10 h-1.5 bg-slate-300 rounded-full"></div>
+      </div>
+
+      <!-- 卡片標題列 -->
+      <div class="px-5 pt-2 pb-3 border-b border-slate-100 flex items-start justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 id="card-surface-title" class="text-2xl font-bold text-slate-900 tracking-tight">intend</h3>
+            <span id="card-pos-badge" class="px-2 py-0.5 text-xs font-semibold rounded-md bg-blue-50 text-blue-700">文中詞性：動詞 v.</span>
+            <span id="card-level-badge" class="px-2 py-0.5 text-xs font-semibold rounded-md bg-amber-50 text-amber-700">大考 3 級</span>
+            <button id="card-speak-btn" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-brand flex items-center justify-center transition" title="朗讀單字">
+              🔊
+            </button>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2">
+            <span>字族核心：<strong id="card-base" class="text-slate-700">intend</strong></span>
+            <span id="card-phonetic" class="font-mono text-slate-400"></span>
+            <span id="card-source-tag" class="text-[11px] text-indigo-600 font-medium"></span>
+          </p>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="card-toggle-save-btn" class="px-3.5 py-2 rounded-xl font-semibold text-xs sm:text-sm transition shadow-xs whitespace-nowrap">
+            ＋ 加入單字本
+          </button>
+          <button id="close-word-sheet-btn" class="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 transition" aria-label="關閉">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- 卡片捲動內容 -->
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <!-- 原型動詞與三時態變化 -->
+        <div id="card-verb-box" class="bg-blue-50/70 rounded-2xl p-3.5 border border-blue-200/70">
+          <p id="card-verb-headline" class="text-xs font-bold text-blue-800 mb-2">原型動詞 intend ｜ 三態：intend — intended — intended</p>
+          <div id="card-verb-grid" class="grid grid-cols-3 gap-2 text-center"></div>
+        </div>
+
+        <!-- 完整詞類家族變化 (v / n / adj / adv，每詞皆含中釋與例句) -->
+        <div id="card-family-box" class="space-y-3">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-bold text-slate-700">🧩 完整詞類家族變化 (Word Family)</p>
+            <span id="card-oov-loading" class="hidden text-[11px] text-brand font-medium animate-pulse">正在探索完整詞族與例句...</span>
+          </div>
+          <div id="card-family-sections" class="space-y-2.5"></div>
+        </div>
+
+        <!-- 單字文法與常見搭配（可勾選匯出） -->
+        <div id="card-grammar-box" class="space-y-1.5">
+          <p class="text-xs font-bold text-slate-700">📌 單字文法與常見搭配（勾選項目與例句將一併匯出至講義）</p>
+          <ul id="card-grammar-list" class="space-y-2 text-sm text-slate-700"></ul>
+        </div>
+
+        <!-- 文章原句與筆記 -->
+        <div class="space-y-2 pt-2 border-t border-slate-100">
+          <p class="text-xs font-bold text-slate-700">📖 文章原句</p>
+          <p id="card-sentence" class="text-sm text-slate-600 bg-slate-50 p-3 rounded-xl leading-relaxed border border-slate-200/60"></p>
+          <div>
+            <label for="card-note-input" class="block text-xs font-medium text-slate-500 mb-1">補充筆記（選填，將一併匯出至講義）</label>
+            <input id="card-note-input" type="text" placeholder="例如：段考必考片語、易混淆字..." class="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. 單字講義 A4 預覽與 PDF 匯出抽屜 ==================== -->
+  <div id="export-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-paper w-full max-w-4xl h-[92vh] sm:h-[88vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border border-slate-200">
+      <div class="bg-white px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-lg">📄</span>
+          <h2 class="font-bold text-base sm:text-lg text-slate-900">單字講義 A4 預覽與 PDF 匯出</h2>
+        </div>
+        <button id="close-export-btn" class="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 transition">✕</button>
+      </div>
+
+      <div class="bg-white px-4 sm:px-6 py-3 border-b border-slate-200 space-y-2.5 shrink-0">
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="export-title-input" type="text" value="高中英文閱讀單字講義" placeholder="請輸入講義標題" class="flex-1 px-3 py-2 text-sm font-medium bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+          <button id="clear-saved-btn" class="px-3.5 py-2 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-xl transition shrink-0">
+            🗑️ 清空清單
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-4 text-xs text-slate-700">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer">
+            <input id="opt-include-sentence" type="checkbox" checked class="accent-brand rounded" />
+            <span>包含文章原句（置於表格下方並自動去重）</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer font-medium text-indigo-700">
+            <input id="opt-quiz-mode" type="checkbox" class="accent-brand rounded" />
+            <span>測驗模式（隱藏全部中文釋義）</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-3 sm:p-6 bg-slate-100/80">
+        <div id="a4-preview" class="a4-paper max-w-3xl mx-auto rounded-xl p-4 sm:p-8 min-h-[420px]"></div>
+      </div>
+
+      <div class="bg-white px-4 sm:px-6 py-3.5 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+        <button id="share-pdf-btn" class="hidden px-4 py-2.5 text-sm font-semibold text-brand bg-brand-light hover:bg-indigo-100 rounded-xl transition">
+          📤 分享 PDF 給 Goodnotes / LINE
+        </button>
+        <button id="download-pdf-btn" class="flex-1 sm:flex-none px-5 py-2.5 text-sm font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+          <span>⬇️ 下載 PDF 講義</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 6. Cloudflare Worker 設定 Modal ==================== -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="font-bold text-base text-slate-900 flex items-center gap-2">
+          <span>⚙️</span> Cloudflare Worker 代理設定
+        </h2>
+        <button id="close-settings-btn" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-100 transition">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          設定自架的免費 Cloudflare Worker 網址後，即可穩定抓取 <strong>YouTube 英文字幕</strong> 與 <strong>新聞網頁正文</strong>。設定會儲存於此瀏覽器本機。
+        </p>
+
+        <div>
+          <label for="worker-url-input" class="block text-xs font-semibold text-slate-700 mb-1.5">Worker 網址</label>
+          <input id="worker-url-input" type="url" placeholder="https://lexiflow-proxy.你的帳號.workers.dev" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand/30 focus:border-brand" />
+        </div>
+
+        <div id="worker-test-result" class="hidden text-xs rounded-xl p-3 leading-relaxed"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button id="test-worker-btn" type="button" class="px-4 py-2.5 text-xs font-semibold text-brand bg-brand-light hover:bg-indigo-100 rounded-xl transition">
+            🔌 測試連線 (/health)
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="clear-worker-btn" type="button" class="px-3 py-2.5 text-xs font-semibold text-slate-500 hover:text-rose-600 rounded-xl transition">清除</button>
+            <button id="save-worker-btn" type="button" class="px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-brand hover:bg-brand-hover rounded-xl shadow-sm transition">儲存設定</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 7. Toast 輕量提示 ==================== -->
+  <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toast-msg" class="px-4 py-2 rounded-full bg-slate-900/90 text-white text-xs sm:text-sm font-medium shadow-lg whitespace-nowrap"></div>
+  </div>
+
+  <!-- ==================== 核心應用程式腳本 (ESM) ==================== -->
+  <script type="module">
+    /**
+     * 延遲動態載入外部套件（雙 CDN 自動備援），
+     * 確保頁面初始化零阻塞，並完整支援繁體中文 A4 PDF 生成與新聞正文萃取。
+     */
+    function loadClassicScript(urls, checkReady) {
+      if (checkReady()) return Promise.resolve();
+      return new Promise(async (resolve, reject) => {
+        let lastErr = null;
+        for (const src of urls) {
+          try {
+            await new Promise((res, rej) => {
+              const s = document.createElement("script");
+              s.src = src;
+              s.async = true;
+              s.onload = () => (checkReady() ? res() : rej(new Error("Script loaded but global missing")));
+              s.onerror = () => rej(new Error(`Failed to load ${src}`));
+              document.head.appendChild(s);
+            });
+            resolve();
+            return;
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        reject(lastErr || new Error("外部套件載入失敗"));
+      });
+    }
+
+    async function loadPdfLibs() {
+      await Promise.all([
+        loadClassicScript(
+          [
+            "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js",
+            "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"
+          ],
+          () => typeof window.html2canvas === "function"
+        ),
+        loadClassicScript(
+          [
+            "https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js",
+            "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"
+          ],
+          () => Boolean(window.jspdf && window.jspdf.jsPDF)
+        )
+      ]);
+      return { html2canvas: window.html2canvas, jsPDF: window.jspdf.jsPDF };
+    }
+
+    let _readabilityCache = null;
+// ... existing code ... -->
+    /**
+     * ============================================================================
+     * 3. 升級版內建 WORD_DB（85+ 組完整高中／學術／新聞／地理單字家族）
+     *    每個詞族成員含 { word, zh, ex }，每條文法搭配亦含 { pattern, ex }
+     * ============================================================================
+     */
+    const m = (word, zh, ex) => ({ word, zh, ex });
+    const g = (pattern, ex) => ({ pattern, ex });
+    function normalizeGrammarItem(item) {
+      if (!item) return null;
+      if (typeof item === "string") return { pattern: item, ex: "" };
+      return { pattern: String(item.pattern || ""), ex: String(item.ex || "") };
+    }
+    function defFam(base, level, phonetic, verbForms, v, n, adj, adv, grammar) {
+      return {
+        base,
+        level,
+        phonetic,
+        verbForms,
+        family: { v: v || [], n: n || [], adj: adj || [], adv: adv || [] },
+        grammar: (grammar || []).map(normalizeGrammarItem).filter(Boolean)
+      };
+    }
+
+    const WORD_DB_LIST = [
+      defFam("intend", 3, "/ɪnˈtend/", ["intend","intended","intended"],
+        [m("intend","打算；意圖","Modern planners intend to transform congested cities into green communities.")],
+        [m("intent","意圖；目的","She spoke with the clear intent of helping her classmates."), m("intention","打算；意向","He had no intention of offending anyone during the debate.")],
+        [m("intentional","故意的；有意的","The bright color on the map was an intentional design choice."), m("unintentional","非故意的；無心的","I apologize for the unintentional error in the report."), m("well-intentioned","出於好意的","Her well-intentioned advice actually helped us solve the problem.")],
+        [m("intentionally","故意地；刻意地","Local governments intentionally reduce traffic in the city center."), m("unintentionally","無意地；非故意地","He unintentionally left his notebook in the classroom.")],
+        [
+          g("intend to V（打算做某事）", "We intend to finish reading two English articles every weekend."),
+          g("be intended for N（專為……設計）", "This vocabulary website is intended for high school students."),
+          g("have no intention of V-ing（無意做某事）", "She had no intention of giving up despite the challenging exam.")
+        ]
+      ),
+      defFam("vary", 4, "/ˈveri/", ["vary","varied","varied"],
+        [m("vary","變化；不同","Prices of fresh fruit vary greatly from season to season.")],
+        [m("variation","變化；變體","Most map symbols are essentially variations of dots, lines, and polygons."), m("variety","多樣性；種類","The library offers a wide variety of English magazines."), m("variable","變數；變因","Temperature is the independent variable in this experiment.")],
+        [m("various","各式各樣的","Students use various strategies to memorize new vocabulary."), m("variable","易變的；可變的","Mountain weather can be highly variable in winter.")],
+        [m("variously","不同地；以各種方式","The ancient symbol has been variously interpreted by historians.")],
+        [
+          g("vary from A to B（從 A 到 B 各不相同）", "Commute times vary from twenty minutes to over an hour depending on traffic."),
+          g("a variety of N（各式各樣的……）", "The news app covers a variety of topics ranging from climate to technology.")
+        ]
+      ),
+      defFam("represent", 3, "/ˌreprɪˈzent/", ["represent","represented","represented"],
+        [m("represent","代表；象徵；描繪","Dots are typically used to represent discrete features on a map.")],
+        [m("representation","呈現；代表","Maps are visual representations of real-world spatial information."), m("representative","代表；眾議員","Each class elected a representative to attend the meeting.")],
+        [m("representative","具代表性的","This survey is representative of high school students across Taiwan.")],
+        [],
+        [
+          g("be used to represent N（用來代表……）", "Blue lines are commonly used to represent rivers on a geographic map."),
+          g("visual representation（視覺呈現）", "Infographics offer a clear visual representation of complex statistics.")
+        ]
+      ),
+      defFam("require", 3, "/rɪˈkwaɪər/", ["require","required","required"],
+        [m("require","需要；要求","Analyzing processed data requires researchers to think critically.")],
+        [m("requirement","必要條件；需求","Good reading habits are a basic requirement for language fluency.")],
+        [m("required","規定的；必修的","Please complete all required readings before Friday's class.")],
+        [],
+        [
+          g("require sb. to V（要求某人做某事）", "The course requires students to summarize one news report each week."),
+          g("require that S (should) V（要求……必須……）", "Safety regulations require that every cyclist wear a helmet at night.")
+        ]
+      ),
+      defFam("interpret", 4, "/ɪnˈtɜːrprət/", ["interpret","interpreted","interpreted"],
+        [m("interpret","詮釋；解讀；口譯","Citizens need clear maps to interpret complex traffic patterns.")],
+        [m("interpretation","詮釋；解讀","His interpretation of the poem impressed the whole class."), m("interpreter","口譯員","She works as a simultaneous interpreter at international conferences.")],
+        [m("interpretive","解釋性的；詮釋的","The museum provides interpretive signs beside each exhibit.")],
+        [],
+        [
+          g("interpret A as B（將 A 解讀為 B）", "Don't interpret his quietness as a lack of interest in the discussion.")
+        ]
+      ),
+      defFam("observe", 3, "/əbˈzɜːrv/", ["observe","observed","observed"],
+        [m("observe","觀察；遵守","Scientists observe how climate change affects coastal ecosystems.")],
+        [m("observation","觀察；評論","Careful observation of nature led to his groundbreaking discovery."), m("observer","觀察者","An independent observer monitored the entire election.")],
+        [m("observable","可觀察到的","Researchers look for observable patterns in the collected data."), m("observant","善於觀察的","An observant reader notices subtle clues in the story.")],
+        [],
+        [
+          g("observe traffic rules / laws（遵守交通規則／法律）", "All drivers and pedestrians must observe traffic rules to prevent accidents.")
+        ]
+      ),
+      defFam("identify", 3, "/aɪˈdentɪfaɪ/", ["identify","identified","identified"],
+        [m("identify","辨識；確認","Students can identify key trends by examining scatter plots.")],
+        [m("identification","辨認；身分證明","Please show your student identification card at the entrance."), m("identity","身分；認同","Language plays a vital role in shaping cultural identity.")],
+        [m("identifiable","可辨識的","The old tower is easily identifiable from miles away.")],
+        [],
+        [
+          g("identify A as B（確認 A 為 B）", "Investigators identified a software update as the main cause of the outage."),
+          g("identify with sb.（認同某人；感同身受）", "Many teenagers strongly identify with the main character in the novel.")
+        ]
+      ),
+      defFam("correlate", 5, "/ˈkɔːrəleɪt/", ["correlate","correlated","correlated"],
+        [m("correlate","相關聯；使相互關聯","Higher temperatures strongly correlate with increased ice cream sales.")],
+        [m("correlation","相關性；關聯","There is a positive correlation between reading volume and vocabulary size.")],
+        [m("correlated","相關的","Sleep quality and academic performance are closely correlated.")],
+        [],
+        [
+          g("correlate with N（與……有相關性）", "Consistent daily reading closely correlates with higher writing scores."),
+          g("positive/negative correlation（正／負相關）", "The chart shows a negative correlation between commute length and free time.")
+        ]
+      ),
+      defFam("analyze", 4, "/ˈænəlaɪz/", ["analyze","analyzed","analyzed"],
+        [m("analyze","分析；解析","Researchers analyze satellite images to track urban growth.")],
+        [m("analysis","分析；解析","Her detailed analysis revealed the root cause of the delay."), m("analyst","分析師","A data analyst presented the quarterly sales trends.")],
+        [m("analytical","分析的；善於分析的","Reading nonfiction helps develop strong analytical skills.")],
+        [m("analytically","以分析方式地","Try to approach difficult exam questions analytically.")],
+        [
+          g("analyze data（分析數據）", "Biologists analyze data from ocean sensors to monitor coral reefs."),
+          g("in the final analysis（歸根究柢）", "In the final analysis, steady habits matter more than last-minute cramming.")
+        ]
+      ),
+      defFam("depend", 2, "/dɪˈpend/", ["depend","depended","depended"],
+        [m("depend","取決於；依賴","Our outdoor field trip will depend on the weather tomorrow.")],
+        [m("dependence","依賴；依靠","Cities are trying to reduce their dependence on fossil fuels."), m("independence","獨立；自主","Living abroad taught him true independence.")],
+        [m("dependent","依賴的；相依的","Iced coffee sales are the dependent variable in the chart."), m("independent","獨立的；自主的","She became an independent learner through daily reading.")],
+        [m("independently","獨立地；自主地","Students should practice solving math problems independently.")],
+        [
+          g("depend on N（取決於／依賴……）", "Your reading speed will depend on how often you practice with real texts."),
+          g("be independent of N（獨立於……之外）", "The research institute operates completely independent of commercial sponsors.")
+        ]
+      ),
+      defFam("determine", 3, "/dɪˈtɜːrmɪn/", ["determine","determined","determined"],
+        [m("determine","判定；決定","A scatter plot is used to determine if two variables are related.")],
+        [m("determination","決心；毅力","With strong determination, he finished the marathon.")],
+        [m("determined","堅決的；下定決心的","She is determined to master 5,000 English words this year.")],
+        [m("determinedly","堅決地","The team worked determinedly until the project succeeded.")],
+        [
+          g("be determined to V（下定決心做某事）", "He is determined to read ten pages of English news before bed every night.")
+        ]
+      ),
+      defFam("sustain", 4, "/səˈsteɪn/", ["sustain","sustained","sustained"],
+        [m("sustain","維持；支撐","Clean water is essential to sustain life on Earth.")],
+        [m("sustainability","永續性","Environmental sustainability is a top priority for modern cities.")],
+        [m("sustainable","永續的；可持續的","Planners aim to build sustainable communities with green transit."), m("unsustainable","無法持續的","Overfishing has reached an unsustainable level.")],
+        [m("sustainably","永續地","We must manage forest resources sustainably for future generations.")],
+        [
+          g("sustainable development（永續發展）", "Sustainable development balances economic growth with environmental care.")
+        ]
+      ),
+      defFam("develop", 3, "/dɪˈveləp/", ["develop","developed","developed"],
+        [m("develop","發展；培養；開發","Daily reading helps students develop a strong sense of language.")],
+        [m("development","發展；開發","Rapid urban development requires better public transportation."), m("developer","開發者；建商","The software developer released a new version yesterday.")],
+        [m("developed","已開發的；發達的","Developed countries consume a large share of global energy."), m("developing","開發中的","Many developing nations are investing heavily in solar power.")],
+        [],
+        [
+          g("develop a habit / awareness（養成習慣／培養意識）", "It takes about a month to develop a habit of reading English every morning.")
+        ]
+      ),
+      defFam("reduce", 3, "/rɪˈduːs/", ["reduce","reduced","reduced"],
+        [m("reduce","減少；降低","Public transit helps reduce carbon emissions in busy cities.")],
+        [m("reduction","減少；縮減","There was a sharp reduction in plastic waste this year.")],
+        [m("reduced","減少的；降價的","Students can buy museum tickets at a reduced price.")],
+        [],
+        [
+          g("reduce A by B（將 A 減少了 B 的幅度）", "The new subway line reduced morning commute times by thirty percent."),
+          g("reduce A to B（將 A 降到 B）", "Solar panels helped reduce the school's monthly power bill to half its usual cost.")
+        ]
+      ),
+      defFam("create", 2, "/kriˈeɪt/", ["create","created","created"],
+        [m("create","創造；造成","Green parks create a peaceful atmosphere in crowded neighborhoods.")],
+        [m("creation","創造；作品","The creation of the new bike lane encouraged more commuters."), m("creativity","創造力","Art classes nurture imagination and creativity."), m("creator","創作者","The creator of the app explained its design philosophy.")],
+        [m("creative","有創意的","They found a creative solution to the parking shortage.")],
+        [m("creatively","有創意地","Think creatively when writing your English essay.")],
+        [
+          g("create a lasting impression（留下深刻印象）", "A clear opening paragraph can create a lasting impression on the reader.")
+        ]
+      ),
+      defFam("inform", 3, "/ɪnˈfɔːrm/", ["inform","informed","informed"],
+        [m("inform","通知；告知","Please inform the teacher if you cannot attend the class.")],
+        [m("information","資訊；情報","Maps present spatial information in an easy-to-read format.")],
+        [m("informative","資訊豐富的","The documentary on climate science was very informative."), m("informed","見多識廣的；有根據的","Voters need accurate news to make informed decisions.")],
+        [],
+        [
+          g("inform sb. of/about sth.（通知某人某事）", "The company informed users of the outage through an official status page.")
+        ]
+      ),
+      defFam("explore", 3, "/ɪkˈsplɔːr/", ["explore","explored","explored"],
+        [m("explore","探索；探究","Readers can explore the data further using the cited sources.")],
+        [m("exploration","探索；探勘","Space exploration has inspired generations of young scientists."), m("explorer","探險家","Early explorers drew maps by hand during long voyages.")],
+        [m("exploratory","探索性的","The team conducted an exploratory study on urban heat.")],
+        [],
+        [
+          g("explore possibilities / options（探索可能性／選項）", "Engineers are exploring options for storing renewable energy more cheaply.")
+        ]
+      ),
+      defFam("rely", 4, "/rɪˈlaɪ/", ["rely","relied","relied"],
+        [m("rely","依賴；信賴","Many commuters rely on the metro to get to school on time.")],
+        [m("reliability","可靠性","Checking the author helps readers gauge the reliability of news."), m("reliance","依賴","Over-reliance on translation slows down reading speed.")],
+        [m("reliable","可靠的；可信賴的","Investing in reliable public transit benefits every citizen."), m("unreliable","不可靠的","Unreliable sources should not be cited in research papers.")],
+        [m("reliably","可靠地","The weather model can reliably predict storms three days ahead.")],
+        [
+          g("rely on/upon N（依賴……）", "Small businesses rely heavily on social media platforms to reach customers.")
+        ]
+      ),
+      defFam("orient", 5, "/ˈɔːrient/", ["orient","oriented","oriented"],
+        [m("orient","使朝向；使適應","New students attend a camp to orient themselves on campus.")],
+        [m("orientation","方向；定位；新生訓練","Orientation on a map is usually aligned with the North arrow.")],
+        [m("oriented","以……為導向的","The program is designed to be practical and goal-oriented.")],
+        [],
+        [
+          g("be oriented toward N（以……為導向）", "The workshop is oriented toward practical reading skills rather than rote grammar.")
+        ]
+      ),
+      defFam("measure", 3, "/ˈmeʒər/", ["measure","measured","measured"],
+        [m("measure","測量；衡量","Sensors measure air quality across different city districts.")],
+        [m("measurement","測量；尺寸","Accurate measurement is crucial in every science lab.")],
+        [m("measurable","可測量的","The new recycling policy produced measurable improvements.")],
+        [],
+        [
+          g("take measures to V（採取措施做某事）", "City officials took urgent measures to protect coastal roads from flooding.")
+        ]
+      ),
+      defFam("compare", 2, "/kəmˈper/", ["compare","compared","compared"],
+        [m("compare","比較；比喻","Compare the two charts to see how rainfall changed.")],
+        [m("comparison","比較；對照","In comparison with last year, this summer is much warmer.")],
+        [m("comparable","可比較的；相當的","The two laptops offer comparable performance at similar prices."), m("comparative","比較的","She is studying comparative literature at university.")],
+        [m("comparatively","相對地；比較上","The test was comparatively easy for well-prepared students.")],
+        [
+          g("compare A with B（比較 A 與 B）", "Compare your notes with your classmate's to spot any missing details."),
+          g("compare A to B（把 A 比喻為 B）", "Poets often compare a busy city to a living organism.")
+        ]
+      ),
+      defFam("indicate", 4, "/ˈɪndɪkeɪt/", ["indicate","indicated","indicated"],
+        [m("indicate","顯示；指出","Research indicates that wide reading rapidly builds vocabulary.")],
+        [m("indication","跡象；指示","Dark clouds are a clear indication of an approaching storm."), m("indicator","指標；指示器","Air quality is an important indicator of urban health.")],
+        [m("indicative","顯示的；象徵的","High participation is indicative of strong community spirit.")],
+        [],
+        [
+          g("Research indicates that...（研究顯示……）", "Recent research indicates that bilingual readers excel at multitasking.")
+        ]
+      ),
+      defFam("affect", 3, "/əˈfekt/", ["affect","affected","affected"],
+        [m("affect","影響；感動","Lack of sleep can negatively affect your concentration in class.")],
+        [m("effect","影響；效果","Green spaces have a calming effect on city residents."), m("affection","喜愛；感情","She spoke of her hometown with deep affection.")],
+        [m("effective","有效的","Reading news daily is an effective way to learn English."), m("ineffective","無效的","Rote memorization alone is often ineffective.")],
+        [m("effectively","有效地","Good speakers communicate their ideas clearly and effectively.")],
+        [
+          g("動詞 affect（影響）vs. 名詞 effect（效果）", "Heavy rain affected the outdoor concert, creating a dramatic effect on stage."),
+          g("have an effect on N（對……有影響）", "Consistent bedtime routines have a positive effect on memory retention.")
+        ]
+      ),
+      defFam("produce", 2, "/prəˈduːs/", ["produce","produced","produced"],
+        [m("produce","生產；製造","Solar panels produce clean electricity without smoke.")],
+        [m("product","產品","Local farmers sell fresh organic products at the market."), m("production","生產；產量","Mass production lowered the cost of electric vehicles."), m("productivity","生產力","A tidy desk can boost your study productivity.")],
+        [m("productive","有生產力的；多產的","We had a very productive group discussion this afternoon.")],
+        [m("productively","有成效地","She uses her morning commute productively by reading.")],
+        [
+          g("mass production（大量生產）", "Mass production made smartphones affordable for billions of people.")
+        ]
+      ),
+      defFam("provide", 2, "/prəˈvaɪd/", ["provide","provided","provided"],
+        [m("provide","提供；供給","A map scale is provided to help readers understand distance.")],
+        [m("provision","提供；條款","The government improved the provision of public healthcare."), m("provider","提供者","Choose a reliable internet service provider.")],
+        [],
+        [],
+        [
+          g("provide sb. with sth. = provide sth. for sb.（提供某人某物）", "The school library provides students with free access to international newspapers.")
+        ]
+      ),
+      defFam("consume", 4, "/kənˈsuːm/", ["consume","consumed","consumed"],
+        [m("consume","消耗；消費；吃喝","Modern data centers consume vast amounts of electricity.")],
+        [m("consumption","消耗量；消費","Energy consumption peaks during hot summer afternoons."), m("consumer","消費者","Consumers are increasingly choosing eco-friendly packaging.")],
+        [m("time-consuming","耗時的","Checking every word in a paper dictionary can be time-consuming.")],
+        [],
+        [
+          g("energy consumption（能源消耗）", "Smart thermostats help households cut winter energy consumption by 15%.")
+        ]
+      ),
+      defFam("protect", 3, "/prəˈtekt/", ["protect","protected","protected"],
+        [m("protect","保護；防護","Wetlands protect coastal towns from severe flooding.")],
+        [m("protection","保護；防護","Environmental protection requires global cooperation.")],
+        [m("protective","保護的；防護的","Always wear protective goggles during chemistry experiments.")],
+        [m("protectively","保護地","The mother bird spread her wings protectively over the nest.")],
+        [
+          g("protect A from/against B（保護 A 免於 B）", "Strong passwords protect your personal accounts against cyberattacks.")
+        ]
+      ),
+      defFam("promote", 3, "/prəˈmoʊt/", ["promote","promoted","promoted"],
+        [m("promote","促進；推廣；晉升","Schools promote extensive reading to expand students' horizons.")],
+        [m("promotion","推廣；晉升","He received a well-deserved promotion after five years.")],
+        [m("promotional","促銷的；推廣的","The bookstore handed out promotional flyers on campus.")],
+        [],
+        [
+          g("be promoted to N（晉升為……）", "After leading two successful projects, she was promoted to senior editor.")
+        ]
+      ),
+      defFam("transform", 4, "/trænsˈfɔːrm/", ["transform","transformed","transformed"],
+        [m("transform","轉變；徹底改變","Planners intend to transform congested roads into bike-friendly streets.")],
+        [m("transformation","轉變；變革","The city underwent a remarkable digital transformation.")],
+        [m("transformative","具變革性的","Artificial intelligence has a transformative impact on education.")],
+        [],
+        [
+          g("transform A into B（把 A 徹底轉變為 B）", "The community transformed an abandoned railway into a lively green park.")
+        ]
+      ),
+      defFam("establish", 3, "/ɪˈstæblɪʃ/", ["establish","established","established"],
+        [m("establish","建立；確立","The university established a new center for climate research.")],
+        [m("establishment","建立；機構","The establishment of national parks preserved rare wildlife.")],
+        [m("established","已確立的；知名的","She is an established author of young adult fiction.")],
+        [],
+        [
+          g("establish a reputation / system（建立聲譽／制度）", "The newspaper established a reputation for accurate science reporting.")
+        ]
+      ),
+      defFam("consider", 2, "/kənˈsɪdər/", ["consider","considered","considered"],
+        [m("consider","考慮；認為","Planners must consider both cost and environmental impact.")],
+        [m("consideration","考慮；體貼","Safety is our primary consideration when designing bridges.")],
+        [m("considerate","體貼的；周到的","It was very considerate of you to share your notes."), m("considerable","相當大的；可觀的","The project required a considerable amount of time.")],
+        [m("considerably","相當大地；顯著地","Air quality has improved considerably since last winter.")],
+        [
+          g("consider V-ing（考慮做某事）", "Have you considered reading BBC News on your tablet during lunch?"),
+          g("辨析：considerate（體貼的）vs. considerable（相當大的）", "It was considerate of him to spend a considerable amount of time tutoring us.")
+        ]
+      ),
+      defFam("signify", 4, "/ˈsɪɡnɪfaɪ/", ["signify","signified","signified"],
+        [m("signify","表示；意味著","A green dot on the map may signify a public park.")],
+        [m("significance","重要性；意義","Few people realized the historical significance of the event.")],
+        [m("significant","重大的；顯著的","There was a significant increase in metro ridership."), m("insignificant","微不足道的","The minor difference in weight is statistically insignificant.")],
+        [m("significantly","顯著地；大幅地","Public transit can significantly reduce carbon emissions.")],
+        [
+          g("play a significant role in N（在……扮演重要角色）", "Extensive reading plays a significant role in building natural English fluency.")
+        ]
+      ),
+      defFam("efficient", 4, "/ɪˈfɪʃənt/", null,
+        [],
+        [m("efficiency","效率；效能","Smart traffic lights improve the efficiency of urban roads.")],
+        [m("efficient","有效率的","Electric buses offer a clean and efficient way to commute."), m("inefficient","沒效率的","Outdated cooling systems are expensive and inefficient.")],
+        [m("efficiently","有效率地","Digital symbols present spatial data clearly and efficiently.")],
+        [
+          g("energy-efficient（節能高效的）", "Replacing old bulbs with LED lights makes the classroom far more energy-efficient.")
+        ]
+      ),
+      defFam("accurate", 4, "/ˈækjərət/", null,
+        [],
+        [m("accuracy","準確性；精確度","The accuracy of weather forecasts has improved dramatically.")],
+        [m("accurate","準確的；精確的","Good maps provide accurate information about distance."), m("inaccurate","不準確的","Relying on inaccurate data can lead to wrong conclusions.")],
+        [m("accurately","準確地","The survey accurately reflected students' study habits.")],
+        [
+          g("with great accuracy（非常精確地）", "Modern GPS satellites can pinpoint your location with great accuracy.")
+        ]
+      ),
+      defFam("distinguish", 4, "/dɪˈstɪŋɡwɪʃ/", ["distinguish","distinguished","distinguished"],
+        [m("distinguish","區分；辨別","Color coding helps readers distinguish verbs from nouns.")],
+        [m("distinction","區別；卓越","There is a clear distinction between weather and climate.")],
+        [m("distinct","明顯不同的；獨特的","Each region has its own distinct architectural style."), m("distinctive","獨特的；具特色的","The building is famous for its distinctive glass roof.")],
+        [m("distinctly","明顯地；清楚地","I distinctly remember locking the door before leaving.")],
+        [
+          g("distinguish A from B（區分 A 與 B）", "Critical readers can easily distinguish verified facts from personal opinions."),
+          g("be distinct from N（與……截然不同）", "This dialect is quite distinct from the standard language spoken in the capital.")
+        ]
+      ),
+      defFam("continue", 2, "/kənˈtɪnjuː/", ["continue","continued","continued"],
+        [m("continue","繼續；持續","If you continue reading daily, your vocabulary will grow.")],
+        [m("continuation","延續；繼續","The new policy is a continuation of last year's reforms."), m("continuity","連續性","Maps show both discrete points and spatial continuity.")],
+        [m("continuous","連續不斷的","Lines are typically used to represent continuous features like roads."), m("continual","頻繁重複的","The continual interruptions made it hard to focus.")],
+        [m("continuously","持續不斷地","The sensor continuously records temperature every minute.")],
+        [
+          g("辨析：continuous（不間斷的）vs. continual（頻繁重複的）", "After three hours of continuous rain, continual thunder kept the dog awake.")
+        ]
+      ),
+      defFam("predict", 4, "/prɪˈdɪkt/", ["predict","predicted","predicted"],
+        [m("predict","預測；預言","Economists predict steady growth in green energy jobs.")],
+        [m("prediction","預測；預言","Her prediction about the exam topic turned out to be right.")],
+        [m("predictable","可預測的","Traffic jams are predictable during rush hour."), m("unpredictable","無法預測的","Typhoon paths can be highly unpredictable.")],
+        [m("predictably","不出所料地","Predictably, coffee sales rose when the weather turned cold.")],
+        [
+          g("predict the future / outcome（預測未來／結果）", "Even the best computer models cannot predict the outcome of every storm.")
+        ]
+      ),
+      defFam("respond", 3, "/rɪˈspɑːnd/", ["respond","responded","responded"],
+        [m("respond","回應；反應","Cities must respond quickly to extreme weather events.")],
+        [m("response","回應；反應","The new reading app received a positive response from teachers.")],
+        [m("responsive","反應敏捷的","A responsive design adapts smoothly to phones and tablets."), m("responsible","負責任的","Every citizen is responsible for reducing waste.")],
+        [m("responsibly","負責任地","Students should use online AI tools responsibly.")],
+        [
+          g("respond to N（回應……）", "Engineers worked overnight to respond to the sudden network outage."),
+          g("in response to N（作為對……的回應）", "In response to student feedback, the library extended its weekend hours.")
+        ]
+      ),
+      defFam("investigate", 4, "/ɪnˈvestɪɡeɪt/", ["investigate","investigated","investigated"],
+        [m("investigate","調查；研究","Scientists investigate how microplastics enter the food chain.")],
+        [m("investigation","調查；研究","The police launched a thorough investigation into the accident."), m("investigator","調查員","An independent investigator reviewed the safety records.")],
+        [m("investigative","調查性的","She won a prize for investigative journalism.")],
+        [],
+        [
+          g("investigate + N（及物動詞，不加 into）", "Technicians are investigating the technical issue behind the morning delay.")
+        ]
+      ),
+      defFam("achieve", 3, "/əˈtʃiːv/", ["achieve","achieved","achieved"],
+        [m("achieve","達成；實現","Consistent effort helps students achieve their learning goals.")],
+        [m("achievement","成就；成績","Finishing an English novel gives a great sense of achievement.")],
+        [m("achievable","可達成的","Set small, achievable reading targets every week.")],
+        [],
+        [
+          g("a sense of achievement（成就感）", "Completing your first full English article brings a real sense of achievement.")
+        ]
+      ),
+      defFam("adapt", 4, "/əˈdæpt/", ["adapt","adapted","adapted"],
+        [m("adapt","適應；改編","Cities must adapt to rapid population growth and climate shifts.")],
+        [m("adaptation","適應；改編作品","The movie is a faithful adaptation of a classic novel.")],
+        [m("adaptable","適應力強的","Adaptable learners thrive in changing environments."), m("adaptive","適應性的","Adaptive software adjusts difficulty based on your progress.")],
+        [],
+        [
+          g("adapt to N（適應……）", "Freshmen usually need a few weeks to adapt to the pace of high school."),
+          g("易混淆字：adapt（適應）vs. adopt（採納／領養）", "The school adopted a new reading platform to help students adapt to online exams.")
+        ]
+      ),
+      defFam("apply", 3, "/əˈplaɪ/", ["apply","applied","applied"],
+        [m("apply","申請；應用；適用","You can apply these reading strategies to any English exam.")],
+        [m("application","申請；應用程式","She submitted her university application before the deadline."), m("applicant","申請人","Over 200 applicants competed for the scholarship.")],
+        [m("applicable","適用的","This grammar rule is applicable to most regular verbs.")],
+        [],
+        [
+          g("apply for N（申請……）", "Several seniors decided to apply for international summer internships."),
+          g("apply A to B（將 A 應用於 B）", "Try to apply the collocations you learned today to your next essay.")
+        ]
+      ),
+      defFam("argue", 2, "/ˈɑːrɡjuː/", ["argue","argued","argued"],
+        [m("argue","爭論；主張；論證","Many experts argue that public transit deserves more funding.")],
+        [m("argument","論點；爭論","Her essay presented a clear and persuasive argument.")],
+        [m("argumentative","愛爭辯的；論說的","We practiced writing argumentative essays in English class.")],
+        [],
+        [
+          g("argue for/against N（支持／反對……）", "The editorial argued strongly for expanding free bike lanes across downtown.")
+        ]
+      ),
+      defFam("assess", 5, "/əˈses/", ["assess","assessed","assessed"],
+        [m("assess","評估；評定","Teachers assess students' reading comprehension through quizzes.")],
+        [m("assessment","評估；評量","Regular self-assessment helps you identify weak vocabulary.")],
+        [],
+        [],
+        [
+          g("assess the impact/risk of N（評估……的影響／風險）", "Planners assessed the environmental impact of the proposed bridge before voting.")
+        ]
+      ),
+      defFam("assume", 4, "/əˈsuːm/", ["assume","assumed","assumed"],
+        [m("assume","假設；認為；承擔","Never assume that a headline tells the whole story.")],
+        [m("assumption","假設；臆測","His conclusion was based on a false assumption.")],
+        [],
+        [],
+        [
+          g("assume responsibility（承擔責任）", "Tech platforms must assume responsibility for protecting user privacy.")
+        ]
+      ),
+      defFam("benefit", 3, "/ˈbenəfɪt/", ["benefit","benefited","benefited"],
+        [m("benefit","受益；使受益","High school students benefit greatly from reading English news.")],
+        [m("benefit","益處；好處","Regular exercise brings both physical and mental benefits.")],
+        [m("beneficial","有益的","Extensive reading is highly beneficial to writing skills.")],
+        [m("beneficially","有益地","The new park affected the neighborhood beneficially.")],
+        [
+          g("benefit from N（從……受益）", "Visual learners benefit greatly from studying charts and annotated handouts."),
+          g("be beneficial to N（對……有益）", "Getting eight hours of sleep is beneficial to long-term memory.")
+        ]
+      ),
+      defFam("combine", 3, "/kəmˈbaɪn/", ["combine","combined","combined"],
+        [m("combine","結合；合併","The app combines local OCR with instant dictionary lookup.")],
+        [m("combination","結合；組合","Success requires a combination of curiosity and discipline.")],
+        [m("combined","結合的；聯合的","The combined efforts of volunteers cleaned the entire beach.")],
+        [],
+        [
+          g("combine A with B（將 A 與 B 結合）", "Good learners combine extensive reading with targeted vocabulary review.")
+        ]
+      ),
+      defFam("communicate", 3, "/kəˈmjuːnəkeɪt/", ["communicate","communicated","communicated"],
+        [m("communicate","溝通；傳達","Maps communicate geographic information without long paragraphs.")],
+        [m("communication","溝通；通訊","Clear communication is the foundation of teamwork.")],
+        [m("communicative","善於溝通的；交際的","The teacher uses communicative activities in English class.")],
+        [],
+        [
+          g("communicate with sb.（與某人溝通）", "Messaging apps let families communicate with relatives across time zones.")
+        ]
+      ),
+      defFam("compete", 3, "/kəmˈpiːt/", ["compete","competed","competed"],
+        [m("compete","競爭；比賽","Athletes from 40 countries will compete in the tournament.")],
+        [m("competition","競爭；比賽","She won first prize in the national speech competition."), m("competitor","競爭者","Each competitor had five minutes to present.")],
+        [m("competitive","具競爭力的；好勝的","Reading widely gives you a competitive edge in exams.")],
+        [m("competitively","具競爭力地","The company priced its electric bikes competitively.")],
+        [
+          g("compete with/against sb. for N（為……與某人競爭）", "Startups now compete against tech giants for the best AI engineers.")
+        ]
+      ),
+      defFam("conclude", 4, "/kənˈkluːd/", ["conclude","concluded","concluded"],
+        [m("conclude","下結論；結束","The report concluded that green transit lowers urban noise.")],
+        [m("conclusion","結論；結尾","In conclusion, daily reading is the best way to grow vocabulary.")],
+        [m("conclusive","決定性的；確鑿的","Scientists need conclusive evidence before announcing a cure.")],
+        [m("conclusively","確鑿地","The experiment proved the theory conclusively.")],
+        [
+          g("draw / reach a conclusion（得出結論）", "Gather enough evidence from the text before you draw a conclusion.")
+        ]
+      ),
+      defFam("confirm", 4, "/kənˈfɜːrm/", ["confirm","confirmed","confirmed"],
+        [m("confirm","證實；確認","Further tests confirmed the accuracy of the satellite map.")],
+        [m("confirmation","確認；證實","We received email confirmation of our museum tickets.")],
+        [m("confirmed","已確認的","There are three confirmed speakers for the seminar.")],
+        [],
+        [
+          g("confirm a theory / report（證實理論／報導）", "Independent lab results confirmed the researcher's original theory.")
+        ]
+      ),
+      defFam("connect", 2, "/kəˈnekt/", ["connect","connected","connected"],
+        [m("connect","連接；聯繫","A new railway will connect the airport to downtown.")],
+        [m("connection","連結；關聯","There is a strong connection between diet and energy levels.")],
+        [m("connected","相關聯的；連接的","All devices are connected to the school Wi-Fi.")],
+        [],
+        [
+          g("be connected to/with N（與……有關聯）", "Poor indoor ventilation is often connected with afternoon fatigue.")
+        ]
+      ),
+      defFam("construct", 4, "/kənˈstrʌkt/", ["construct","constructed","constructed"],
+        [m("construct","建造；建構","Engineers constructed a solar-powered bridge across the river.")],
+        [m("construction","建造；建築物","The new library is currently under construction.")],
+        [m("constructive","建設性的","Thank you for your constructive feedback on my essay.")],
+        [m("constructively","具建設性地","Let's discuss the problem calmly and constructively.")],
+        [
+          g("under construction（施工中）", "The east wing of the science museum will remain under construction until May.")
+        ]
+      ),
+      defFam("contribute", 4, "/kənˈtrɪbjuːt/", ["contribute","contributed","contributed"],
+        [m("contribute","貢獻；促成；投稿","Vehicle exhaust contributes significantly to urban air pollution.")],
+        [m("contribution","貢獻；捐獻","Dr. Lin made a major contribution to urban geography."), m("contributor","貢獻者；撰稿人","She is a regular contributor to the school newspaper.")],
+        [],
+        [],
+        [
+          g("contribute to N / V-ing（促成／有助於……，to 為介系詞！）", "Reading English magazines every day contributes to improving your writing style.")
+        ]
+      ),
+      defFam("define", 4, "/dɪˈfaɪn/", ["define","defined","defined"],
+        [m("define","定義；界定","How do urban planners define a truly sustainable city?")],
+        [m("definition","定義；清晰度","Check the English definition to understand subtle nuances.")],
+        [m("definite","明確的；肯定的","We need a definite answer before Friday.")],
+        [m("definitely","肯定地；絕對地","This article is definitely worth reading twice.")],
+        [
+          g("define A as B（將 A 定義為 B）", "Geographers define a map as a visual model of real-world space.")
+        ]
+      ),
+      defFam("demonstrate", 4, "/ˈdemənstreɪt/", ["demonstrate","demonstrated","demonstrated"],
+        [m("demonstrate","證明；示範；展現","Studies demonstrate that green spaces boost mental health.")],
+        [m("demonstration","示範；證明；遊行","The teacher gave a live demonstration of the OCR tool.")],
+        [m("demonstrative","說明性的；流露感情的","Clear charts serve a demonstrative purpose in reports.")],
+        [],
+        [
+          g("demonstrate a positive impact（展現正面影響）", "The pilot program demonstrated a positive impact on student reading motivation.")
+        ]
+      ),
+      defFam("describe", 2, "/dɪˈskraɪb/", ["describe","described","described"],
+        [m("describe","描述；形容","Use vivid adjectives to describe the scenery in your story.")],
+        [m("description","描述；說明","The legend gives a brief description of each map symbol.")],
+        [m("descriptive","描述性的","Her descriptive writing made the city come alive.")],
+        [],
+        [
+          g("describe A as B（將 A 描述為 B）", "Users described the sudden platform outage as deeply frustrating.")
+        ]
+      ),
+      defFam("distribute", 4, "/dɪˈstrɪbjuːt/", ["distribute","distributed","distributed"],
+        [m("distribute","分配；分發；分布","Volunteers distributed maps to all visitors at the station.")],
+        [m("distribution","分布；分配","The map shows the distribution of parks across the city."), m("distributor","經銷商","The distributor supplies textbooks to local schools.")],
+        [],
+        [],
+        [
+          g("distribute A among/to B（把 A 分配給 B）", "The teacher distributed PDF vocabulary handouts to all students before class.")
+        ]
+      ),
+      defFam("educate", 3, "/ˈedʒukeɪt/", ["educate","educated","educated"],
+        [m("educate","教育；教導","Documentaries educate the public about ocean conservation.")],
+        [m("education","教育","Quality education empowers young people to shape the future."), m("educator","教育家","Dedicated educators constantly seek better teaching tools.")],
+        [m("educational","具教育意義的","Watching TED talks is both entertaining and educational."), m("educated","受過良好教育的","An educated reader questions unreliable claims.")],
+        [],
+        [
+          g("higher education（高等教育）", "Strong academic reading skills prepare teenagers for higher education.")
+        ]
+      ),
+      defFam("emerge", 4, "/ɪˈmɜːrdʒ/", ["emerge","emerged","emerged"],
+        [m("emerge","出現；浮現","New patterns began to emerge as we plotted more data.")],
+        [m("emergence","出現；興起","The emergence of smartphones changed how students read."), m("emergency","緊急情況","Call this number only in case of an emergency.")],
+        [m("emerging","新興的","Solar storage is a rapidly emerging technology.")],
+        [],
+        [
+          g("emerge from N（從……浮現）", "Clear trends often emerge from long-term climate records.")
+        ]
+      ),
+      defFam("emphasize", 4, "/ˈemfəsaɪz/", ["emphasize","emphasized","emphasized"],
+        [m("emphasize","強調；重視","The teacher emphasized the importance of reading whole sentences.")],
+        [m("emphasis","強調；重點","The course places strong emphasis on practical vocabulary.")],
+        [m("emphatic","強調的；堅決的","She gave an emphatic nod of agreement.")],
+        [m("emphatically","強調地；堅決地","He emphatically denied the rumor.")],
+        [
+          g("put/place emphasis on N（強調……）", "Modern language tests place great emphasis on reading comprehension.")
+        ]
+      ),
+      defFam("encourage", 2, "/ɪnˈkɜːrɪdʒ/", ["encourage","encouraged","encouraged"],
+        [m("encourage","鼓勵；促進","Safe bike lanes encourage residents to cycle to work.")],
+        [m("encouragement","鼓勵；激勵","A few words of encouragement can boost a student's confidence.")],
+        [m("encouraging","令人鼓舞的","The latest air quality figures are very encouraging.")],
+        [m("encouragingly","令人鼓舞地","The teacher smiled encouragingly at the nervous speaker.")],
+        [
+          g("encourage sb. to V（鼓勵某人做某事）", "Our English teacher encourages us to read real news articles on our tablets.")
+        ]
+      ),
+      defFam("enhance", 5, "/ɪnˈhæns/", ["enhance","enhanced","enhanced"],
+        [m("enhance","提升；增強；改善","Urban parks enhance the quality of life for all residents.")],
+        [m("enhancement","提升；增進","The software update brought a major speed enhancement.")],
+        [m("enhanced","增強的；提升的","The new version features enhanced text recognition.")],
+        [],
+        [
+          g("enhance quality of life（提升生活品質）", "Quiet green walkways significantly enhance quality of life in dense cities.")
+        ]
+      ),
+      defFam("ensure", 4, "/ɪnˈʃʊr/", ["ensure","ensured","ensured"],
+        [m("ensure","確保；保證","Double-check your sources to ensure accuracy.")],
+        [],
+        [],
+        [],
+        [
+          g("ensure that + 子句（確保……）", "Backup servers ensure that essential online services stay available.")
+        ]
+      ),
+      defFam("estimate", 4, "/ˈestəmeɪt/", ["estimate","estimated","estimated"],
+        [m("estimate","估計；估算","Planners estimate that the new metro will serve 50,000 riders daily.")],
+        [m("estimate","估計值；估價","According to a rough estimate, the trip takes two hours."), m("estimation","估計；評價","In my estimation, this is the clearest textbook available.")],
+        [m("estimated","估計的","The estimated cost of the bridge is ten million dollars.")],
+        [],
+        [
+          g("It is estimated that...（據估計……）", "It is estimated that millions of users were affected by the morning outage.")
+        ]
+      ),
+      defFam("evaluate", 5, "/ɪˈvæljueɪt/", ["evaluate","evaluated","evaluated"],
+        [m("evaluate","評估；評價","Readers should evaluate the reliability of online articles.")],
+        [m("evaluation","評估；評價","The committee completed its annual evaluation of the program.")],
+        [m("evaluative","評估性的","Students wrote an evaluative essay on renewable energy.")],
+        [],
+        [
+          g("evaluate the effectiveness of N（評估……的成效）", "Schools evaluate the effectiveness of digital tools through student feedback.")
+        ]
+      ),
+      defFam("evolve", 4, "/ɪˈvɑːlv/", ["evolve","evolved","evolved"],
+        [m("evolve","演化；逐漸發展","Cities evolve constantly to meet the needs of their citizens.")],
+        [m("evolution","演化；演變","The evolution of digital maps transformed daily navigation.")],
+        [m("evolutionary","演化的；漸進的","Biologists study evolutionary changes over millions of years.")],
+        [],
+        [
+          g("evolve from A into B（從 A 演化為 B）", "The simple note app evolved from a class tool into a complete study platform.")
+        ]
+      ),
+      defFam("examine", 3, "/ɪɡˈzæmɪn/", ["examine","examined","examined"],
+        [m("examine","檢查；檢視；審視","Let's examine the relationship between temperature and coffee sales.")],
+        [m("examination","檢查；考試","A closer examination of the chart revealed a hidden trend."), m("examiner","主考官","The examiner asked two follow-up questions.")],
+        [],
+        [],
+        [
+          g("under examination（正在檢視中）", "The cause of the system failure is still under examination by engineers.")
+        ]
+      ),
+      defFam("expand", 4, "/ɪkˈspænd/", ["expand","expanded","expanded"],
+        [m("expand","擴張；擴大；拓展","Reading English news every day will rapidly expand your vocabulary.")],
+        [m("expansion","擴張；擴展","The expansion of the subway network eased road congestion.")],
+        [m("expansive","廣闊的；健談的","The balcony offers an expansive view of the mountains.")],
+        [],
+        [
+          g("expand one's horizons / vocabulary（拓展視野／單字量）", "Exploring international news helps teenagers expand their horizons and vocabulary.")
+        ]
+      ),
+      defFam("explain", 2, "/ɪkˈspleɪn/", ["explain","explained","explained"],
+        [m("explain","解釋；說明","Dr. Lin explained how digital symbols represent spatial data.")],
+        [m("explanation","解釋；說明","The legend provides a clear explanation of the map colors.")],
+        [m("explanatory","解釋性的；說明的","Read the explanatory notes at the bottom of the page.")],
+        [],
+        [
+          g("explain sth. to sb.（向某人解釋某事，不可說 explain sb. sth.）", "Could you explain this grammar pattern to me with an example sentence?")
+        ]
+      ),
+      defFam("express", 2, "/ɪkˈspres/", ["express","expressed","expressed"],
+        [m("express","表達；表示","A rich vocabulary helps you express complex thoughts precisely.")],
+        [m("expression","表達；表情；片語","Learn useful idiomatic expressions from real articles.")],
+        [m("expressive","富於表情的；有表現力的","She gave an expressive reading of the poem.")],
+        [m("expressively","有表現力地","The violinist played the slow passage very expressively.")],
+        [
+          g("express oneself（表達自我）", "Reading widely makes it easier to express yourself clearly in English.")
+        ]
+      ),
+      defFam("generate", 4, "/ˈdʒenəreɪt/", ["generate","generated","generated"],
+        [m("generate","產生；引起；發電","Wind turbines generate clean power along the coast.")],
+        [m("generation","世代；產生","Younger generations care deeply about climate sustainability."), m("generator","發電機","The hospital switched to a backup generator during the blackout.")],
+        [m("generative","生成的；具生產力的","Generative tools can assist teachers in preparing exercises.")],
+        [],
+        [
+          g("generate electricity / interest（發電／引起興趣）", "The viral science video generated huge interest in marine biology.")
+        ]
+      ),
+      defFam("illustrate", 4, "/ˈɪləstreɪt/", ["illustrate","illustrated","illustrated"],
+        [m("illustrate","舉例說明；配插圖","The scatter plot illustrates the correlation between the two variables.")],
+        [m("illustration","插圖；例證","The textbook includes a clear illustration of Pulau Ubin."), m("illustrator","插畫家","The illustrator drew maps for the children's book.")],
+        [m("illustrative","說明性的；例證的","Here is an illustrative example of how the rule works.")],
+        [],
+        [
+          g("illustrate a point（闡明論點）", "The author used a real news case to illustrate his main point.")
+        ]
+      ),
+      defFam("improve", 3, "/ɪmˈpruːv/", ["improve","improved","improved"],
+        [m("improve","改善；進步","Green transit helps improve air quality in crowded cities.")],
+        [m("improvement","改善；進步","There is always room for improvement in our writing.")],
+        [m("improved","改良的；進步的","The improved OCR engine handles thin textbook fonts better.")],
+        [],
+        [
+          g("room for improvement（進步空間）", "Your draft is well-organized, though there is still room for improvement in word choice.")
+        ]
+      ),
+      defFam("include", 2, "/ɪnˈkluːd/", ["include","included","included"],
+        [m("include","包含；包括","A good map should include a title, scale, and legend.")],
+        [m("inclusion","包含；包容","The inclusion of example sentences makes the handout more useful.")],
+        [m("inclusive","包容的；包含在內的","We aim to build an inclusive learning environment.")],
+        [],
+        [
+          g("including + N（介系詞：包含……）", "Several major apps, including Instagram and WhatsApp, went down briefly.")
+        ]
+      ),
+      defFam("increase", 3, "/ɪnˈkriːs/", ["increase","increased","increased"],
+        [m("increase","增加；提高","The number of iced coffees sold increases with higher temperatures.")],
+        [m("increase","增加；增長","There has been a steady increase in bike commuters.")],
+        [m("increasing","日益增加的","Cities face increasing pressure from climate change.")],
+        [m("increasingly","越來越；日益地","Students are increasingly reading English articles on tablets.")],
+        [
+          g("on the increase（正在增加中）", "Remote work and digital learning are steadily on the increase worldwide.")
+        ]
+      ),
+      defFam("influence", 3, "/ˈɪnfluəns/", ["influence","influenced","influenced"],
+        [m("influence","影響","Urban design strongly influences how people travel each day.")],
+        [m("influence","影響；影響力","Her mentor had a lasting influence on her career choice.")],
+        [m("influential","有影響力的","It was one of the most influential environmental reports of the decade.")],
+        [],
+        [
+          g("have an influence on N（對……有影響）", "Daily reading habits have a profound influence on vocabulary growth.")
+        ]
+      ),
+      defFam("innovate", 5, "/ˈɪnəveɪt/", ["innovate","innovated","innovated"],
+        [m("innovate","創新；革新","Tech companies must constantly innovate to stay relevant.")],
+        [m("innovation","創新；革新","Technological innovation is driving the shift to clean energy."), m("innovator","創新者","She is recognized as a leading innovator in green architecture.")],
+        [m("innovative","創新的","Vertical gardens are an innovative way to cool tall buildings.")],
+        [m("innovatively","創新地","Planners are thinking innovatively about public spaces.")],
+        [
+          g("technological innovation（科技創新）", "Technological innovation allows students to study authentic news on any tablet.")
+        ]
+      ),
+      defFam("interact", 4, "/ˌɪntərˈækt/", ["interact","interacted","interacted"],
+        [m("interact","互動；互相影響","Students interact with the text by tapping unfamiliar words.")],
+        [m("interaction","互動；交互作用","Classroom interaction makes language learning more engaging.")],
+        [m("interactive","互動式的","The website provides an interactive map of global temperatures.")],
+        [m("interactively","互動地","Users can explore the data interactively on their phones.")],
+        [
+          g("interact with N（與……互動）", "Actively interacting with authentic texts helps new words stick in memory.")
+        ]
+      ),
+      defFam("involve", 3, "/ɪnˈvɑːlv/", ["involve","involved","involved"],
+        [m("involve","包含；涉及；使參與","Urban planning involves balancing growth with conservation.")],
+        [m("involvement","參與；捲入","Community involvement is key to successful recycling programs.")],
+        [m("involved","參與其中的；複雜的","Many students are actively involved in environmental clubs.")],
+        [],
+        [
+          g("be involved in N（參與／捲入……）", "Over fifty students were involved in organizing the school science fair."),
+          g("involve V-ing（包含做某事）", "Effective reading involves guessing meaning from context before checking a dictionary.")
+        ]
+      ),
+      defFam("maintain", 3, "/meɪnˈteɪn/", ["maintain","maintained","maintained"],
+        [m("maintain","維持；保養；主張","Cities must maintain affordable housing while growing rapidly.")],
+        [m("maintenance","維護；保養","Regular maintenance keeps the subway system safe and punctual.")],
+        [],
+        [],
+        [
+          g("maintain a balance（維持平衡）", "High schoolers need to maintain a healthy balance between study and rest.")
+        ]
+      ),
+      defFam("manage", 2, "/ˈmænɪdʒ/", ["manage","managed","managed"],
+        [m("manage","管理；設法做到","She managed to read three English articles every week.")],
+        [m("management","管理；經營","Effective time management reduces exam stress."), m("manager","經理；管理者","The project manager coordinated the entire team.")],
+        [m("manageable","可管理的；易處理的","Break long passages into manageable sentences.")],
+        [],
+        [
+          g("manage to V（設法成功做到某事）", "Engineers managed to restore all messaging services within four hours.")
+        ]
+      ),
+      defFam("organize", 3, "/ˈɔːrɡənaɪz/", ["organize","organized","organized"],
+        [m("organize","組織；整理","Organize your saved words into a printable PDF handout.")],
+        [m("organization","組織；機構；整理","The World Health Organization published new air guidelines."), m("organizer","主辦者；收納工具","The event organizer thanked all the student volunteers.")],
+        [m("organized","有條理的；有組織的","Keeping organized notes saves hours before final exams.")],
+        [],
+        [
+          g("well-organized（條理分明的）", "A well-organized PDF handout makes reviewing on an iPad effortless.")
+        ]
+      ),
+      defFam("participate", 4, "/pɑːrˈtɪsɪpeɪt/", ["participate","participated","participated"],
+        [m("participate","參與；參加","Citizens who participate in recycling build stronger awareness.")],
+        [m("participation","參與；參加","Active participation in class improves speaking fluency."), m("participant","參與者","Every participant received a certificate at the end.")],
+        [],
+        [],
+        [
+          g("participate in N（參與……，= take part in）", "Students are invited to participate in the weekly English news reading club.")
+        ]
+      ),
+      defFam("perceive", 5, "/pərˈsiːv/", ["perceive","perceived","perceived"],
+        [m("perceive","察覺；看待；理解","How do commuters perceive the safety of night buses?")],
+        [m("perception","認知；看法；知覺","Public perception of electric cars has shifted rapidly.")],
+        [m("perceptive","敏銳的；有洞察力的","She made a very perceptive comment about the author's tone.")],
+        [],
+        [
+          g("perceive A as B（將 A 視為 B）", "Many learners perceive English news as difficult until they break it sentence by sentence.")
+        ]
+      ),
+      defFam("perform", 3, "/pərˈfɔːrm/", ["perform","performed","performed"],
+        [m("perform","執行；表現；表演","Well-rested students generally perform better on reading tests.")],
+        [m("performance","表現；效能；演出","The new battery improved the car's winter performance."), m("performer","表演者","The street performer attracted a cheerful crowd.")],
+        [],
+        [],
+        [
+          g("perform a task / experiment（執行任務／實驗）", "The local OCR engine can perform the entire text scan without internet access.")
+        ]
+      ),
+      defFam("prevent", 3, "/prɪˈvent/", ["prevent","prevented","prevented"],
+        [m("prevent","預防；阻止","Green roofs help prevent urban flooding during heavy rain.")],
+        [m("prevention","預防；防止","Disease prevention is far more effective than late treatment.")],
+        [m("preventive","預防性的","Regular checkups are an important part of preventive care.")],
+        [],
+        [
+          g("prevent sb./sth. from V-ing（阻止……做某事）", "Hiding translations by default prevents students from relying too heavily on Chinese.")
+        ]
+      ),
+      defFam("process", 3, "/ˈprɑːses/", ["process","processed","processed"],
+        [m("process","處理；加工","Your browser can process textbook photos locally without uploading.")],
+        [m("process","過程；流程","Learning a language is a gradual process that rewards patience."), m("processor","處理器","Modern phone processors handle image recognition smoothly.")],
+        [m("processed","加工過的；處理過的","Analyzing processed data reveals clear trends.")],
+        [],
+        [
+          g("in the process of V-ing（在……過程中）", "The city is in the process of upgrading its entire public bus fleet to electric models.")
+        ]
+      ),
+      defFam("recognize", 3, "/ˈrekəɡnaɪz/", ["recognize","recognized","recognized"],
+        [m("recognize","辨認出；認可","The OCR engine can recognize both regular and bold fonts.")],
+        [m("recognition","辨識；認可","Speech recognition technology has advanced rapidly.")],
+        [m("recognizable","可辨認的","The island has a recognizable shape on the satellite map.")],
+        [],
+        [
+          g("be recognized as N（被公認為……）", "Extensive reading is widely recognized as the fastest way to grow vocabulary."),
+          g("英式拼法：recognise / recognisable", "British newspapers often spell 'recognize' as 'recognise' in their articles.")
+        ]
+      ),
+      defFam("relate", 3, "/rɪˈleɪt/", ["relate","related","related"],
+        [m("relate","使關聯；敘述","Can you relate this news article to what we learned in geography?")],
+        [m("relation","關係；關聯","The chart explores the relation between rainfall and crop yield."), m("relationship","關係；關聯","A scatter plot shows the relationship between two variables."), m("relative","親戚","We visited our relatives in Tainan during the holiday.")],
+        [m("related","相關的","Traffic congestion and air pollution are closely related."), m("relative","相對的","A map scale helps readers judge relative size and distance.")],
+        [m("relatively","相對地","Taipei's metro system is relatively affordable and punctual.")],
+        [
+          g("be related to N（與……相關）", "The outage was related to a technical issue inside an internal system."),
+          g("be relative to N（與……相對；視……而定）", "Success in reading is relative to the time you invest every single day.")
+        ]
+      ),
+      defFam("release", 3, "/rɪˈliːs/", ["release","released","released"],
+        [m("release","發布；釋放","On Oct. 15, 2026, urban researchers released a comprehensive report.")],
+        [m("release","發布；釋放","The release of greenhouse gases accelerates global warming.")],
+        [],
+        [],
+        [
+          g("release a report / statement（發布報告／聲明）", "The company released an official statement explaining how the bug was fixed.")
+        ]
+      ),
+      defFam("research", 3, "/rɪˈsɜːrtʃ/", ["research","researched","researched"],
+        [m("research","研究；調查","Students researched renewable energy projects around the world.")],
+        [m("research","研究（不可數名詞）","Extensive research confirms the benefits of daily reading."), m("researcher","研究員","Urban researchers collected traffic data for six months.")],
+        [],
+        [],
+        [
+          g("do/conduct research on N（針對……進行研究，research 不可數！）", "University teams are conducting research on how green roofs cool dense neighborhoods.")
+        ]
+      ),
+      defFam("present", 2, "/prɪˈzent/", ["present","presented","presented"],
+        [m("present","呈現；提出；頒發","Digital symbols are used to present real-world spatial data.")],
+        [m("presentation","簡報；呈現","She gave an engaging presentation on sustainable cities."), m("present","現在；禮物","Focus on the present moment while studying.")],
+        [m("present","目前的；出席的","All team members were present at the morning meeting.")],
+        [m("presently","目前；不久","The library is presently undergoing renovation.")],
+        [
+          g("動詞重音在後 /prɪˈzent/，名詞／形容詞重音在前 /ˈprezənt/", "She will preSENT her findings to everyone PREsent in the classroom.")
+        ]
+      ),
+      defFam("collect", 2, "/kəˈlekt/", ["collect","collected","collected"],
+        [m("collect","收集；蒐集","The legend may show the date when the data were collected.")],
+        [m("collection","收集；收藏品","The museum owns a rare collection of antique maps."), m("collector","收藏家","He is an avid collector of vintage postcards.")],
+        [m("collective","集體的；共同的","Solving climate change requires collective action.")],
+        [m("collectively","共同地；集體地","The data were collectively analyzed by three universities.")],
+        [
+          g("collect data（蒐集資料）", "Weather stations collect data on wind speed and rainfall every ten minutes.")
+        ]
+      ),
+      defFam("align", 5, "/əˈlaɪn/", ["align","aligned","aligned"],
+        [m("align","對齊；使一致","Map orientation is usually aligned with the North arrow.")],
+        [m("alignment","對齊；結盟","Check the alignment of the text before printing.")],
+        [m("aligned","對齊的；一致的","Our goals are closely aligned with the school's mission.")],
+        [],
+        [
+          g("be aligned with N（與……對齊／一致）", "The new curriculum is closely aligned with real-world communication skills.")
+        ]
+      ),
+      defFam("contain", 3, "/kənˈteɪn/", ["contain","contained","contained"],
+        [m("contain","包含；容納；克制","Legends may contain additional details about data sources.")],
+        [m("container","容器；貨櫃","Bring a reusable container when buying takeout."), m("content","內容；目錄","The title gives a quick clue about the map's content.")],
+        [],
+        [],
+        [
+          g("contain oneself（克制自己）", "She could barely contain herself when she saw her improved English test score.")
+        ]
+      ),
+      defFam("essential", 4, "/ɪˈsenʃəl/", null,
+        [],
+        [m("essence","本質；精髓","In essence, a map simplifies a complex world into clear symbols.")],
+        [m("essential","必要的；本質的","Maps consist of essential elements such as title, scale, and legend.")],
+        [m("essentially","本質上；基本上","Most map symbols are essentially variations of dots and lines.")],
+        [
+          g("be essential to/for N（對……不可或缺）", "Consistent exposure to real articles is essential for building reading speed."),
+          g("It is essential that S (should) V（……是必要的）", "It is essential that every student review their saved vocabulary each week.")
+        ]
+      ),
+      defFam("typical", 3, "/ˈtɪpɪkəl/", null,
+        [],
+        [m("type","類型；典型","What type of chart best displays this survey?")],
+        [m("typical","典型的；常見的","Heavy afternoon rain is typical of Taipei summers.")],
+        [m("typically","通常；典型地","Dots are typically used to represent discrete locations.")],
+        [
+          g("be typical of N（是……的典型特徵）", "Clear headlines and concise opening paragraphs are typical of BBC news reports.")
+        ]
+      ),
+      defFam("common", 2, "/ˈkɑːmən/", null,
+        [],
+        [m("commonality","共同點","The two languages share a surprising commonality.")],
+        [m("common","常見的；共同的","It is common to find all three symbols on a single map."), m("uncommon","不常見的","Snow is uncommon in low-lying areas of Taiwan.")],
+        [m("commonly","通常；普遍地","This abbreviation is commonly used in news headlines.")],
+        [
+          g("It is common to V（做某事很常見）", "It is common to encounter unfamiliar words when reading international news."),
+          g("have sth. in common（有共同點）", "The two sustainable cities have efficient rail networks in common.")
+        ]
+      ),
+      defFam("possible", 2, "/ˈpɑːsəbəl/", null,
+        [],
+        [m("possibility","可能性","Scientists are studying the possibility of floating solar farms.")],
+        [m("possible","可能的","Clear symbols make it possible for readers to understand maps quickly."), m("impossible","不可能的","It is impossible to finish without a solid plan.")],
+        [m("possibly","可能地；或許","Could you possibly share the article link with the class?")],
+        [
+          g("make it possible for sb. to V（使某人有可能做某事）", "Mobile tablets make it possible for students to read English news anywhere.")
+        ]
+      ),
+      defFam("comprehensive", 5, "/ˌkɑːmprɪˈhensɪv/", ["comprehend","comprehended","comprehended"],
+        [m("comprehend","理解；領會","Reading in context helps students comprehend difficult passages.")],
+        [m("comprehension","理解力","Daily news reading dramatically boosts reading comprehension.")],
+        [m("comprehensive","全面的；詳盡的","Urban researchers released a comprehensive report on Oct. 15.")],
+        [m("comprehensively","全面地；詳盡地","The guide covers every grammar point comprehensively.")],
+        [
+          g("reading comprehension（閱讀理解）", "Analyzing sentence structure strengthens both reading comprehension and speed.")
+        ]
+      ),
+      defFam("afford", 3, "/əˈfɔːrd/", ["afford","afforded","afforded"],
+        [m("afford","負擔得起","Many young families cannot afford apartments in the city center.")],
+        [m("affordability","可負擔性","Housing affordability is a major issue in global capitals.")],
+        [m("affordable","負擔得起的；平價的","Cities must maintain affordable access to housing and transit.")],
+        [m("affordably","以實惠的價格","The café serves healthy meals affordably to students.")],
+        [
+          g("can afford to V（負擔得起做某事）", "No modern city can afford to ignore the rising threat of extreme heat.")
+        ]
+      ),
+      defFam("congest", 5, "/kənˈdʒest/", ["congest","congested","congested"],
+        [m("congest","使擁擠；使充血","Heavy rush-hour traffic congests the main highway.")],
+        [m("congestion","擁擠；塞車","Better subway lines help ease traffic congestion.")],
+        [m("congested","擁擠的；阻塞的","Planners intend to transform congested cities into walkable spaces.")],
+        [],
+        [
+          g("traffic congestion（交通壅塞）", "Expanding bus-only lanes helped cut downtown traffic congestion by a third.")
+        ]
+      ),
+      defFam("emit", 5, "/ɪˈmɪt/", ["emit","emitted","emitted"],
+        [m("emit","排放；發出","Electric buses emit zero tailpipe pollutants.")],
+        [m("emission","排放；排放物","Public transit significantly reduces carbon emissions.")],
+        [],
+        [],
+        [
+          g("carbon emissions（碳排放）", "Switching to renewable energy is the fastest way to lower global carbon emissions.")
+        ]
+      ),
+      defFam("invest", 4, "/ɪnˈvest/", ["invest","invested","invested"],
+        [m("invest","投資；投入","Local governments invest in reliable public transit systems.")],
+        [m("investment","投資","Education is the most rewarding long-term investment."), m("investor","投資人","Green energy attracted millions from global investors.")],
+        [],
+        [],
+        [
+          g("invest in N（投資於……）", "Cities that invest in bike paths and parks enjoy cleaner air and healthier citizens.")
+        ]
+      ),
+      defFam("rapid", 3, "/ˈræpɪd/", null,
+        [],
+        [m("rapidity","迅速；急速","The rapidity of technological change surprised everyone.")],
+        [m("rapid","快速的；迅速的","Cities must adapt to rapid population growth.")],
+        [m("rapidly","快速地；迅速地","Your vocabulary will grow rapidly through daily reading.")],
+        [
+          g("rapid growth / change（快速成長／變化）", "Rapid growth in electric vehicle sales has increased demand for public chargers.")
+        ]
+      ),
+      defFam("grow", 1, "/ɡroʊ/", ["grow","grew","grown"],
+        [m("grow","成長；增長；種植","Urban populations continue to grow around the world.")],
+        [m("growth","成長；增長","Sustainable planning balances economic growth with nature.")],
+        [m("growing","日益增長的","There is a growing demand for clean public transportation.")],
+        [],
+        [
+          g("population growth（人口成長）", "Rapid population growth puts extra pressure on water and transit infrastructure.")
+        ]
+      ),
+      defFam("decide", 1, "/dɪˈsaɪd/", ["decide","decided","decided"],
+        [m("decide","決定","The council will decide on the new bike route next month.")],
+        [m("decision","決定；決心","Data helps leaders make wise decisions.")],
+        [m("decisive","果斷的；決定性的","Her decisive action prevented a major delay.")],
+        [m("decisively","果斷地；決定性地","We must act decisively to protect our environment.")],
+        [
+          g("make a decision（做決定）", "Gathering accurate facts makes it much easier to make a smart decision."),
+          g("decide to V（決定做某事）", "After reading the report, he decided to commute to school by metro.")
+        ]
+      ),
+      defFam("discover", 2, "/dɪˈskʌvər/", ["discover","discovered","discovered"],
+        [m("discover","發現；發覺","Researchers discovered a surprising pattern in the survey.")],
+        [m("discovery","發現","The discovery of penicillin saved millions of lives.")],
+        [],
+        [],
+        [
+          g("make a discovery（做出發現）", "Marine biologists made an exciting discovery deep beneath the Pacific Ocean.")
+        ]
+      ),
+      defFam("suggest", 2, "/səˈdʒest/", ["suggest","suggested","suggested"],
+        [m("suggest","建議；暗示；顯示","The data suggest a clear link between parks and happiness.")],
+        [m("suggestion","建議；提議","Thank you for your helpful suggestion.")],
+        [m("suggestive","暗示的；啟發性的","The dark clouds were suggestive of an approaching storm.")],
+        [],
+        [
+          g("suggest V-ing（建議做某事）", "I suggest exporting your saved words as a PDF to annotate on your tablet."),
+          g("suggest that S (should) V（建議……應該……）", "The teacher suggested that we read at least one short article every day.")
+        ]
+      ),
+      defFam("support", 2, "/səˈpɔːrt/", ["support","supported","supported"],
+        [m("support","支持；支撐","Most residents support expanding the city's metro lines.")],
+        [m("support","支持；支撐","Thank you for your continuous support."), m("supporter","支持者","Supporters of green transit gathered at city hall.")],
+        [m("supportive","支持的；給予鼓勵的","A supportive teacher makes learning English enjoyable.")],
+        [],
+        [
+          g("in support of N（支持……）", "Hundreds of local citizens signed the petition in support of safer crosswalks.")
+        ]
+      ),
+      defFam("survive", 3, "/sərˈvaɪv/", ["survive","survived","survived"],
+        [m("survive","存活；倖存；渡過難關","Coastal ecosystems must adapt to survive rising sea levels.")],
+        [m("survival","生存；存活","Clean water is essential for human survival."), m("survivor","倖存者","Survivors shared their stories after the earthquake.")],
+        [],
+        [],
+        [
+          g("survive + 災難（及物動詞，不加 from！）", "Old stone bridges often survive severe typhoons thanks to deep foundations.")
+        ]
+      ),
+      defFam("understand", 1, "/ˌʌndərˈstænd/", ["understand","understood","understood"],
+        [m("understand","理解；明白","A scale helps readers understand relative size and distance.")],
+        [m("understanding","理解；諒解","Reading widely deepens your understanding of the world.")],
+        [m("understandable","可理解的","It is understandable to feel nervous before an exam.")],
+        [m("understandably","可理解地","She was understandably proud of her progress.")],
+        [
+          g("gain a deeper understanding of N（更深入了解……）", "Studying word families helps you gain a deeper understanding of English texts.")
+        ]
+      ),
+      defFam("announce", 3, "/əˈnaʊns/", ["announce","announced","announced"],
+        [m("announce","宣布；公布","The mayor announced a new green transit plan on Nov. 2.")],
+        [m("announcement","公告；宣布","Please listen carefully to the morning announcement.")],
+        [],
+        [],
+        [
+          g("announce that + 子句（宣布……）", "Meta announced that Instagram and WhatsApp services had been fully restored.")
+        ]
+      ),
+      defFam("report", 2, "/rɪˈpɔːrt/", ["report","reported","reported"],
+        [m("report","報導；報告","Journalists report on global climate conferences every year.")],
+        [m("report","報告；報導","Urban researchers released a comprehensive report."), m("reporter","記者","A local reporter interviewed the city planners.")],
+        [m("reported","據報導的","There were no reported injuries after the storm.")],
+        [m("reportedly","據報導；據說","The new subway line will reportedly open in December.")],
+        [
+          g("It is reported that...（據報導……）", "It is reported that the new high-speed train will cut travel time in half.")
+        ]
+      ),
+      defFam("plan", 1, "/plæn/", ["plan","planned","planned"],
+        [m("plan","計畫；規劃","They plan to plant 10,000 trees across the district.")],
+        [m("plan","計畫；方案","The city unveiled a ten-year transportation plan."), m("planner","規劃師","Modern urban planners design walkable neighborhoods."), m("planning","規劃","Careful urban planning prevents severe congestion.")],
+        [m("planned","計畫中的","The planned park will include a community garden.")],
+        [],
+        [
+          g("plan to V（計畫做某事）", "We plan to review all saved vocabulary handouts before the midterm exam.")
+        ]
+      )
+    ];
+// ... existing code ... -->
+    function cleanJinaMarkdown(md) {
+      return String(md || "")
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+        .replace(/^#{1,6}\s+/gm, "")
+        .replace(/[*_\x60~>]/g, "")
+        .replace(/\n{2,}/g, "\n")
+        .trim();
+    }
+
+    /**
+     * 安全取得 DOM 節點文字：避免相鄰行內／區塊節點無空白黏在一起（如 reporterandPeter）
+     */
+    function getSpacedNodeText(root) {
+      const parts = [];
+      const walk = node => {
+        if (!node) return;
+        if (node.nodeType === 3) {
+          const t = node.nodeValue || "";
+          if (t) parts.push(t);
+          return;
+        }
+        if (node.nodeType !== 1) return;
+        const tag = node.tagName.toUpperCase();
+        if (["SCRIPT","STYLE","NOSCRIPT","SVG","IFRAME","BUTTON","FIGURE","FIGCAPTION","ASIDE","NAV"].includes(tag)) return;
+        if (tag === "BR") { parts.push(" "); return; }
+        const isBlock = ["P","DIV","LI","BLOCKQUOTE","H1","H2","H3","H4","SECTION","ARTICLE","TR","TD"].includes(tag);
+        if (isBlock) parts.push(" ");
+        for (const child of node.childNodes) walk(child);
+        if (isBlock) parts.push(" ");
+      };
+      walk(root);
+      return parts.join("").replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
+    }
+
+    /**
+     * 新聞贅文過濾器：清除記者署名、圖說、版權標記 (Getty Images / Reuters / AFP)、分享按鈕與時間戳
+     */
+    function cleanNewsParagraphs(rawParagraphs, articleTitle = "") {
+      const normTitle = String(articleTitle || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const agencyNames = "Getty Images|Reuters|AFP|AP Photo|Associated Press|EPA|EPA-EFE|PA Media|BBC|Bloomberg|Alamy|Shutterstock|NurPhoto|Handout|File photo";
+      const standaloneAgencyRe = new RegExp(`^(?:(?:Image|Photo|Picture|Video)\\s+(?:source|caption|credit)[:,\\s-]*)?(?:${agencyNames})(?:\\s*[/,|–-]\\s*[\\w\\s.&-]{0,40})?\\.?$`, "i");
+      const leadingAgencyRe = new RegExp(`^(?:(?:Image\\s+(?:source|caption)|Photo(?:graph)?|Credit)[:,\\s-]*)?(?:${agencyNames})\\s*[:\\-|,]?\\s+`, "i");
+      const trailingAgencyRe = new RegExp(`\\s*(?:${agencyNames})$`, "i");
+
+      const uiChromeRe = /^(?:share|save|copy link|print|email|subscribe|sign in|log in|register|watch|listen|read more|more on this story|related topics|related stories|top stories|most read|follow us|follow bbc|add as preferred on google|advertisement|sponsored|skip to content|close|view comments|comments|\d+\s+(?:sec|min|minute|hour|day|week|month)s?\s+ago|just now|live|updated\b.*|published\b.*|copyright\s*©.*)$/i;
+      const bylineRe = /^(?:by\s+)?[A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+){0,3}(?:,\s*[A-Za-z\s/-]{2,40})?(?:\s+(?:and|&)\s+[A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+){0,3}(?:,\s*[A-Za-z\s/-]{2,40})?)*(?:\s*(?:reporter|correspondent|editor|journalist|writer|producer|presenter|columnist|bureau|news|staff|live))?\.?$/i;
+      const roleWordRe = /\b(?:technology|business|political|health|science|climate|world|news|senior|chief|digital|global|uk|us|media|sports?|finance|economy)?\s*(?:reporter|correspondent|editor|journalist|writer|producer|columnist|anchor)\b/i;
+
+      const cleaned = [];
+      const seen = new Set();
+
+      for (let p of rawParagraphs) {
+        p = String(p || "").replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
+        if (!p || !/[A-Za-z]/.test(p)) continue;
+
+        // 修復萬一發生的邊界黏字（例如 reporterGetty ImagesAn -> reporter Getty Images An）
+        p = p.replace(new RegExp(`(${agencyNames})([A-Z][a-z])`, "g"), "$1 $2");
+        p = p.replace(/(reporter|correspondent|editor)(and|Getty|Reuters|AFP|AP)/gi, "$1 $2");
+
+        // 剝除句首／句尾滲入的圖片版權字樣
+        p = p.replace(leadingAgencyRe, "").replace(trailingAgencyRe, "").trim();
+        if (!p) continue;
+
+        // 過濾與標題重複的段落
+        const normP = p.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+        if (normTitle && (normP === normTitle || (normP.length > 15 && normTitle.includes(normP)))) continue;
+
+        // 過濾純版權、UI 介面按鈕、時間戳
+        if (standaloneAgencyRe.test(p)) continue;
+        if (uiChromeRe.test(p)) continue;
+        if (/^(?:Image\s+(?:source|caption)|Photograph|Photo\s+credit|Caption)\s*[,:]/i.test(p)) continue;
+        if (/^(?:Follow\s+|Sign up for\s+|Get our\s+|Subscribe to\s+|Watch:\s+|Listen:\s+)/i.test(p) && p.length < 180) continue;
+
+        // 過濾記者署名列（例如 Liv McMahon, Technology reporter and Peter Hoskins, Business reporter）
+        if (p.length < 180 && roleWordRe.test(p) && !/[.?!]$/.test(p)) continue;
+        if (p.length < 120 && /^By\s+[A-Z]/i.test(p) && !/[.?!]$/.test(p)) continue;
+        if (p.length < 140 && roleWordRe.test(p) && bylineRe.test(p)) continue;
+
+        // 過濾過短的非完整句子碎片（例如標籤、導覽字）
+        const wordCount = p.split(/\s+/).length;
+        if (wordCount <= 4 && !/[.?!]["'”’]?$/.test(p)) continue;
+
+        if (seen.has(normP)) continue;
+        seen.add(normP);
+        cleaned.push(p);
+      }
+
+      return cleaned;
+    }
+
+    /**
+     * 在 Readability 解析前安全移除新聞非內文 DOM（署名、圖說、分享、相關推薦）
+     */
+    function stripNewsNoiseFromDom(doc) {
+      const hardSelectors = [
+        "script", "style", "noscript", "iframe", "svg", "canvas", "form", "button",
+        "nav", "footer", "aside", "figure", "figcaption",
+        "[role='navigation']", "[role='complementary']", "[role='banner']", "[role='contentinfo']",
+        "[data-component='byline-block']", "[data-component='byline']",
+        "[data-component='image-block']", "[data-component='caption-block']",
+        "[data-component='media-block']", "[data-component='links-block']",
+        "[data-component='tag-list']", "[data-component='topic-list']",
+        "[data-component='share-tools']", "[data-component='timestamp-block']",
+        "[data-component='include-block']", "[data-component='advertisement-block']",
+        "[data-testid*='byline' i]", "[data-testid*='caption' i]", "[data-testid*='credit' i]",
+        "[data-testid*='share' i]", "[data-testid*='related' i]", "[data-testid*='promo' i]"
+      ];
+      doc.querySelectorAll(hardSelectors.join(",")).forEach(el => el.remove());
+
+      // 對 class 名稱符合署名／圖說／分享的短節點做安全刪除（避免誤刪包住整篇文章的外層容器）
+      const softClassRe = /\b(byline|author-bio|article-author|image-credit|img-credit|photo-credit|figcaption|caption|share-bar|social-share|related-articles|newsletter-signup|breadcrumb|timestamp|dateline|promo-box)\b/i;
+      doc.querySelectorAll("div, span, p, section, ul, header").forEach(el => {
+        const cls = String(el.className || "");
+        if (!softClassRe.test(cls)) return;
+        const pCount = el.querySelectorAll("p").length;
+        const txtLen = (el.textContent || "").trim().length;
+        if (pCount <= 1 && txtLen < 320) el.remove();
+      });
+    }
+
+    /**
+     * 從原始 HTML 精準萃取乾淨新聞標題與內文段落
+     */
+    function extractCleanArticleFromHtml(html, rawUrl, finalUrl, ReadabilityCtor) {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const base = doc.createElement("base");
+      base.href = finalUrl || rawUrl;
+      doc.head.prepend(base);
+
+      const ogTitle = doc.querySelector("meta[property='og:title']")?.getAttribute("content") || "";
+      const h1Title = doc.querySelector("article h1, main h1, h1")?.textContent?.trim() || "";
+      const docTitle = doc.title || "";
+      let extractedTitle = h1Title || ogTitle || docTitle;
+      let siteName = doc.querySelector("meta[property='og:site_name']")?.getAttribute("content") || "";
+
+      // 1. BBC News 專屬精準通道：直接抓取 data-component="text-block" 內文，完全排除署名與 Getty Images
+      const bbcBlocks = Array.from(doc.querySelectorAll("[data-component='text-block'] p, [data-component='text-block'] li"));
+      if (bbcBlocks.length >= 2) {
+        const paras = cleanNewsParagraphs(bbcBlocks.map(getSpacedNodeText), extractedTitle);
+        if (paras.length >= 2) {
+          return { title: extractedTitle, siteName: siteName || "BBC News", text: paras.join("\n") };
+        }
+      }
+
+      // 2. 通用新聞通道：先清理雜訊 DOM -> Readability -> 從 parsed.content 逐段萃取
+      stripNewsNoiseFromDom(doc);
+      const parsed = new ReadabilityCtor(doc).parse();
+      if (!parsed) return null;
+
+      if (parsed.title) extractedTitle = parsed.title.trim();
+      if (parsed.siteName) siteName = parsed.siteName.trim();
+
+      let rawParagraphs = [];
+      if (parsed.content) {
+        const contentDoc = new DOMParser().parseFromString(parsed.content, "text/html");
+        contentDoc.querySelectorAll("figure, figcaption, aside, nav, footer, button, time, script, style").forEach(el => el.remove());
+        const blocks = Array.from(contentDoc.querySelectorAll("p, li, blockquote"));
+        if (blocks.length > 0) {
+          rawParagraphs = blocks.map(getSpacedNodeText);
+        }
+      }
+      if (rawParagraphs.length === 0 && parsed.textContent) {
+        rawParagraphs = parsed.textContent.split(/\n+/);
+      }
+
+      const cleanParas = cleanNewsParagraphs(rawParagraphs, extractedTitle);
+      const finalText = cleanParas.join("\n").trim();
+      if (finalText.length < 80) return null;
+      return { title: extractedTitle, siteName, text: finalText };
+    }
+
+    async function fetchNewsArticle() {
+      const errBox = document.getElementById("news-error-box");
+      errBox.classList.add("hidden");
+      const rawUrl = document.getElementById("news-url-input").value.trim();
+      let parsedUrl;
+      try { parsedUrl = new URL(rawUrl); } catch {
+        errBox.textContent = "請輸入完整且有效的英文新聞網址（需包含 https://）。";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      const btn = document.getElementById("news-fetch-btn");
+      const origHtml = btn.innerHTML;
+      btn.disabled = true; btn.textContent = "⏳ 正在萃取新聞正文...";
+
+      const workerUrl = getWorkerUrl();
+      let extractedTitle = "", extractedText = "", siteName = parsedUrl.hostname.replace(/^www\./, ""), engineUsed = "";
+
+      try {
+        if (workerUrl) {
+          try {
+            const res = await fetch(`${workerUrl}/article?url=${encodeURIComponent(rawUrl)}`);
+            const ct = res.headers.get("content-type") || "";
+            if (res.ok && ct.includes("application/json")) {
+              const data = await safeReadJson(res);
+              if (data?.html) {
+                const ReadabilityCtor = await loadReadability();
+                const cleaned = extractCleanArticleFromHtml(data.html, rawUrl, data.finalUrl || rawUrl, ReadabilityCtor);
+                if (cleaned?.text) {
+                  extractedTitle = cleaned.title || "";
+                  extractedText = cleaned.text;
+                  if (cleaned.siteName) siteName = cleaned.siteName;
+                  engineUsed = "Worker + 淨化正文";
+                }
+              }
+            }
+          } catch {}
+        }
+
+        if (!extractedText) {
+          const jinaRes = await fetch(`https://r.jina.ai/${rawUrl}`, { headers: { "Accept": "application/json" } });
+          if (!jinaRes.ok) throw new Error(`新聞抓取失敗 (HTTP ${jinaRes.status})`);
+          const jinaData = await safeReadJson(jinaRes);
+          extractedTitle = jinaData?.data?.title || jinaData?.title || siteName;
+          const jinaRaw = cleanJinaMarkdown(jinaData?.data?.content || jinaData?.content || "");
+          const jinaClean = cleanNewsParagraphs(jinaRaw.split(/\n+/), extractedTitle);
+          extractedText = (jinaClean.length ? jinaClean.join("\n") : jinaRaw).trim();
+          engineUsed = "Jina Reader";
+        }
+
+        if (!extractedText || extractedText.length < 40) throw new Error("無法萃取出有效英文正文，建議改用「貼上文字」或「拍照 OCR」。");
+
+        const banner = document.getElementById("source-meta-banner");
+        banner.classList.remove("hidden");
+        banner.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-indigo-50 text-brand">📰 ${escapeHtml(siteName)}</span>
+                <span class="px-2 py-0.5 text-[11px] font-medium rounded-full bg-slate-100 text-slate-600">引擎：${escapeHtml(engineUsed)}</span>
+              </div>
+              <p class="text-xs text-slate-500 truncate">${escapeHtml(rawUrl)}</p>
+            </div>
+            <a href="${escapeHtml(rawUrl)}" target="_blank" rel="noopener" class="px-3 py-1.5 text-xs font-semibold text-brand bg-brand-light hover:bg-indigo-100 rounded-xl shrink-0 transition">↗ 原文網頁</a>
+          </div>
+        `;
+        analyzeAndRenderArticle(extractedTitle || siteName, `新聞 · ${siteName}`, extractedText, true);
+        showToast(`✓ 已透過 ${engineUsed} 萃取乾淨正文`);
+      } catch (err) {
+        errBox.textContent = `❌ ${err.message}`;
+        errBox.classList.remove("hidden");
+      } finally {
+        btn.disabled = false; btn.innerHTML = origHtml;
+      }
+    }
+// ... existing code ... -->
+    function renderWordCard(data) {
+      state.currentCard = data;
+      const normalizedGrammar = (data.grammar || []).map(normalizeGrammarItem).filter(Boolean);
+      data.grammar = normalizedGrammar;
+
+      const saved = state.savedWords[data.key];
+      if (saved?.selectedGrammar) {
+        // 相容舊版純字串紀錄並自動從內建字典補齊例句
+        const lookupEx = new Map(normalizedGrammar.map(item => [item.pattern, item.ex]));
+        data.selectedGrammar = saved.selectedGrammar
+          .map(normalizeGrammarItem)
+          .filter(Boolean)
+          .map(item => ({ pattern: item.pattern, ex: item.ex || lookupEx.get(item.pattern) || "" }));
+      } else if (!data.selectedGrammar) {
+        data.selectedGrammar = normalizedGrammar.map(item => ({ ...item }));
+      } else {
+        data.selectedGrammar = data.selectedGrammar.map(normalizeGrammarItem).filter(Boolean);
+      }
+
+      document.getElementById("card-surface-title").textContent = data.surface;
+// ... existing code ... -->
+      // 文法重點（比照詞類家族附上例句與單句中譯切換）
+      const gList = document.getElementById("card-grammar-list");
+      gList.innerHTML = "";
+      if (data.grammar?.length) {
+        document.getElementById("card-grammar-box").classList.remove("hidden");
+        const selectedPatterns = new Set((data.selectedGrammar || data.grammar).map(x => x.pattern));
+
+        data.grammar.forEach(gItem => {
+          const checked = selectedPatterns.has(gItem.pattern);
+          const li = document.createElement("li");
+          li.className = "bg-slate-50 px-3 py-2.5 rounded-xl border border-slate-200/70 space-y-1.5";
+          li.innerHTML = `
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input type="checkbox" class="grammar-chk accent-brand mt-0.5 w-4 h-4 rounded shrink-0" ${checked ? "checked" : ""} />
+              <span class="text-xs sm:text-sm font-semibold text-slate-800 leading-snug">${escapeHtml(gItem.pattern)}</span>
+            </label>
+            ${gItem.ex ? `
+              <div class="pl-6 text-xs text-slate-600 leading-relaxed flex items-start justify-between gap-2">
+                <span class="italic">Ex: ${escapeHtml(gItem.ex)}</span>
+                <button type="button" class="g-ex-zh-btn shrink-0 px-2 py-0.5 rounded-full bg-white border border-slate-200 hover:bg-indigo-50 text-[10px] font-medium text-slate-500 hover:text-brand transition">譯</button>
+              </div>
+              <div class="g-ex-zh-box hidden ml-6 text-xs text-slate-600 bg-white rounded-lg px-2.5 py-1.5 border border-slate-100"></div>
+            ` : ""}
+          `;
+          li.querySelector(".grammar-chk").addEventListener("change", e => {
+            if (!state.currentCard) return;
+            const cur = (state.currentCard.selectedGrammar || []).map(normalizeGrammarItem).filter(Boolean);
+            const nextList = e.target.checked
+              ? (cur.some(x => x.pattern === gItem.pattern) ? cur : [...cur, { ...gItem }])
+              : cur.filter(x => x.pattern !== gItem.pattern);
+            state.currentCard.selectedGrammar = nextList;
+            if (state.savedWords[state.currentCard.key]) {
+              state.savedWords[state.currentCard.key].selectedGrammar = nextList.map(x => ({ ...x }));
+              persistSavedWords();
+            }
+          });
+          const gExBtn = li.querySelector(".g-ex-zh-btn");
+          const gExBox = li.querySelector(".g-ex-zh-box");
+          if (gExBtn && gExBox) {
+            gExBtn.addEventListener("click", async () => {
+              if (!gExBox.classList.contains("hidden")) { gExBox.classList.add("hidden"); return; }
+              gExBox.classList.remove("hidden");
+              gExBox.textContent = "翻譯中...";
+              try { gExBox.textContent = await translateToZh(gItem.ex); } catch { gExBox.textContent = "暫時無法翻譯例句"; }
+            });
+          }
+          gList.appendChild(li);
+        });
+      } else {
+        document.getElementById("card-grammar-box").classList.add("hidden");
+      }
+      // 原句高亮（避免在模板字串 ${} 內巢狀使用含 ${} 的正規表達式）
+// ... existing code ... -->
+    /**
+     * ============================================================================
+     * 12. 升級版 A4 預覽與 PDF 匯出
+     *     - 文法搭配比照詞類家族附上例句
+     *     - 「包含文章原句」移至表格下方並自動去重＋依閱讀順序高亮單字
+     *     - 改為純瀏覽器分頁高解析度 PDF，方便平板筆記軟體開啟
+     * ============================================================================
+     */
+    function getEnrichedGrammarList(item) {
+      const dbFam = WORD_DB[item.base] || WORD_DB[item.key];
+      const dbLookup = new Map((dbFam?.grammar || []).map(x => [x.pattern, x.ex]));
+      const rawList = item.selectedGrammar ?? item.grammar ?? [];
+      return rawList
+        .map(normalizeGrammarItem)
+        .filter(Boolean)
+        .map(gItem => ({
+          pattern: gItem.pattern,
+          ex: gItem.ex || dbLookup.get(gItem.pattern) || ""
+        }));
+    }
+
+    function formatGrammarPatternForMode(pattern, quizMode) {
+      if (!quizMode) return escapeHtml(pattern);
+      // 測驗模式時隱藏中文括號解釋，保留英文句型結構
+      const masked = String(pattern || "").replace(/（[^）]*）/g, "（＿＿＿＿）");
+      return escapeHtml(masked);
+    }
+
+    /**
+     * 彙整所有勾選單字對應的文章原句（自動去重並依文章閱讀順序排序）
+     */
+    function getUniqueArticleSentences(items) {
+      const articleOrder = new Map(state.sentences.map((s, idx) => [s.text.trim(), idx]));
+      const map = new Map();
+      let fallbackOrder = 10000;
+
+      for (const item of items) {
+        const sent = String(item.sentence || "").trim();
+        if (!sent) continue;
+        if (!map.has(sent)) {
+          const idx = articleOrder.has(sent) ? articleOrder.get(sent) : fallbackOrder++;
+          map.set(sent, { sentence: sent, words: new Set(), bases: new Set(), order: idx });
+        }
+        const entry = map.get(sent);
+        if (item.surface) entry.words.add(item.surface);
+        if (item.base) entry.bases.add(item.base);
+      }
+
+      return Array.from(map.values())
+        .sort((a, b) => a.order - b.order)
+        .map(entry => ({
+          sentence: entry.sentence,
+          words: Array.from(entry.words),
+          bases: Array.from(entry.bases)
+        }));
+    }
+
+    function highlightWordsInSentence(sentence, words) {
+      let html = escapeHtml(sentence);
+      const uniqueWords = Array.from(new Set(words.filter(Boolean))).sort((a, b) => b.length - a.length);
+      if (!uniqueWords.length) return html;
+      const escapedList = uniqueWords.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+      const re = new RegExp("\\b(" + escapedList.join("|") + ")\\b", "gi");
+      return html.replace(re, '<strong class="text-brand bg-indigo-50 px-1 rounded">$1</strong>');
+    }
+
+    function buildVocabRowInnerHtml(item, quizMode, includeRemoveBtn = true) {
+      const verbStr = item.verbForms
+        ? `<div class="text-[11px] text-blue-700 font-mono mt-1">三態：${escapeHtml(item.verbForms.join(" — "))}</div>`
+        : "";
+
+      const famBlocks = [];
+      for (const [p, lbl] of [["v","v."],["n","n."],["adj","adj."],["adv","adv."]]) {
+        const list = item.family?.[p] || [];
+        list.forEach(entry => {
+          const zhPart = quizMode
+            ? `<span class="text-slate-300 border-b border-dashed border-slate-300 px-2">＿＿＿＿</span>`
+            : `<span class="text-slate-700">${escapeHtml(entry.zh)}</span>`;
+          famBlocks.push(`
+            <div class="mb-1.5">
+              <div><strong class="text-brand">${lbl}</strong> <strong class="text-slate-900">${escapeHtml(entry.word)}</strong> ${zhPart}</div>
+              ${entry.ex ? `<div class="text-[11px] text-slate-500 italic pl-3 leading-snug">Ex: ${escapeHtml(entry.ex)}</div>` : ""}
+            </div>
+          `);
+        });
+      }
+
+      const gItems = getEnrichedGrammarList(item);
+      const grammarHtml = gItems.length
+        ? `<div class="space-y-1.5">${gItems.map(gItem => `
+            <div>
+              <div class="text-[11px] text-slate-800 font-medium leading-snug">• ${formatGrammarPatternForMode(gItem.pattern, quizMode)}</div>
+              ${gItem.ex ? `<div class="text-[11px] text-slate-500 italic pl-3 leading-snug mt-0.5">Ex: ${escapeHtml(gItem.ex)}</div>` : ""}
+            </div>
+          `).join("")}</div>`
+        : `<span class="text-slate-400 text-[11px]">—</span>`;
+
+      const noteHtml = item.note
+        ? `<div class="mt-2 text-[11px] text-indigo-700 bg-indigo-50 px-2 py-1 rounded">筆記：${escapeHtml(item.note)}</div>`
+        : "";
+
+      return `
+        <td class="p-2.5 align-top">
+          <div class="font-bold text-slate-900 text-sm">${escapeHtml(item.base)}</div>
+          ${item.level ? `<span class="inline-block text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-medium mt-0.5">大考 ${item.level} 級</span>` : ""}
+          ${verbStr}
+        </td>
+        <td class="p-2.5 text-xs align-top">${famBlocks.join("") || "—"}</td>
+        <td class="p-2.5 text-xs align-top">${grammarHtml}${noteHtml}</td>
+        ${includeRemoveBtn ? `
+          <td class="p-2 text-center align-top">
+            <button data-remove="${escapeHtml(item.key)}" class="remove-row-btn text-slate-400 hover:text-rose-600 p-1" title="移除">✕</button>
+          </td>
+        ` : ""}
+      `;
+    }
+
+    function renderA4Preview() {
+      const container = document.getElementById("a4-preview");
+      const items = Object.values(state.savedWords);
+      const sheetTitle = document.getElementById("export-title-input").value.trim() || "高中英文閱讀單字講義";
+      const includeSentence = document.getElementById("opt-include-sentence").checked;
+      const quizMode = document.getElementById("opt-quiz-mode").checked;
+      const today = new Date().toLocaleDateString("zh-TW");
+
+      if (items.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-16 text-slate-400 space-y-2">
+            <p class="text-4xl">📝</p>
+            <p class="font-semibold text-slate-600">尚未加入任何單字</p>
+            <p class="text-xs">請回到閱讀畫面點擊英文單字，並按下「＋ 加入單字本」</p>
+          </div>
+        `;
+        return;
+      }
+
+      const rowsHtml = items.map(item => `
+        <tr class="border-b border-slate-200 align-top hover:bg-slate-50/70">
+          ${buildVocabRowInnerHtml(item, quizMode, true)}
+        </tr>
+      `).join("");
+
+      let belowTableSentencesHtml = "";
+      if (includeSentence) {
+        const uniqueSentences = getUniqueArticleSentences(items);
+        if (uniqueSentences.length > 0) {
+          belowTableSentencesHtml = `
+            <div class="mt-6 pt-4 border-t-2 border-slate-200 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="text-sm font-bold text-slate-900">📖 文章原句對照</h4>
+                <span class="text-[11px] text-slate-400">已自動去重，共 ${uniqueSentences.length} 句</span>
+              </div>
+              <div class="space-y-2">
+                ${uniqueSentences.map((entry, idx) => `
+                  <div class="bg-slate-50/90 border border-slate-200/80 rounded-xl px-3.5 py-2.5 text-xs leading-relaxed text-slate-700">
+                    <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                      <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-brand text-white text-[10px] font-bold">${idx + 1}</span>
+                      ${entry.bases.map(b => `<span class="px-1.5 py-0.5 rounded bg-indigo-50 text-brand font-semibold text-[10px]">${escapeHtml(b)}</span>`).join("")}
+                    </div>
+                    <p>${highlightWordsInSentence(entry.sentence, [...entry.words, ...entry.bases])}</p>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      container.innerHTML = `
+        <div class="border-b-2 border-brand pb-3 mb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-1">
+          <div>
+            <h3 class="text-lg sm:text-xl font-bold text-slate-900">${escapeHtml(sheetTitle)}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">來源：${escapeHtml(state.sourceLabel)} ｜ ${escapeHtml(state.title)}</p>
+          </div>
+          <div class="text-xs text-slate-400">日期：${today} ｜ 共 ${items.length} 組字族</div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[560px]">
+            <thead>
+              <tr class="bg-brand text-white text-xs">
+                <th class="p-2.5 rounded-tl-lg w-[20%]">字族核心與三態</th>
+                <th class="p-2.5 w-[44%]">完整詞類家族（中釋與例句）</th>
+                <th class="p-2.5 w-[30%]">文法搭配與例句</th>
+                <th class="p-2.5 rounded-tr-lg w-[6%] text-center">刪</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+        ${belowTableSentencesHtml}
+      `;
+
+      container.querySelectorAll(".remove-row-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          delete state.savedWords[btn.dataset.remove];
+          persistSavedWords();
+          renderA4Preview();
+          showToast(`已移除 ${btn.dataset.remove}`);
+        });
+      });
+    }
+
+    /**
+     * 純前端產生高解析度 A4 繁體中文 PDF（逐列智慧分頁、跨頁自動重複表頭、不截斷文字）
+     */
+    async function buildPdfBlob() {
+      const items = Object.values(state.savedWords);
+      if (items.length === 0) { showToast("講義清單是空的，請先加入單字"); return null; }
+
+      const { html2canvas, jsPDF } = await loadPdfLibs();
+      if (document.fonts && document.fonts.ready) {
+        try { await document.fonts.ready; } catch {}
+      }
+
+      const sheetTitle = document.getElementById("export-title-input").value.trim() || "高中英文閱讀單字講義";
+      const includeSentence = document.getElementById("opt-include-sentence").checked;
+      const quizMode = document.getElementById("opt-quiz-mode").checked;
+      const today = new Date().toLocaleDateString("zh-TW");
+
+      const host = document.createElement("div");
+      host.style.cssText = "position:fixed;left:-99999px;top:0;width:740px;background:#ffffff;color:#1E293B;font-family:'Inter','Noto Sans TC',system-ui,sans-serif;pointer-events:none;z-index:-1;";
+      document.body.appendChild(host);
+
+      const captureEl = async (el) => {
+        const canvas = await html2canvas(el, {
+          scale: 2,
+          backgroundColor: "#ffffff",
+          useCORS: true,
+          logging: false
+        });
+        return canvas;
+      };
+
+      try {
+        // 1. 標題區塊
+        const headerEl = document.createElement("div");
+        headerEl.className = "pb-3 mb-2 border-b-2 border-brand flex items-end justify-between gap-4 bg-white";
+        headerEl.innerHTML = `
+          <div style="max-width:520px;">
+            <div style="font-size:20px;font-weight:700;color:#0F172A;line-height:1.3;">${escapeHtml(sheetTitle)}</div>
+            <div style="font-size:11px;color:#64748B;margin-top:4px;">來源：${escapeHtml(state.sourceLabel)} ｜ ${escapeHtml(state.title)}</div>
+          </div>
+          <div style="font-size:11px;color:#64748B;white-space:nowrap;">日期：${today} ｜ 共 ${items.length} 組字族</div>
+        `;
+        host.appendChild(headerEl);
+        const headerCanvas = await captureEl(headerEl);
+
+        // 2. 表格表頭（跨頁時可重複繪製）
+        const tblHeadEl = document.createElement("div");
+        tblHeadEl.className = "bg-white";
+        tblHeadEl.innerHTML = `
+          <table style="width:100%;border-collapse:collapse;table-layout:fixed;text-align:left;">
+            <thead>
+              <tr style="background:#4F46E5;color:#FFFFFF;font-size:12px;">
+                <th style="width:21%;padding:9px 10px;border:1px solid #4F46E5;">字族核心與三態</th>
+                <th style="width:45%;padding:9px 10px;border:1px solid #4F46E5;">完整詞類家族（中釋與例句）</th>
+                <th style="width:34%;padding:9px 10px;border:1px solid #4F46E5;">文法搭配與例句</th>
+              </tr>
+            </thead>
+          </table>
+        `;
+        host.appendChild(tblHeadEl);
+        const tblHeadCanvas = await captureEl(tblHeadEl);
+
+        // 3. 逐列擷取每個單字家族（避免單列被分頁腰斬）
+        const rowCanvases = [];
+        for (const item of items) {
+          const rowWrap = document.createElement("div");
+          rowWrap.className = "bg-white";
+          rowWrap.innerHTML = `
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;text-align:left;">
+              <colgroup>
+                <col style="width:21%;" />
+                <col style="width:45%;" />
+                <col style="width:34%;" />
+              </colgroup>
+              <tbody>
+                <tr style="border-bottom:1px solid #CBD5E1;border-left:1px solid #CBD5E1;border-right:1px solid #CBD5E1;">
+                  ${buildVocabRowInnerHtml(item, quizMode, false)}
+                </tr>
+              </tbody>
+            </table>
+          `;
+          rowWrap.querySelectorAll("td").forEach(td => {
+            td.style.borderLeft = "1px solid #E2E8F0";
+            td.style.borderRight = "1px solid #E2E8F0";
+            td.style.borderBottom = "1px solid #CBD5E1";
+          });
+          host.appendChild(rowWrap);
+          rowCanvases.push(await captureEl(rowWrap));
+        }
+
+        // 4. 表格下方「文章原句對照」區塊（去重）
+        let sentHeadCanvas = null;
+        const sentCanvases = [];
+        if (includeSentence) {
+          const uniqueSentences = getUniqueArticleSentences(items);
+          if (uniqueSentences.length > 0) {
+            const sentHeadEl = document.createElement("div");
+            sentHeadEl.className = "bg-white pt-2 pb-1.5 border-b border-slate-300 flex items-center justify-between";
+            sentHeadEl.innerHTML = `
+              <div style="font-size:14px;font-weight:700;color:#0F172A;">📖 文章原句對照</div>
+              <div style="font-size:11px;color:#64748B;">已自動去重，共 ${uniqueSentences.length} 句</div>
+            `;
+            host.appendChild(sentHeadEl);
+            sentHeadCanvas = await captureEl(sentHeadEl);
+
+            for (let i = 0; i < uniqueSentences.length; i++) {
+              const entry = uniqueSentences[i];
+              const sEl = document.createElement("div");
+              sEl.className = "bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs leading-relaxed text-slate-700";
+              sEl.innerHTML = `
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:9999px;background:#4F46E5;color:#FFFFFF;font-size:10px;font-weight:700;">${i + 1}</span>
+                  ${entry.bases.map(b => `<span style="padding:1px 6px;border-radius:4px;background:#EEF2FF;color:#4F46E5;font-weight:600;font-size:10px;">${escapeHtml(b)}</span>`).join("")}
+                </div>
+                <p style="margin:0;">${highlightWordsInSentence(entry.sentence, [...entry.words, ...entry.bases])}</p>
+              `;
+              host.appendChild(sEl);
+              sentCanvases.push(await captureEl(sEl));
+            }
+          }
+        }
+
+        // 5. 組裝 A4 PDF
+        const pdf = new jsPDF({ orientation: "p", unit: "mm", format: "a4", compress: true });
+        const pageW = 210, pageH = 297, marginX = 12, marginTop = 12, marginBottom = 14;
+        const contentW = pageW - marginX * 2;
+        const maxY = pageH - marginBottom;
+        const maxBlockH = maxY - marginTop;
+
+        const heightMmOf = (canvas) => (canvas.height / canvas.width) * contentW;
+        const stampCanvas = (canvas, y) => {
+          let w = contentW;
+          let h = heightMmOf(canvas);
+          if (h > maxBlockH) {
+            const ratio = maxBlockH / h;
+            h = maxBlockH;
+            w = contentW * ratio;
+          }
+          const imgData = canvas.toDataURL("image/jpeg", 0.92);
+          pdf.addImage(imgData, "JPEG", marginX, y, w, h, undefined, "FAST");
+          return h;
+        };
+
+        let cursorY = marginTop;
+        cursorY += stampCanvas(headerCanvas, cursorY) + 3;
+
+        const tblHeadH = heightMmOf(tblHeadCanvas);
+        cursorY += stampCanvas(tblHeadCanvas, cursorY);
+
+        for (const rCanvas of rowCanvases) {
+          const rH = Math.min(maxBlockH, heightMmOf(rCanvas));
+          if (cursorY + rH > maxY) {
+            pdf.addPage();
+            cursorY = marginTop;
+            cursorY += stampCanvas(tblHeadCanvas, cursorY);
+          }
+          cursorY += stampCanvas(rCanvas, cursorY);
+        }
+
+        if (sentHeadCanvas && sentCanvases.length > 0) {
+          const headH = heightMmOf(sentHeadCanvas);
+          const firstSentH = heightMmOf(sentCanvases[0]);
+          cursorY += 5;
+          if (cursorY + headH + firstSentH + 2 > maxY) {
+            pdf.addPage();
+            cursorY = marginTop;
+          }
+          cursorY += stampCanvas(sentHeadCanvas, cursorY) + 2;
+
+          for (const sCanvas of sentCanvases) {
+            const sH = Math.min(maxBlockH, heightMmOf(sCanvas));
+            if (cursorY + sH > maxY) {
+              pdf.addPage();
+              cursorY = marginTop;
+            }
+            cursorY += stampCanvas(sCanvas, cursorY) + 2;
+          }
+        }
+
+        // 頁尾頁碼
+        const totalPages = pdf.getNumberOfPages();
+        for (let p = 1; p <= totalPages; p++) {
+          pdf.setPage(p);
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(8.5);
+          pdf.setTextColor(148, 163, 184);
+          pdf.text(`LexiFlow  |  Page ${p} / ${totalPages}`, pageW / 2, pageH - 6, { align: "center" });
+        }
+
+        return pdf.output("blob");
+      } finally {
+        host.remove();
+      }
+    }
+// ... existing code ... -->
+    document.getElementById("download-pdf-btn").addEventListener("click", async () => {
+      const btn = document.getElementById("download-pdf-btn");
+      const orig = btn.innerHTML;
+      btn.disabled = true; btn.textContent = "⏳ 正在產生 PDF 講義...";
+      try {
+        const blob = await buildPdfBlob();
+        if (blob) {
+          const filename = (document.getElementById("export-title-input").value.trim() || "LexiFlow_單字講義") + ".pdf";
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url; a.download = filename;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          showToast("✓ PDF 講義已開始下載");
+        }
+      } catch (err) {
+        console.error(err);
+        showToast("產生 PDF 時發生錯誤，請稍後再試");
+      } finally {
+        btn.disabled = false; btn.innerHTML = orig;
+      }
+    });
+
+    if (navigator.canShare) {
+      try {
+        const testFile = new File(["test"], "test.pdf", { type: "application/pdf" });
+        if (navigator.canShare({ files: [testFile] })) {
+          const shareBtn = document.getElementById("share-pdf-btn");
+          shareBtn.classList.remove("hidden");
+          shareBtn.addEventListener("click", async () => {
+            const orig = shareBtn.innerHTML;
+            shareBtn.disabled = true; shareBtn.textContent = "⏳ 產生 PDF 中...";
+            try {
+              const blob = await buildPdfBlob();
+              if (!blob) return;
+              const filename = (document.getElementById("export-title-input").value.trim() || "LexiFlow_單字講義") + ".pdf";
+              const file = new File([blob], filename, { type: "application/pdf" });
+              await navigator.share({ title: filename, files: [file] });
+            } catch {} finally {
+              shareBtn.disabled = false; shareBtn.innerHTML = orig;
+            }
+          });
+        }
+      } catch {}
+    }
+
+    // 啟動初始化
+    refreshWorkerUiState();
+    document.getElementById("input-title").value = DEMO_ARTICLE.title;
+    document.getElementById("input-text").value = DEMO_ARTICLE.text;
+    document.getElementById("saved-count-badge").textContent = Object.keys(state.savedWords).length;
+
+    const initCheck = setInterval(() => {
+      if (window.nlp) {
+        clearInterval(initCheck);
+        analyzeAndRenderArticle(DEMO_ARTICLE.title, "內建示範文章", DEMO_ARTICLE.text, false);
+      }
+    }, 60);
+    setTimeout(() => {
+      clearInterval(initCheck);
+      if (state.sentences.length === 0) analyzeAndRenderArticle(DEMO_ARTICLE.title, "內建示範文章", DEMO_ARTICLE.text, false);
+    }, 1500);
+  </script>
+</body>
+</html>
