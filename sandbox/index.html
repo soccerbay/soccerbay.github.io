@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>地形營力教學網站</title>
+<title>地形系統沙盒</title>
 <meta name="description" content="景觀模型圖風格的入口：火山、冰河、風力、河水、沙岸與岩岸六種地形營力。">
 <script>
 /* =====================================================================
@@ -89,13 +89,14 @@ body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sy
 .sbx .box .go{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#ffd95a;color:#18304f;font-size:12px;font-weight:900}
 .sbx .box .tagk{font-size:.68em;font-weight:600;letter-spacing:.1em;opacity:.75}
 /* ---------- 海面上的網站標題 ---------- */
-#title{position:absolute;left:0;top:0;width:calc(var(--fw,1600px)*0.25);transition:opacity .6s;pointer-events:none}
+#title{position:absolute;left:0;top:0;width:calc(var(--fw,1600px)*0.23);transition:opacity .6s;pointer-events:none}
 #title h1{margin:0;font-size:calc(var(--fw,1600px)*0.026);font-weight:900;letter-spacing:.16em;line-height:1.15;text-shadow:0 2px 0 rgba(10,40,90,.55),0 0 14px rgba(10,40,90,.55)}
 #title .en{margin:.4em 0 .8em;font-size:calc(var(--fw,1600px)*0.0072);letter-spacing:.42em;font-weight:700;opacity:.86;text-transform:uppercase;text-shadow:0 1px 3px rgba(10,40,90,.7)}
 #title p{margin:0;font-size:max(12px,calc(var(--fw,1600px)*0.0092));line-height:1.8;letter-spacing:.05em;text-shadow:0 1px 3px rgba(10,40,90,.8),0 0 8px rgba(10,40,90,.5)}
 #title .rule{width:64px;height:3px;background:#ffd95a;margin:12px 0;border-radius:2px;box-shadow:0 1px 3px rgba(10,40,90,.5)}
 #title .hint{margin-top:12px;font-size:max(11px,calc(var(--fw,1600px)*0.0078));letter-spacing:.1em;opacity:.92}
 #title.compact p,#title.compact .rule,#title.compact .hint{display:none}
+#title.mid .en{margin:.3em 0 .55em}#title.mid p{line-height:1.6;letter-spacing:.02em}#title.mid .rule{margin:8px 0}#title.mid .hint{margin-top:7px}   /* 較窄的畫面：行距收一點，標題不必往上長太多 */
 /* 直向螢幕：標題放在上方的天空 */
 #title.top{width:auto;text-align:center;color:#17375f}
 #title.top h1{font-size:clamp(24px,7.4vw,44px);text-shadow:0 1px 0 rgba(255,255,255,.8),0 0 12px rgba(255,255,255,.75)}
@@ -141,7 +142,7 @@ body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sy
 <div id="wrap"><div id="frame">
   <div class="view" id="vHome"><canvas class="gl" aria-label="景觀模型圖風格的地形全景：火山、冰河、沙漠、河流平原、沙岸與岩岸"></canvas><canvas class="fx"></canvas><div class="labels"></div>
     <header id="title">
-      <h1>地形營力教學網站</h1>
+      <h1>地形系統沙盒</h1>
       <div class="en">Landform Processes</div>
       <p>火山、冰河、風、流水與海浪，一刻也不停地雕塑著地表。點選地圖上的主題放大細看，再從地形名稱進入沙盒，親手模擬這些地形怎麼形成。</p>
       <div class="rule"></div>
@@ -156,7 +157,7 @@ body{font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sy
   <button class="back" type="button">⟵ 回到全景</button>
 </aside>
 <div id="credit">虛構地形示意圖：比例經過誇大，以凸顯各種地形營力</div>
-<div id="loading"><div class="box"><h2>地形營力教學網站</h2><p id="loadingMsg">正在展開地圖…</p></div></div>
+<div id="loading"><div class="box"><h2>地形系統沙盒</h2><p id="loadingMsg">正在展開地圖…</p></div></div>
 <script>
 (async function () {
 'use strict';
@@ -443,17 +444,18 @@ function layout() { WW = innerWidth; WH = innerHeight; const a = WW / WH;
   PORT = a < 1;
   // 主畫面：中央 16:9 一定完整放進視窗
   const CW = Math.min(WW, WH * 16 / 9), CH = CW * 9 / 16; let CY = (WH - CH) / 2;
-  titleEl.classList.toggle('top', PORT); titleEl.classList.toggle('compact', !PORT && CW < 1250);
+  document.documentElement.style.setProperty('--fw', CW + 'px');   // 先套用字級，下面量標題高度才準
+  titleEl.classList.toggle('top', PORT); titleEl.classList.toggle('compact', !PORT && CW < 900); titleEl.classList.toggle('mid', !PORT && CW >= 900 && CW < 1200);
   if (PORT) { titleEl.style.width = (WW * 0.9) + 'px'; const tt = Math.max(14, WH * 0.03); titleEl.style.transform = `translate(${(WW * 0.05).toFixed(1)}px,${tt.toFixed(1)}px)`;
     CY = clamp(tt + titleEl.offsetHeight + 58, (WH - CH) * 0.3, Math.max((WH - CH) * 0.3, WH - CH - 110)); }   // 直向：地圖放在標題下方
   setLay(LH, CW, (WW - CW) / 2, CY); LH.ext = (LH.crop[2] > 1.0005 || LH.crop[3] > 1.0005) ? 1 : 0;
-  if (!PORT) titleEl.style.transform = `translate(${(LH.CX + 0.715 * CW).toFixed(1)}px,${(LH.CY + 0.705 * CH).toFixed(1)}px)`;
+  // 標題與引言放在右下角的開闊海面：左緣在 0.755（谷灣的岬角以東），底部對齊中央畫面的 96.5%，字多換行時只往上長
+  if (!PORT) titleEl.style.transform = `translate(${(LH.CX + 0.755 * CW).toFixed(1)}px,${(LH.CY + 0.965 * CH - titleEl.offsetHeight).toFixed(1)}px)`;
   // 特寫：一般比例和主畫面相同；太寬或直向時改為填滿視窗（以主題為中心）
   if (!PORT) { setLay(LD, CW, LH.CX, (WH - CH) / 2); LD.ext = LH.crop[2] > 1.0005 ? 1 : 0; }
   else { const ch = Math.max(WW / (16 / 9 * SUPX), WH / SUPY), cw = ch * 16 / 9, sw = cw * SUPX, sh = ch * SUPY;   // 直向：特寫填滿畫面，主題放在面板上方
     const fu = (1 - 1 / SUPX) / 2 + 0.6 / SUPX, fv = (1 - 1 / SUPY) / 2 + 0.5 / SUPY;
     setLay(LD, cw, 0, 0, clamp(WW / 2 - fu * sw, WW - sw, 0), clamp(WH * 0.34 - fv * sh, WH - sh, 0)); LD.ext = 0; }
-  document.documentElement.style.setProperty('--fw', CW + 'px');
   const dpr = Math.min(window.devicePixelRatio || 1, 2); let pw = WW * dpr, ph = WH * dpr; const cap = Math.min(1, Math.sqrt(8.3e6 / (pw * ph))); pw = Math.round(pw * cap); ph = Math.round(ph * cap);
   for (const v of [vHome, vDet]) { v.gl.cv.width = v.fx.width = pw; v.gl.cv.height = v.fx.height = ph; }
   showLabs(vHome, mode === 'home'); showLabs(vDet, mode === 'detail'); }
