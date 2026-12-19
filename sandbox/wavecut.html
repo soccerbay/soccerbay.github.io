@@ -1,0 +1,2582 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>海蝕地形沙盒・版本三（全區細格）</title>
+<meta name="claude:search" content="岩岸海蝕作用的 3D 教學沙盒，以色鉛筆畫風呈現海浪侵蝕海崖、形成海蝕洞、海蝕門、海蝕柱與岬灣海岸的過程。先設定海岸線、地形、岩層構造與海浪方向，開始模擬後可按離水或沉水觀察海階與沉水海岸，並拖曳 A–B 剖面線看剖面。類似地理課本的海岸地形塊體圖，但會隨時間演變。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 地理課本旁的野外筆記本——安靜、清楚、讓老師一按就能講。
+   IDEA: 課本的岩岸塊體圖被畫在一張色鉛筆素描紙上，而且海浪會一直打。
+   PICTURE: 可旋轉的 3D 海岸塊體＋A–B 剖面＋海平面變化圖，同步演化。
+   COLOUR and TYPE: 素描紙白、石墨灰、海水藍；硬岩灰紫、軟岩土黃，各期海積層用不同色鉛筆。標題與圖上標註用霞鶩文楷，介面用系統黑體。
+   LAYOUT: 與河階沙盒相同：上方大塊體圖＋右側控制欄；下方剖面（寬）與抽屜圖（窄）並排，窄螢幕依序堆疊。 */
+:root{color-scheme:light dark;
+  --bg:light-dark(#e9e8e3,#17181c);--ink:light-dark(#26252b,#ecebe6);--muted:light-dark(#5c5b63,#a9a8b0);
+  --paper:#f8f6f0;--paper-ink:#26252b;--line:light-dark(#cfcdc5,#33343b);--panel:light-dark(#f3f2ee,#202127);
+  --river:#2f6db5;--accent:#c2412d;--go:#2f7d46;--sink:#7a4fb0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.hand{font-family:"LXGW WenKai TC","Kaiti TC","BiauKai","DFKai-SB",serif}
+header{padding:16px max(3vw,14px) 12px;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px 24px}
+h1{margin:0;font-size:clamp(26px,3.2vw,36px);line-height:1.1;font-weight:700;text-wrap:balance}
+h1 .ver{display:block;margin-top:6px;font:400 15px/1.3 "PingFang TC","Microsoft JhengHei",system-ui,sans-serif;color:var(--muted)}
+.wrap{padding:0 max(3vw,14px) 24px;display:grid;gap:14px}
+.top{display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto 1fr;grid-template-areas:"view side" "secs side";gap:14px;align-items:start}
+.left{display:contents}.view{grid-area:view}aside{grid-area:side}.secs{grid-area:secs}
+.view{position:relative;height:clamp(380px,64vh,760px);background:var(--paper);border-radius:4px;box-shadow:0 1px 0 rgba(0,0,0,.08),0 8px 24px -16px rgba(0,0,0,.45);overflow:hidden;touch-action:none}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+.view canvas:active{cursor:grabbing}
+.view canvas#ov{pointer-events:none}
+.tag{position:absolute;left:0;top:0;pointer-events:none;color:var(--paper-ink);font-size:15px;white-space:nowrap;transform:translate(-50%,-120%);text-shadow:0 0 3px var(--paper),0 0 3px var(--paper),0 0 6px var(--paper)}
+.ftag{position:absolute;left:0;top:0;pointer-events:none;color:#7a2a1c;font-size:15px;white-space:nowrap;text-shadow:0 0 3px var(--paper),0 0 3px var(--paper),0 0 6px var(--paper)}
+.ftag::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:18px;background:rgba(122,42,28,.7)}
+.ftag.beach{color:#7a5410}.ftag.beach::after{background:rgba(122,84,16,.7)}
+.hint{position:absolute;left:12px;bottom:10px;font-size:13px;color:#6b6a72;pointer-events:none}
+.clock{position:absolute;left:10px;top:10px;color:var(--paper-ink);pointer-events:none;line-height:1.25;background:rgba(248,246,240,.88);border-radius:6px;padding:4px 10px 6px}
+.clock b{display:block;font-size:clamp(24px,3vw,34px);font-weight:700}
+.clock span{font-size:14px;color:#55545c}
+[hidden]{display:none!important}
+.views{position:absolute;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;z-index:6}
+.views button{min-height:36px;padding:4px 10px;font-size:14px;background:rgba(248,246,240,.92);color:var(--paper-ink);border:1px solid #bdbab0}
+.nogl{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--paper-ink)}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;display:grid;gap:14px}
+.stage{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--river);border-radius:6px;padding:10px 14px;display:flex;align-items:center;gap:16px;min-height:72px}
+.stage .txt{flex:1 1 auto}
+.stage.intro{border-left-color:var(--go)}
+.stage.intro p{font-size:17px}
+button.go{background:var(--go);border-color:var(--go);color:#fff;font-weight:700;font-size:18px;padding:8px 26px;flex:none}
+.stage h2{margin:0 0 2px;font-size:21px;line-height:1.2}
+.stage p{margin:0;font-size:16px;max-width:80ch}
+.stage.up{border-left-color:var(--accent)}.stage.down{border-left-color:var(--sink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{font:inherit;min-height:44px;padding:6px 14px;border-radius:6px;border:1px solid var(--line);background:light-dark(#fff,#2a2b31);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--muted)}
+button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid var(--river);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;flex:1 1 auto}
+button.sink{background:var(--sink);border-color:var(--sink);color:#fff;font-weight:700;flex:1 1 auto}
+button.primary:disabled,button.sink:disabled{opacity:.45;cursor:not-allowed}
+button.start{background:var(--go);border-color:var(--go);color:#fff;font-weight:700}
+button.start.cont{background:var(--river);border-color:var(--river)}
+@keyframes flash{0%,100%{box-shadow:none}30%{box-shadow:0 0 0 4px color-mix(in srgb,var(--go) 45%,transparent)}}
+.grp.flash{animation:flash 1.4s ease-out 1;border-radius:6px}
+@media(prefers-reduced-motion:reduce){.grp.flash{animation:none}}
+button:disabled{opacity:.42;cursor:not-allowed}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.three button{padding:6px 4px;font-size:15px}
+.grp{display:grid;gap:10px}
+.grp+.grp{border-top:1px solid var(--line);padding-top:12px}
+.grp h3{margin:0;font-size:18px;font-weight:700}
+.plan{margin:0;font-size:13px;color:var(--muted)}
+.grp:not(.locked) .lockmsg{display:none}
+.grp.locked h3{color:var(--muted)}
+input:disabled{opacity:.5;cursor:not-allowed}
+input[type=number]{font:inherit;font-size:16px;min-height:40px;width:100%;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:light-dark(#fff,#2a2b31);color:var(--ink)}
+label.ctl{display:grid;grid-template-columns:5.6em minmax(0,1fr) 3.8em;align-items:center;gap:8px;font-size:15px}
+label.ctl output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+label.ctl.sel{grid-template-columns:5.6em minmax(0,1fr)}
+label.ctl.sel select{min-width:0;width:100%}
+label.ctl.wide{grid-template-columns:5.6em minmax(0,1fr) 5.4em}
+input[type=range]{width:100%;accent-color:var(--river);height:28px}
+label.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:32px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--river)}
+select{font:inherit;font-size:16px;min-height:44px;padding:4px 8px;border-radius:6px;border:1px solid var(--line);background:light-dark(#fff,#2a2b31);color:var(--ink)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px;margin:0}
+.facts dt{color:var(--muted)}.facts dd{margin:0;font-variant-numeric:tabular-nums}
+.lgbox{position:absolute;right:10px;bottom:10px;z-index:5;max-width:min(320px,calc(100% - 20px));background:rgba(248,246,240,.93);border:1px solid #c9c6bc;border-radius:6px;padding:6px 10px 8px;color:var(--paper-ink);font-size:13px}
+.lgbox summary{cursor:pointer;font-size:14px;min-height:28px;display:flex;align-items:center;gap:6px}
+.lgbox[open] summary{margin-bottom:2px}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 12px;font-size:13px;list-style:none;margin:0;padding:0}
+.legend li{display:flex;gap:6px;align-items:center}
+.legend i{width:18px;height:12px;border-radius:2px;flex:none;border:1px solid rgba(0,0,0,.25)}
+.ptog{display:flex;align-items:center;gap:6px;margin-top:6px;padding-top:6px;border-top:1px solid #d6d3ca;font-size:13px;min-height:30px;cursor:pointer}
+.ptog input{width:18px;height:18px;accent-color:#2f7d46}
+.ptog i.dot,.legend i.dot{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#6fa64a,#24521f);margin:0 3px}
+.hdl{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:#c2412d;color:#fff;font:700 16px/34px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 3px rgba(248,246,240,.95),0 2px 6px rgba(0,0,0,.35);cursor:grab;touch-action:none;user-select:none;z-index:3}
+.hdl:active{cursor:grabbing}
+.hdl:focus-visible{outline:3px solid var(--river);outline-offset:3px}
+.lgh{margin:0 0 4px;font-size:12px;color:#5c5b63}
+.log{font-size:13px;color:var(--muted);margin:0;padding-left:1.1em;max-height:6.6em;overflow:auto}
+.secs{display:flex;gap:10px;align-items:stretch}
+.secs>figure{flex:1 1 auto}
+.drawer{display:flex;gap:10px;flex:none}
+.dtab{writing-mode:vertical-rl;min-width:44px;padding:12px 6px;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:6px;color:var(--ink)}
+.dtab .ar{writing-mode:horizontal-tb;font-size:14px}
+.drawer figure{width:min(420px,38vw)}
+.drawer figure[hidden]{display:none}
+figure{margin:0;background:var(--paper);border-radius:4px;box-shadow:0 1px 0 rgba(0,0,0,.08),0 8px 24px -18px rgba(0,0,0,.45);color:var(--paper-ink)}
+figure .fig{position:relative;height:270px}
+figure canvas{position:absolute;inset:0;width:100%;height:100%}
+figcaption{padding:10px 14px 0;font-size:18px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+figcaption small{font-family:"PingFang TC","Microsoft JhengHei",sans-serif;font-size:13px;color:#615f68}
+.note{font-size:13px;color:var(--muted);max-width:110ch;margin:0}
+/* 岩層方向：走向、傾角滑桿＋預覽小方塊 */
+.lay{display:grid;gap:6px}
+.lay canvas{width:100%;height:150px;display:block;background:var(--paper);border:1px solid var(--line);border-radius:6px}
+.lay.off canvas{opacity:.55}
+/* 設定海岸：開始模擬後收起且打不開，按「重新模擬」自動展開 */
+.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;flex-wrap:wrap;column-gap:8px;min-height:36px}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::before{content:"";width:9px;height:9px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(-45deg);transition:transform .15s;flex:none;margin:0 2px}
+.fold[open]>summary::before{transform:rotate(45deg)}
+.fold>summary h3{white-space:nowrap}
+.fold>summary small{font-size:13px;color:var(--muted);font-weight:400}
+.grp.locked .fold>summary{cursor:default}
+.grp.locked .fold>summary::before{opacity:.35}
+.fold .inner{display:grid;gap:10px;margin-top:10px}
+.devbox{display:grid;gap:6px;padding:8px 10px;border:1px dashed var(--line);border-radius:6px}.devbox .row button{min-height:34px;font-size:14px;padding:4px 10px}.devbox b{color:var(--ink);font-weight:600}.devbox p{margin:0}
+.lay .ro{font-size:14px;font-variant-numeric:tabular-nums}
+.presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.presets button{min-height:38px;padding:4px 4px;font-size:13px;line-height:1.2}
+@media(max-width:960px){.top{grid-template-columns:minmax(0,1fr);grid-template-rows:none;grid-template-areas:"view" "side" "secs"}.secs{flex-direction:column}.drawer{flex-direction:column}.dtab{writing-mode:horizontal-tb;min-height:44px;width:100%}.drawer figure{width:100%}}
+@media(max-width:760px){header{grid-template-columns:minmax(0,1fr)}.stage{flex-wrap:wrap}}
+@media(max-width:600px){.view{height:58vh}.views button{min-height:34px;padding:2px 8px;font-size:13px}}
+</style>
+</head>
+<body>
+<header>
+  <h1 class="hand">海蝕地形是怎麼形成的？<small class="ver">版本三：全區細格（每格 0.5 m）</small></h1>
+  <div class="stage intro" id="stage" aria-live="polite">
+    <div class="txt"><h2 class="hand" id="stageT" hidden></h2><p id="stageP">讓海浪不停拍打岩岸：軟岩退成海灣、硬岩留成岬角，崩下來的泥沙被帶進海灣堆成沙灘。再讓海岸離水或沉水，看海階和溺谷怎麼出現。</p></div>
+    <button class="go" id="go">開始</button>
+  </div>
+</header>
+<div class="wrap">
+  <div class="top">
+    <div class="left">
+    <div class="view" id="view">
+      <canvas id="gl" aria-label="海岸的 3D 塊體圖，可拖曳旋轉、平移"></canvas>
+      <canvas id="ov" aria-hidden="true"></canvas>
+      <div class="clock hand"><b id="clockYear">第 0 年</b><span id="clockSL">海平面 ±0 m</span></div>
+      <div class="views" role="group" aria-label="視角">
+        <button data-view="bird">鳥瞰</button><button data-view="face">正對海岸</button><button data-view="top">俯視</button>
+      </div>
+      <div class="tag hand" id="tagLand">陸地</div>
+      <div class="tag hand" id="tagSea">外海</div>
+      <div class="tag hand" id="tagPatch" hidden>細格區（每格 0.5 m）</div>
+      <div id="ftags"></div>
+      <div class="hdl" id="hA" tabindex="0" role="slider" aria-label="剖面線端點 A，可拖曳">A</div>
+      <div class="hdl" id="hB" tabindex="0" role="slider" aria-label="剖面線端點 B，可拖曳">B</div>
+      <div class="hint">拖曳旋轉・右鍵／Shift＋拖曳平移・滾輪縮放・拖 A、B 改剖面</div>
+      <details class="lgbox" id="lgbox" open><summary class="hand">圖例</summary><ul class="legend" id="legend"></ul></details>
+      <div class="nogl" id="nogl">這台裝置的瀏覽器不支援 WebGL2，3D 圖無法顯示；下方的剖面圖仍會正常演化。</div>
+    </div>
+    <div class="secs">
+      <figure>
+        <figcaption class="hand">A–B 剖面<small id="secInfo">拖曳 3D 圖上的 A、B 點</small></figcaption>
+        <div class="fig"><canvas id="sec" aria-label="沿 A–B 線的海岸剖面"></canvas></div>
+      </figure>
+      <div class="drawer">
+        <button class="dtab hand" id="dtab" aria-expanded="false" aria-controls="slFig"><span class="ar" id="dtabAr">‹</span>海平面變化</button>
+        <figure id="slFig" hidden>
+          <figcaption class="hand">海平面變化<small>橫軸＝模擬年代・紅＝離水・紫＝沉水</small></figcaption>
+          <div class="fig"><canvas id="slc" aria-label="海平面隨時間的變化"></canvas></div>
+        </figure>
+      </div>
+    </div>
+    </div>
+    <aside>
+      <section class="grp" id="setupBox">
+        <details class="fold" id="setupD" open>
+        <summary id="setupS"><h3 class="hand">開始前：設定海岸</h3><small id="setupHint"></small></summary>
+        <div class="inner">
+        <div class="devbox" id="devBox" hidden><p class="plan" id="devInfo">正在檢測這台電腦…</p><div class="row"><button type="button" id="devScan" disabled>重新檢測這台電腦</button></div></div>
+        <label class="ctl sel" id="sizeRow" hidden>沙盒大小<select id="size"><option value="320x240" selected>320 × 240 格（160 m × 120 m）</option><option value="800x600">800 × 600 格（400 m × 300 m）</option></select></label>
+        <label class="ctl">海岸線曲折<input type="range" id="sinu" min="0" max="10" value="2"><output id="sinuO">2</output></label>
+        <label class="ctl">地形崎嶇度<input type="range" id="rug" min="0" max="10" value="2"><output id="rugO">2</output></label>
+        <label class="ctl">陸域面積<input type="range" id="land" min="30" max="80" step="5" value="75"><output id="landO">75 %</output></label>
+        <label class="ctl sel">地層構造<select id="lith"><option value="bay" selected>軟硬岩交錯：直立、垂直海岸（岬灣海岸）</option><option value="par">軟硬岩交錯：直立、平行海岸</option><option value="alt">軟硬岩交錯：自訂走向與傾角</option><option value="uni">均質岩層（只有節理）</option><option value="ls">厚層石灰岩・底部較軟（大洋路型、十二使徒岩）</option></select></label>
+        <input type="hidden" id="heads" value="2"><output id="headsO" hidden>2 個</output>
+        <label class="ctl">海灣深入<input type="range" id="bay" min="1" max="5" value="3"><output id="bayO">中</output></label>
+        <div class="lay" id="layBox">
+          <label class="ctl wide">岩層走向<input type="range" id="strike" min="0" max="175" step="5" value="90"><output id="strikeO">90°</output></label>
+          <label class="ctl wide">岩層傾角<input type="range" id="dip" min="0" max="90" step="1" value="85"><output id="dipO">85°</output></label>
+          <canvas id="layCv" role="img" aria-label="岩層方向預覽"></canvas>
+          <div class="ro" id="layRO"></div>
+        </div>
+        <label class="ctl wide">海浪方向<input type="range" id="wave" min="-60" max="60" step="5" value="0"><output id="waveO">正面</output></label>
+        <label class="ctl">地形編號<input type="number" id="seed" min="1" max="999" value="7" inputmode="numeric"><output></output></label>
+        <p class="plan">地層構造：軟硬岩交錯會有差異侵蝕（岩層垂直海岸＝岬灣海岸；平行海岸＝平直的海崖；也可以用下面的走向、傾角滑桿自訂）；均質岩層只有節理造成的強弱差異；厚層石灰岩是大洋路型，底部較軟的泥灰岩被浪掏空，留下大跨距的海蝕門與海蝕柱。版本三的岬角間距固定約 80 m（320 × 240 格兩個、800 × 600 格五個）；節理橫切岬角，海蝕門沿節理發育。海灣深入：硬岩越耐蝕、細泥流失越多，海灣就切得越深。岩層走向：岩層在地圖上延伸的方向（90° 垂直海岸、0° 平行海岸）；岩層傾角：層面和水平面的夾角（0° 水平、90° 直立）。小方塊會即時顯示岩層的樣子。設定與編號都相同時，起始海岸完全相同。</p>
+        </div>
+        </details>
+      </section>
+      <section class="grp">
+        <div class="three">
+          <button class="start" id="start">開始模擬</button><button id="pause" disabled>暫停模擬</button><button id="restart" disabled>重新模擬</button>
+        </div>
+        <div class="row">
+          <button class="primary" id="emerge">離水</button>
+          <button class="sink" id="submerge">沉水</button>
+          <select id="slAmt" aria-label="海平面變化的高度"><option value="2">2 m</option><option value="5" selected>5 m</option><option value="10">10 m</option><option value="15">15 m</option></select>
+        </div>
+        <p class="plan" id="slNote"></p>
+      </section>
+      <section class="grp">
+        <h3 class="hand">觀察</h3>
+        <label class="ctl">速度<input type="range" id="speed" min="1" max="40" value="4"><output id="speedO">4×</output></label>
+        <label class="ctl">垂直誇大<input type="range" id="ex" min="1" max="6" value="1"><output id="exO">×1</output></label>
+        <label class="ctl sel">畫風<select id="style"><option value="0" selected>色鉛筆</option><option value="1">平滑著色</option></select></label>
+        <div class="row">
+          <label class="chk"><input type="checkbox" id="crest" checked>波峰線</label>
+          <label class="chk"><input type="checkbox" id="energy">波浪能量</label>
+          <label class="chk"><input type="checkbox" id="current">沿岸流</label>
+          <label class="chk"><input type="checkbox" id="ftagOn" checked>地形標註</label>
+          <label class="chk"><input type="checkbox" id="contour">等高線 2 m</label>
+          <label class="chk"><input type="checkbox" id="lineOn" checked>剖面線</label>
+          <label class="chk" id="jointChk" hidden><input type="checkbox" id="jointOn">節理</label>
+          <label class="chk" id="patchChk" hidden><input type="checkbox" id="patchOn" checked>細格範圍</label>
+        </div>
+      </section>
+      <dl class="facts">
+        <dt>網格</dt><dd id="fGrid"></dd>
+        <dt>運算</dt><dd id="fCpu"></dd>
+        <dt>流暢度</dt><dd id="fFps">—</dd>
+        <dt>海平面</dt><dd id="fSL">±0 m</dd>
+        <dt>海蝕洞・門</dt><dd id="fArch">—</dd>
+        <dt>海蝕柱</dt><dd id="fStack">—</dd>
+        <dt>海階階數</dt><dd id="fT">0</dd>
+        <dt id="fPatchT" hidden>細格區</dt><dd id="fPatch" hidden></dd>
+      </dl>
+      <ol class="log" id="log" aria-label="事件紀錄"></ol>
+    </aside>
+  </div>
+  <p class="note">示意模型：波浪以簡化的波射線模型計算折射、繞射與淺水碎波；海崖以「掏出凹壁→頂板崩落」的方式後退，懸空的頂板另存一層高度（因此能出現海蝕洞、海蝕門與海蝕柱）；泥沙依波浪能量被拾起，隨沿岸流與擴散搬運，在能量低處堆積成沙灘。每格 2 m（版本三每格 0.5 m），時間尺度與速率都經過壓縮與簡化，數值僅供教學示意。版本三每格 0.5 m：320 × 240 格是 160 m × 120 m（岩層直立、垂直海岸時是兩個岬角夾一個海灣），800 × 600 格是 400 m × 300 m（岬角間距一樣約 80 m，所以有五個岬角）；海崖、凹壁、海蝕洞、海蝕門與頂板都在 0.5 m 細格上計算；波浪與泥沙在 2 m 的網格上計算，再內插到細格。岩層直立時，節理（主節理約 40 m、次要節理約 12 m 一條）全部橫切岬角、和岬角延伸的方向垂直：浪從岬角兩側沿同一條節理往裡掏，兩邊接通就成了海蝕門；洞頂被浪越掏越高、頂板越來越薄，撐不住時從洞口往內崩落，前端留下海蝕柱。細到 1.5 m 以下的岩柱撐不住頂板。地層構造選「厚層石灰岩・底部較軟（大洋路型）」時：岩層近水平，海面上約 12 m 以下是較軟的泥灰岩、上面是一樣厚的石灰岩；幾條垂直海岸、膠結較好的長條會凸出成岬角，被平行海岸的節理切成一節一節。浪從岬角兩側沿節理掏穿成海蝕門，頂板能撐多遠看厚度（兩端撐的拱可跨約頂板厚度的兩倍，所以同一條岬角上有機會同時有兩個以上的門；一端撐的岩簷只能懸出約一成五）；門洞越掏越高、頂板越來越薄就塌下，前端留成海蝕柱；太細長的海蝕柱也會倒。浪峰線每三分之一個波長畫一條。</p>
+</div>
+<script>
+{
+// 海蝕地形模擬核心
+// 2.5D 雙層高度場：每格有「下層實體」（基岩 r ＋ 堆積層 sed，頂面 g）與可有可無的「懸空頂板」[cR, hR]。
+// 頂板＝海蝕凹壁／海蝕洞／海蝕門的頂部；下方的空隙可以進水。
+// 單位：水平以格為單位（1 格 = DX 公尺），高程以公尺為單位，時間以年為單位。
+function createCoastSim(seed, opt) {
+  opt = opt || {};
+  const FULL = !!opt.full;                          // 版本三：整個沙盒都用 0.5 m 細格（160 m × 120 m）
+  const BIG = FULL && opt.size === '800x600';         // 版本三 800 × 600：每格一樣 0.5 m，範圍放大成 400 m × 300 m
+  const NX = FULL ? (BIG ? 201 : 81) : 320, NY = FULL ? (BIG ? 151 : 61) : 240, N = NX * NY, DX = 2;
+  const WX = FULL ? NX - 1 : NX, WY = FULL ? NY - 1 : NY; // 沙盒寬、深（格）
+  const K = 6, DT = 1;
+  const H0 = 2.0, E0 = H0 * H0, GAMMA = 0.72, L0 = 60;   // 外海浪高、碎波指標、深水波長
+  const NH = 2.5, TMIN = 2.5, BERM = 1.6, CUTD = 1.2;    // 凹壁高、頂板最薄、灘肩高、平台深
+  const KE = 0.07, ES = 1.0, EU = 0.3;     // 侵蝕係數：軟岩、均一岩（硬岩依「海灣深入」設定）
+  let EH = 0.06, YF = 1;
+  const KQ = 0.4, KPICK = 0.06, KDEP = 0.09, KLS = 0.32, KON = 0.05, KDF = 0.07, KAB = 0.0035;
+  const MAT_ROCK = 15;
+  const LAND = Math.max(0.3, Math.min(0.8, (opt.land == null ? (FULL ? 75 : 55) : opt.land) / 100));
+  const SIN = opt.sinu == null ? (FULL ? 2 : 3) : opt.sinu, RUG = opt.rug == null ? (FULL ? 2 : 4) : opt.rug;
+  let alt = opt.alt == null ? true : !!opt.alt, strike = opt.strike == null ? 90 : opt.strike, dip = opt.dip == null ? 85 : opt.dip;
+  // 版本三「厚層石灰岩」（大洋路型）：近水平、底部是較軟的泥灰岩，上面是厚層石灰岩；節理間距大
+  let LS = FULL && opt.lith === 'ls'; if (LS) alt = true;
+  const YLS = opt.yls == null ? 0.3 : opt.yls; // 大洋路型浪大，崩下來的岩屑大多被帶走，只剩零星小沙灘
+  const LSH = opt.lsh == null ? 24 : opt.lsh, MT0 = opt.mt == null ? LSH / 2 : opt.mt; // 大洋路型：石灰岩台地高（海岸）與泥灰岩頂面；上下兩層在海面上一樣厚
+  let waveDeg = opt.wave || 0;
+  let HEADS = FULL ? (BIG ? 5 : 2) : opt.heads == null ? 4 : opt.heads;   // 版本三：岬角間距約 80 m（160 m 兩個、400 m 五個）
+    // 岬角數量：直立岩層橫切海岸時，沙盒內約有幾組硬岩
+  let BAYL = opt.bay == null ? 3 : opt.bay;         // 海灣深入：1 淺 … 5 深
+  const FINE = FULL || !!opt.fine; let fineReady = false;     // 版本二：岬角細格
+  let SL = 0, epoch = 0, year = 0, step = 0;
+
+  // ---------- 亂數與雜訊 ----------
+  let s0 = seed >>> 0;
+  function rnd() { s0 = (s0 + 0x6D2B79F5) >>> 0; let t = s0; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  const PERM = new Float32Array(4096); for (let i = 0; i < 4096; i++) PERM[i] = rnd() * 2 - 1;
+  function lat(i, j) { return PERM[(((i * 73856093) ^ (j * 19349663)) >>> 0) & 4095]; }
+  function vnoise(x, y) {
+    const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const a = lat(i, j), b = lat(i + 1, j), c = lat(i, j + 1), d = lat(i + 1, j + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function fbm(x, y, o) { let s = 0, a = 0.5, f = 1; for (let k = 0; k < (o || 4); k++) { s += a * vnoise(x * f + 17.3 * k, y * f - 9.1 * k); a *= 0.5; f *= 2; } return s; }
+  let rs = (seed * 2246822519 ^ 0x27d4eb2f) >>> 0; // 事件用亂數（崩塌），與地形生成分開
+  function erand() { rs = (rs + 0x6D2B79F5) >>> 0; let t = rs; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+
+  // ---------- 岩層（與著色器共用同一公式） ----------
+  const LPH = [rnd() * 6.283, rnd() * 6.283, rnd() * 6.283, rnd() * 6.283];
+  const LAY = { n: [0, 0, 1], P: 8, A: 1, FH: 0.4, off: 0, on: alt }; let jReady = false; let KEs = KE;
+  function setLayers(a, st, dp, heads, lith) {
+    if (lith != null) { LS = FULL && lith === 'ls'; if (jReady) setBay(BAYL); }
+    alt = !!a || LS; strike = st; dip = dp; LAY.on = alt; if (heads && !FULL) HEADS = heads;
+    // 版本三（160 m 的小沙盒）：直立岩層的硬岩帶較窄（約 26 m），岬角兩側的洞比較快接通；
+    // 近水平岩層海面附近整層都是軟岩，照原速度幾千年就把陸地吃光，所以海崖後退放慢
+    if (FULL) { LAY.FH = dp >= 30 ? (opt.fh || 0.32) : 0.4; KEs = dp >= 30 ? KE : KE * (opt.kef || 0.2); }
+    const S = st * Math.PI / 180, D = dp * Math.PI / 180, sd = Math.sin(D);
+    LAY.n = [-Math.sin(S) * sd, Math.cos(S) * sd, Math.cos(D)];
+    LAY.P = 8 + (WX * DX / HEADS - 8) * Math.pow(sd, 1.5); // 一組軟＋硬岩層的厚度 (m)：直立時＝海岸長度÷岬角數量
+    LAY.A = Math.min(LAY.P * (0.05 + 0.1 * sd), 4 + 0.05 * LAY.P); // 層面起伏
+    // 讓起始海岸線中央、海平面的位置正好落在軟岩層中央（近水平時：海面附近是軟岩、上方是硬岩帽）
+    LAY.off = -(WX * 0.5 * DX * LAY.n[0] + WY * LAND * DX * LAY.n[1]);
+    if (LS) {
+      // 厚層石灰岩：一組層厚 300 m、九成是石灰岩（硬）→ 只剩一段 30 m 的泥灰岩（軟），頂面放在海平面上 MT0 m；層面起伏約 ±3 m
+      const D2 = Math.min(dp, 8) * Math.PI / 180, s2 = Math.sin(D2);
+      LAY.n = [-Math.sin(S) * s2, Math.cos(S) * s2, Math.cos(D2)]; LAY.P = 300; LAY.FH = 0.9; LAY.A = opt.lsa == null ? 1.8 : opt.lsa;
+      LAY.off = -(WX * 0.5 * DX * LAY.n[0] + WY * LAND * DX * LAY.n[1]) + 15 - MT0 * LAY.n[2];
+      KEs = KE * (opt.kls || 0.6);
+    }
+    if (typeof buildJoints === 'function' && jReady && (Math.abs(dp - jDip) > 0.5 || LS !== jLS)) buildJoints();
+    else if (FINE && fineReady && step === 0) resetFine();
+  }
+  setLayers(alt, strike, dip);
+  function layerNoise(xm, ym) { return Math.sin(0.021 * xm + LPH[0]) * Math.sin(0.017 * ym + LPH[1]) + 0.5 * Math.sin(0.047 * xm - 0.039 * ym + LPH[2]) + 0.3 * Math.sin(0.093 * xm + 0.071 * ym + LPH[3]); }
+  function isHard(xm, ym, z) { const n = LAY.n, s = xm * n[0] + ym * n[1] + z * n[2] + LAY.A * layerNoise(xm, ym) + LAY.off, u = s / LAY.P - Math.floor(s / LAY.P); return Math.abs(u - 0.5) < LAY.FH * 0.5; }
+  function rockAt(x, y, z) { return alt ? (isHard(x * DX, y * DX, z) ? 2 : 1) : 0; } // 0 均一、1 軟岩、2 硬岩
+  const ERO = [EU, ES, EH], SPAN = [2, 1, 3], YIELD0 = [0.16, 0.16, 0.22], YIELD = YIELD0.slice();
+  // 海浪作用帶的岩性：直立岩層的節理帶是破碎岩，硬岩在節理上也容易被掏空
+  function ersAt(x, y, jlv) { let e = 0.5 * (ERO[rockAt(x, y, SL - 0.5)] + ERO[rockAt(x, y, SL + 1.5)]); if (dip >= 30 && jlv > 0.45 && e < 0.35) e = 0.35; return e; }
+  function setBay(L) { // 海灣深入：硬岩越耐蝕、細粒泥沙流失越多（沙灘越晚擋住海灣），海灣就切得越深
+    BAYL = L; EH = [0.12, 0.085, 0.06, 0.042, 0.03][L - 1]; YF = [1.3, 1.12, 1, 0.82, 0.65][L - 1];
+    ERO[2] = EH; for (let i = 0; i < 3; i++) YIELD[i] = YIELD0[i] * YF * (LS ? YLS : 1); ersKey = '';
+  }
+  // 頂板能撐多遠：硬岩較遠；層面近水平時，節理會把薄薄的硬岩帽切斷，頂板跨不過節理
+  const spanAt = (c, rk) => dip < 30 ? (jl[c] > 0.45 ? 0 : Math.min(2, SPAN[rk])) : SPAN[rk];
+
+  // ---------- 網格狀態 ----------
+  const r = new Float32Array(N), sed = new Float32Array(N);
+  const lt = new Float32Array(N * K), lm = new Uint8Array(N * K), ln = new Uint8Array(N);
+  const v = new Uint8Array(N), cR = new Float32Array(N), hR = new Float32Array(N), dmg = new Float32Array(N);
+  const ce = new Int8Array(N).fill(-1), jw = new Float32Array(N), jl = new Float32Array(N), q = new Float32Array(N), qn = new Float32Array(N);
+  const E = new Float32Array(N), ANG = new Float32Array(N), PH = new Float32Array(N), BRK = new Float32Array(N);
+  const UX = new Float32Array(N), UY = new Float32Array(N), DRV = new Float32Array(N), DIV = new Float32Array(N);
+  const zb = new Float32Array(N), zs = new Float32Array(N), zs2 = new Float32Array(N), tmp = new Float32Array(N);
+  const act = new Uint8Array(N), sdist = new Uint8Array(N), vis = new Uint8Array(N), lab = new Int32Array(N), qbuf = new Int32Array(N);
+  let order = new Int32Array(N), actList = new Int32Array(N), nAct = 0, coast = new Int32Array(N), nCoast = 0;
+  const g = c => r[c] + sed[c];
+  const top = c => v[c] ? hR[c] : r[c] + sed[c];
+  const sea = new Uint8Array(N).fill(1);
+  const wet = c => sea[c] !== 0 && r[c] + sed[c] < SL - 0.02;
+
+  function deposit(c, a, m) {
+    if (!(a > 1e-6)) return;
+    const b = c * K, n = ln[c];
+    if (n > 0 && lm[b + n - 1] === m) lt[b + n - 1] += a;
+    else if (n < K) { lm[b + n] = m; lt[b + n] = a; ln[c] = n + 1; }
+    else { lt[b] += lt[b + 1]; for (let k = 1; k < K - 1; k++) { lt[b + k] = lt[b + k + 1]; lm[b + k] = lm[b + k + 1]; } lm[b + K - 1] = m; lt[b + K - 1] = a; }
+    sed[c] += a;
+  }
+  function erodeSed(c, a) {
+    if (!(a > 0)) return 0;
+    const b = c * K; let rem = Math.min(a, sed[c]); const got = rem;
+    while (rem > 1e-7 && ln[c] > 0) { const t = b + ln[c] - 1; if (lt[t] > rem) { lt[t] -= rem; rem = 0; } else { rem -= lt[t]; lt[t] = 0; ln[c]--; } }
+    sed[c] -= got; if (ln[c] === 0 || sed[c] < 1e-5) { sed[c] = 0; ln[c] = 0; }
+    return got;
+  }
+  function lowerTo(c, z) { // 把下層實體削到高度 z，回傳削掉的厚度
+    const g0 = g(c); if (g0 <= z) return 0;
+    if (r[c] >= z) { const s = sed[c]; erodeSed(c, s); const d = r[c] - z; r[c] = z; return s + d; }
+    return erodeSed(c, g0 - z);
+  }
+  function topMat(c) { const b = c * K; for (let k = ln[c] - 1; k >= 0; k--) if (lt[b + k] >= 0.12) return lm[b + k]; return MAT_ROCK; }
+
+  // ---------- 初始地形 ----------
+  const yshore = new Float32Array(NX);
+  for (let x = 0; x < NX; x++) {
+    const amp = SIN * (FULL ? 1.6 : 4.6), f = FULL ? 0.02 + 0.003 * SIN : 0.010 + 0.0016 * SIN;
+    const w = fbm(x * f, 3.3, 2 + Math.round(SIN / 3)) * 1.6;
+    yshore[x] = FULL ? Math.max(WY * 0.22, Math.min(WY * 0.82, WY * LAND + amp * w)) : Math.max(14, Math.min(NY - 22, NY * LAND + amp * w));
+  }
+  // 版本三：沙盒底部＝最深海床再往下 10 m；原本到 −30 m 多出來的高度加到海面上的陸地
+  let ZBOT = -30, EXTRA = 0, SEAMIN = -26;
+  if (FULL) {
+    SEAMIN = 0;
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const ys = yshore[x]; if (y > ys) SEAMIN = Math.min(SEAMIN, -Math.min(26, 3 + 0.095 * (y - ys) * DX) - 0.6); }
+    ZBOT = Math.floor(SEAMIN) - 10; EXTRA = Math.max(0, ZBOT + 30);
+  }
+  const VSP = FULL ? 400 : 42 + rnd() * 12, VPH = FULL ? 400 - WX / 2 + 0 * rnd() : rnd() * 60; // 版本三：一條小溪谷流進中央的海灣
+  for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+    const c = y * NX + x, ys = yshore[x];
+    // 版本三：160 m 的小沙盒用較密的起伏，崎嶇度直接控制整片陸地的丘陵起伏
+    const relief = FULL ? RUG * (2.2 * fbm(x * 0.06, y * 0.05 + 40, 4) + 1.2 * fbm(x * 0.15 + 9, y * 0.15, 3)) : RUG * (2.6 * fbm(x * 0.028, y * 0.009 + 40, 4) + 1.0 * fbm(x * 0.07 + 9, y * 0.07, 3));
+    let z;
+    if (y <= ys) {
+      const dIn = (ys - y) * DX;
+      const base = 4 + 0.032 * dIn + (FULL ? 3.2 : RUG * 1.6); // 版本三：崎嶇度只改起伏，不抬高整體陸地
+      let land = Math.max(1.2 + 0.015 * dIn, base + relief * (0.45 + 0.55 * Math.min(1, dIn / 120)));
+      if (EXTRA > 0) { const u = Math.min(1, dIn / 40); land += EXTRA * (0.4 + 0.6 * u * u * (3 - 2 * u)); }
+      if (LS) land = LSH + 0.035 * dIn + 0.4 * relief; // 大洋路型：平坦的石灰岩台地（海岸約 24 m，往內陸緩升）
+      // 河谷：崎嶇度越高，谷越深；谷底向海緩降，沉水時會變成溺谷
+      if (!FULL) { const uu = x + (FULL ? 4 : 11) * fbm(y * (FULL ? 0.04 : 0.015), 91, 2) + VPH, dv = Math.abs(uu / VSP - Math.round(uu / VSP)) * VSP;
+      const vw = FULL ? 4.5 - 1.5 * Math.min(1, dIn / 100) : 8.5 - 3.5 * Math.min(1, dIn / 300), vk = Math.exp(-(dv / vw) * (dv / vw)) * Math.min(1, RUG / 6);
+      const zf = 0.6 + 0.024 * dIn;
+      if (land > zf) land = land * (1 - vk) + zf * vk; } // 版本三不放中央溪谷
+      const t = Math.min(1, dIn / 8), sm = t * t * (3 - 2 * t);
+      z = -3 + (land + 3) * sm;
+    } else {
+      const dOut = (y - ys) * DX;
+      z = -Math.min(26, 3 + 0.095 * dOut) + 0.6 * fbm(x * 0.05, y * 0.05, 2) + relief * 0.12 * Math.exp(-dOut / 24);
+    }
+    r[c] = z;
+    jw[c] = Math.exp(0.42 * fbm(x * 0.07, y * 0.07, 3) + 0.38 * fbm(x * 0.28 + 31, y * 0.28, 2)) * (0.9 + 0.2 * rnd());
+  }
+  // 兩組節理：較易被海浪打開，海蝕洞、海蝕門常沿節理發育（岩層方向改變時重算）
+  const jw0 = jw.slice();
+  const JP = { o1: 0, o2: 0, a1: 0, a2: 0, S1: 21, S2: 17 }, coreF = new Float32Array(N);
+  let jF = 1, jL = 0, jD = 0; const jd = new Uint8Array(N);
+  function jointAt(x, y, wid) { // 連續座標（格）上的節理：jF＝侵蝕加乘、jL＝是否在節理上（0～1）
+    const u1 = y + JP.a1 * x + 2.5 * fbm(x * 0.03, 77, 2) + JP.o1, u2 = x + JP.a2 * y + 2.5 * fbm(y * 0.03, 55, 2) + JP.o2;
+    const d1 = Math.abs(u1 / JP.S1 - Math.round(u1 / JP.S1)) * JP.S1, d2 = Math.abs(u2 / JP.S2 - Math.round(u2 / JP.S2)) * JP.S2;
+    const e1 = Math.exp(-d1 * d1 / wid), e2 = Math.exp(-d2 * d2 / wid);
+    jF = 1 + 1.3 * e1 + 0.9 * e2; jL = Math.max(e1, e2); jD = e1 >= e2 ? 1 : 2; // 1：沿 x 延伸的節理、2：沿 y 延伸
+  }
+  function buildJoints() {
+    let js = (seed * 1103515245 + 12345) >>> 0;
+    const jr = () => { js = (js + 0x6D2B79F5) >>> 0; let t = js; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    JP.o1 = jr() * 20; JP.o2 = jr() * 16; JP.a1 = (jr() - 0.5) * 0.5; JP.a2 = (jr() - 0.5) * 0.5;
+    const jsc = 0.42 + 0.58 * Math.sin(dip * Math.PI / 180); JP.S1 = 21 * jsc; JP.S2 = 17 * jsc; // 近水平的砂岩節理較密
+    // 膠結特別好的硬塊（近水平岩層才多）：海崖退過去後會留在平台上，成為蕈狀岩的頸部
+    coreF.fill(1);
+    if (LS) {
+      // 厚層石灰岩：幾條垂直海岸、膠結較好的長條（寬約 12～16 m、往陸地延伸 50～60 m，侵蝕速度只有約 5%）。
+      // 周圍的海崖退過去後，它們凸出成岬角；平行海岸的節理橫切長條（節理帶不膠結），浪從兩側沿節理掏穿成海蝕門，
+      // 門頂崩落後前端那一節留成海蝕柱，一條岬角可以接連留下好幾根
+      const nB = opt.ncore || Math.max(3, Math.round(WX * DX / 53)), gap = WX / nB;
+      for (let i = 0; i < nB; i++) {
+        const cx = gap * (i + 0.3 + 0.4 * jr()), ys0 = yshore[Math.max(0, Math.min(NX - 1, Math.round(cx)))];
+        const hw = (opt.cw || 3) + jr() * 1, y0 = ys0 - (opt.clen || 27) - jr() * 4, y1 = ys0 + 2, ph = jr() * 6.283, sk = (jr() - 0.5) * 0.25;
+        for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(NY - 1, Math.ceil(y1)); y++) {
+          const xc = cx + sk * (y - ys0) + 0.8 * Math.sin(y * 0.35 + ph), w = hw * (1 + 0.12 * Math.sin(y * 0.6 - ph));
+          for (let x = Math.max(0, Math.floor(xc - w - 1)); x <= Math.min(NX - 1, Math.ceil(xc + w + 1)); x++) {
+            const d = Math.abs(x - xc), c = y * NX + x;
+            if (d < w && y < y1 - 0.5) coreF[c] = Math.min(coreF[c], opt.corev || 0.05);
+            else if (d < w + 1) coreF[c] = Math.min(coreF[c], 0.5);
+          }
+        }
+      }
+    }
+    const nCore = LS ? 0 : Math.round(N / 140 * Math.max(0, 1 - Math.sin(dip * Math.PI / 180) * 1.6));
+    for (let i = 0; i < nCore; i++) {
+      const cx = jr() * NX, cy = jr() * NY, rad = 0.7 + jr() * 1.1;
+      for (let y = Math.max(0, Math.floor(cy - 3)); y <= Math.min(NY - 1, Math.ceil(cy + 3)); y++) for (let x = Math.max(0, Math.floor(cx - 3)); x <= Math.min(NX - 1, Math.ceil(cx + 3)); x++) {
+        const d = Math.hypot(x - cx, y - cy); if (d < rad) coreF[y * NX + x] = 0.12;
+      }
+    }
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+      const c = y * NX + x; jointAt(x, y, 1.2);
+      jw[c] = jw0[c] * coreF[c] * jF; jl[c] = coreF[c] < 0.5 ? 0 : jL; jd[c] = jD;
+      const ex = Math.min(x, NX - 1 - x); if (ex < 6) jw[c] *= 0.25 + 0.75 * ex / 6; // 沙盒左右邊緣較穩定，避免邊界效應
+    }
+    jDip = dip; jLS = LS; ersKey = '';
+    if (FINE && fineReady && step === 0) resetFine();
+  }
+  let jDip = NaN, jLS = false, wcall = 0, ersSL = NaN, ersKey = '';
+  buildJoints(); jReady = true;
+  const r0 = r.slice();
+
+  // ---------- 波浪：折射、繞射、碎波 ----------
+  let TH = 0, dX = 0, dY = -1;
+  function blur(src, dst, R) { // 可分離方框模糊（邊界夾住）
+    const w = 1 / (2 * R + 1);
+    for (let y = 0; y < NY; y++) {
+      let s = 0; const o = y * NX;
+      for (let k = -R; k <= R; k++) s += src[o + Math.max(0, Math.min(NX - 1, k))];
+      for (let x = 0; x < NX; x++) { tmp[o + x] = s * w; s += src[o + Math.min(NX - 1, x + R + 1)] - src[o + Math.max(0, x - R)]; }
+    }
+    for (let x = 0; x < NX; x++) {
+      let s = 0;
+      for (let k = -R; k <= R; k++) s += tmp[Math.max(0, Math.min(NY - 1, k)) * NX + x];
+      for (let y = 0; y < NY; y++) { dst[y * NX + x] = s * w; s += tmp[Math.min(NY - 1, y + R + 1) * NX + x] - tmp[Math.max(0, y - R) * NX + x]; }
+    }
+  }
+  function bil(a, x, y) {
+    if (x < 0) x = 0; else if (x > NX - 1.001) x = NX - 1.001;
+    if (y < 0) y = 0; else if (y > NY - 1.001) y = NY - 1.001;
+    const i = x | 0, j = y | 0, fx = x - i, fy = y - j, c = j * NX + i;
+    return (a[c] * (1 - fx) + a[c + 1] * fx) * (1 - fy) + (a[c + NX] * (1 - fx) + a[c + NX + 1] * fx) * fy;
+  }
+  function setWave(deg) {
+    waveDeg = deg; TH = deg * Math.PI / 180; dX = Math.sin(TH); dY = -Math.cos(TH);
+    // 依「沿波浪前進方向的距離」排序（計數排序）
+    let lo = 1e9, hi = -1e9; const key = new Int32Array(N);
+    for (let c = 0; c < N; c++) { const u = Math.round(((c % NX) * dX + ((c / NX) | 0) * dY) * 4); key[c] = u; if (u < lo) lo = u; if (u > hi) hi = u; }
+    const cnt = new Int32Array(hi - lo + 2);
+    for (let c = 0; c < N; c++) cnt[key[c] - lo + 1]++;
+    for (let i = 1; i < cnt.length; i++) cnt[i] += cnt[i - 1];
+    for (let c = 0; c < N; c++) order[cnt[key[c] - lo]++] = c;
+    ANG.fill(TH); SA.fill(dX); CA.fill(-dY); E.fill(0);
+    waves(4);
+  }
+  setBay(BAYL);
+  const SA = new Float32Array(N), CA = new Float32Array(N).fill(1);
+  const LT = new Float32Array(401); for (let i = 0; i <= 400; i++) { const D = i * 0.1; LT[i] = DX / (L0 * Math.sqrt(Math.tanh(6.2832 * Math.max(D, 0.05) / L0))); }
+  const GZX = new Float32Array(N), GZY = new Float32Array(N), BOR = new Float32Array(N), ERS = new Float32Array(N), SD = new Float32Array(N);
+  const PW = new Float32Array(1201); for (let i = 0; i <= 1200; i++) PW[i] = 0.26 * Math.pow(i / 20 * DX, 0.75);
+  const KREF = 1.25, RAISE = 0.0035; // 略為誇大折射，讓波峰線繞向岬角的樣子看得出來
+  const CT = new Float32Array(601); for (let i = 0; i <= 600; i++) CT[i] = Math.sqrt(Math.tanh(6.2832 * Math.max(0.25, i * 0.05) / L0));
+  const cel = D => CT[D <= 0 ? 0 : D >= 30 ? 600 : (D * 20) | 0];
+  // 近岸海床：離岸越遠越深（等深線跟著海岸線彎曲）；軟岩的海床被磨得快，硬岩留在水下成為岬角前的淺灘
+  function shoreface() {
+    const INF = 1e6;
+    for (let c = 0; c < N; c++) SD[c] = (sea[c] && r[c] + sed[c] < SL - 0.02) ? INF : 0;
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const c = y * NX + x; if (!SD[c]) continue; let d = SD[c];
+      if (x > 0) d = Math.min(d, SD[c - 1] + 1); if (y > 0) { d = Math.min(d, SD[c - NX] + 1); if (x > 0) d = Math.min(d, SD[c - NX - 1] + 1.414); if (x < NX - 1) d = Math.min(d, SD[c - NX + 1] + 1.414); } SD[c] = d; }
+    for (let y = NY - 1; y >= 0; y--) for (let x = NX - 1; x >= 0; x--) { const c = y * NX + x; if (!SD[c]) continue; let d = SD[c];
+      if (x < NX - 1) d = Math.min(d, SD[c + 1] + 1); if (y < NY - 1) { d = Math.min(d, SD[c + NX] + 1); if (x < NX - 1) d = Math.min(d, SD[c + NX + 1] + 1.414); if (x > 0) d = Math.min(d, SD[c + NX - 1] + 1.414); } SD[c] = d; }
+    const nsteps = step === 0 ? 0 : 8;
+    if (!nsteps) return;
+    for (let c = 0; c < N; c++) {
+      const d = SD[c]; if (d === 0 || d > 60 || v[c] || inP[c]) continue;
+      const zt = SL - CUTD - PW[Math.min(1200, (d * 20) | 0)];
+      if (r[c] <= zt || sed[c] > 0.3) continue;
+      const D = SL - r[c]; if (D > 14) continue;
+      const x = c % NX, y = (c / NX) | 0;
+      const rate = 0.0045 * nsteps * Math.min(1.5, (E[c] + BOR[c] + 0.25 * E0) / E0) * ERO[rockAt(x, y, r[c])] * jw[c];
+      r[c] = Math.max(zt, r[c] - rate);
+    }
+  }
+  function seaMask() { // 只有和外海相連的低地才算海（內陸窪地不算）
+    sea.fill(0); let qh = 0, qt = 0; const lim = SL - 0.02;
+    for (let x = 0; x < NX; x++) { const c = (NY - 1) * NX + x; if (r[c] + sed[c] < lim) { sea[c] = 1; qbuf[qt++] = c; } }
+    while (qh < qt) {
+      const p = qbuf[qh++], x = p % NX;
+      if (x > 0 && !sea[p - 1] && r[p - 1] + sed[p - 1] < lim) { sea[p - 1] = 1; qbuf[qt++] = p - 1; }
+      if (x < NX - 1 && !sea[p + 1] && r[p + 1] + sed[p + 1] < lim) { sea[p + 1] = 1; qbuf[qt++] = p + 1; }
+      if (p >= NX && !sea[p - NX] && r[p - NX] + sed[p - NX] < lim) { sea[p - NX] = 1; qbuf[qt++] = p - NX; }
+      if (p < N - NX && !sea[p + NX] && r[p + NX] + sed[p + NX] < lim) { sea[p + NX] = 1; qbuf[qt++] = p + NX; }
+    }
+    // 緊鄰海的格子也標成 1：之後被削低時立刻算海
+    for (let c = 0; c < N; c++) if (!sea[c]) { const x = c % NX; if ((x > 0 && sea[c - 1] === 1) || (x < NX - 1 && sea[c + 1] === 1) || (c >= NX && sea[c - NX] === 1) || (c < N - NX && sea[c + NX] === 1)) sea[c] = 2; }
+  }
+  function waves(iters) {
+    seaMask();
+    for (let c = 0; c < N; c++) { const gc = r[c] + sed[c]; zb[c] = gc < SL + 1 ? gc : SL + 1; }
+    blur(zb, zs, 4); blur(zs, zs, 3);
+    if (wcall++ % 3 === 0 || iters > 1) { blur(zb, zs2, 7); blur(zs2, zs2, 4); }
+    shoreface();
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+      const c = y * NX + x, x0 = x > 0 ? c - 1 : c, x1 = x < NX - 1 ? c + 1 : c, y0 = y > 0 ? c - NX : c, y1 = y < NY - 1 ? c + NX : c;
+      GZX[c] = (zs[x1] - zs[x0]) / ((x1 - x0) * DX || 1); GZY[c] = (zs[y1] - zs[y0]) / ((y1 - y0) / NX * DX || 1);
+    }
+    if (ersSL !== SL || ersKey !== LAY.n.join() + alt) { // 海浪作用帶（SL-0.5 ~ SL+1.5）的岩性，供海崖與平台使用
+      ersSL = SL; ersKey = LAY.n.join() + alt;
+      for (let c = 0; c < N; c++) { const x = c % NX, y = (c / NX) | 0; ERS[c] = ersAt(x, y, jl[c]) * jw[c]; }
+    }
+    const lim = SL - 0.02;
+    for (let it = 0; it < (iters || 1); it++) {
+      for (let y = 1; y < NY - 1; y++) for (let x = 1; x < NX - 1; x++) {
+        const c = y * NX + x; if (r[c] + sed[c] >= lim || !sea[c]) { DIV[c] = 0; continue; }
+        const a = ANG[c];
+        const ax = (r[c + 1] + sed[c + 1] < lim ? ANG[c + 1] : a) - (r[c - 1] + sed[c - 1] < lim ? ANG[c - 1] : a);
+        const ay = (r[c + NX] + sed[c + NX] < lim ? ANG[c + NX] : a) - (r[c - NX] + sed[c - NX] < lim ? ANG[c - NX] : a);
+        DIV[c] = 0.5 * (CA[c] * ax + SA[c] * ay);
+      }
+      for (let k = 0; k < N; k++) {
+        const c = order[k], x = c % NX, y = (c / NX) | 0, gc = r[c] + sed[c];
+        const a = ANG[c], sa = Math.sin(a), ca = Math.cos(a);
+        const ux = x - sa, uy = y + ca, out = ux < 0 || uy < 0 || ux > NX - 1 || uy > NY - 1;
+        if (gc >= lim || !sea[c]) { E[c] = 0; BRK[c] = 0; BOR[c] = 0; ANG[c] = TH; SA[c] = dX; CA[c] = -dY; PH[c] = out ? (ux * dX + uy * dY) * DX / L0 : bil(PH, ux, uy) + DX / 18; continue; }
+        const nx = ca, ny = sa;
+        let Eu, Au, Pu, Bu;
+        if (out && uy > NY - 1) { Eu = E0; Au = TH; Pu = (ux * dX + uy * dY) * DX / L0; Bu = 0; }
+        else if (out) { // 左右邊界：只有夠深的水域才有外來的波浪，避免沿著邊界切出水道
+          const D0 = SL - gc, f = D0 < 2 ? 0 : D0 > 8 ? 1 : (D0 - 2) / 6, cx = ux < 0 ? 0 : ux > NX - 1 ? NX - 1 : ux;
+          Eu = E0 * f + (1 - f) * bil(E, cx, uy); Au = TH; Pu = (ux * dX + uy * dY) * DX / L0; Bu = 0;
+        }
+        else { Eu = 0.7 * bil(E, ux, uy) + 0.15 * bil(E, ux + nx, uy + ny) + 0.15 * bil(E, ux - nx, uy - ny); Au = bil(ANG, ux, uy); Pu = bil(PH, ux, uy); Bu = bil(BOR, ux, uy); }
+        const D = SL - r[c]; // 水下的沙不擋浪（只用基岩算水深），露出水面的沙灘才會保護海崖
+        // 折射（司乃耳定律）：波速 c ∝ √tanh(kD)，波射線往波速較慢（較淺）的一側偏轉
+        const cm = cel(SL - bil(zs, x - nx * 1.5, y - ny * 1.5)), cp = cel(SL - bil(zs, x + nx * 1.5, y + ny * 1.5)), c0 = cel(SL - zs[c]);
+        let da = KREF * (cm - cp) / (3 * c0);
+        if (da > 0.25) da = 0.25; else if (da < -0.25) da = -0.25;
+        let an = Au + da; if (an > TH + 1.45) an = TH + 1.45; else if (an < TH - 1.45) an = TH - 1.45;
+        let dv = DIV[c]; if (dv > 0.35) dv = 0.35; else if (dv < -0.35) dv = -0.35;
+        let e = Eu * (1 - dv + 0.5 * dv * dv), b = Bu * 0.84;
+        if (v[c]) { e *= 0.72; b *= 0.72; } // 洞內能量衰減
+        e *= 1 - 0.06 * Math.exp(-D / 2);           // 淺水摩擦
+        const hm = GAMMA * D, em = hm * hm;
+        if (e > em) { BRK[c] = e - em; b += e - em; e = em; } else BRK[c] = 0;
+        E[c] = e > 3 * E0 ? 3 * E0 : e; BOR[c] = b > 2 * E0 ? 2 * E0 : b; ANG[c] = an; SA[c] = Math.sin(an); CA[c] = Math.cos(an);
+        PH[c] = Pu + LT[D < 40 ? (D * 10) | 0 : 400];
+      }
+    }
+    currents();
+  }
+  // 沿岸流與向岸推移：只算在碎波帶與灘面
+  function currents() {
+    nAct = 0;
+    for (let c = 0; c < N; c++) {
+      UX[c] = UY[c] = DRV[c] = 0; act[c] = 0;
+      const x = c % NX, y = (c / NX) | 0, gc = g(c);
+      let drive;
+      if (gc < SL - 0.02 && sea[c]) {
+        const D = SL - gc; if (D > 9) { act[c] = 2; continue; }
+        drive = (E[c] + 0.6 * BOR[c]) * Math.exp(-D / 2.5);
+      } else if (gc < SL + BERM && sea[c] && (sed[c] > 0.05 || gc < SL + 0.4)) { // 灘面：鄰近水域的上衝流
+        let m = 0;
+        if (x > 0 && wet(c - 1)) m = Math.max(m, E[c - 1] + BOR[c - 1]); if (x < NX - 1 && wet(c + 1)) m = Math.max(m, E[c + 1] + BOR[c + 1]);
+        if (y > 0 && wet(c - NX)) m = Math.max(m, E[c - NX] + BOR[c - NX]); if (y < NY - 1 && wet(c + NX)) m = Math.max(m, E[c + NX] + BOR[c + NX]);
+        if (m <= 0) continue;
+        drive = 0.8 * m;
+      } else continue;
+      act[c] = 1; actList[nAct++] = c; DRV[c] = drive;
+      const x0 = Math.max(0, x - 1), x1 = Math.min(NX - 1, x + 1), y0 = Math.max(0, y - 1), y1 = Math.min(NY - 1, y + 1);
+      let mx = (zs2[y * NX + x1] - zs2[y * NX + x0]) / (x1 - x0), my = (zs2[y1 * NX + x] - zs2[y0 * NX + x]) / (y1 - y0);
+      const ml = Math.hypot(mx, my);
+      if (ml < 1e-4) { mx = -dX; my = -dY; } else { mx /= ml; my /= ml; } // 指向陸地
+      const a = ANG[c], dlx = Math.sin(a), dly = -Math.cos(a);
+      const dm = Math.max(0, dlx * mx + dly * my), tx = dlx - (dlx * mx + dly * my) * mx, ty = dly - (dlx * mx + dly * my) * my;
+      const cr = KON * drive * Math.max(0, 1 - drive / 0.8); // 低能量時把沙推向岸邊
+      let ux = KLS * drive * dm * tx + cr * mx, uy = KLS * drive * dm * ty + cr * my;
+      const um = Math.hypot(ux, uy); if (um > 0.4) { ux *= 0.4 / um; uy *= 0.4 / um; }
+      UX[c] = ux; UY[c] = uy;
+    }
+    // 海岸格：露出水面的實體格且鄰近水域
+    nCoast = 0;
+    for (let c = 0; c < N; c++) {
+      if (v[c] || wet(c)) continue;
+      const x = c % NX, y = (c / NX) | 0;
+      if ((x > 0 && act[c - 1] === 1) || (x < NX - 1 && act[c + 1] === 1) || (y > 0 && act[c - NX] === 1) || (y < NY - 1 && act[c + NX] === 1)) coast[nCoast++] = c;
+    }
+  }
+
+  // ---------- 海崖侵蝕：凹壁 → 海蝕洞 → 崩落 ----------
+  const events = [];
+  let nCollapse = 0, nRoof = 0;
+  function bestWet(c) { // 鄰近能量最大的水域格
+    const x = c % NX, y = (c / NX) | 0; let b = -1, be = -1;
+    const t = o => { if (wet(o) && E[o] > be) { be = E[o]; b = o; } };
+    if (x > 0) t(c - 1); if (x < NX - 1) t(c + 1); if (y > 0) t(c - NX); if (y < NY - 1) t(c + NX);
+    return b;
+  }
+  function supported(c, S, cr) { // 頂板是否在 S 格內連到夠高的實體
+    let qh = 0, qt = 0; qbuf[qt++] = c; vis[c] = 1; const seen = [c]; let ok = false;
+    while (qh < qt && !ok) {
+      const p = qbuf[qh++], d = vis[p], x = p % NX, y = (p / NX) | 0;
+      const nb = [x > 0 ? p - 1 : -1, x < NX - 1 ? p + 1 : -1, y > 0 ? p - NX : -1, y < NY - 1 ? p + NX : -1];
+      for (const o of nb) {
+        if (o < 0 || o === c || vis[o]) continue;
+        if (!v[o]) { if (g(o) >= cr + TMIN) { ok = true; break; } continue; }
+        if (d < S) { vis[o] = d + 1; seen.push(o); qbuf[qt++] = o; }
+      }
+    }
+    for (const s of seen) vis[s] = 0;
+    return ok;
+  }
+  function addDebris(c, vol) {
+    if (!(vol > 0)) return;
+    const w = wet(c) ? c : bestWet(c);
+    if (w >= 0) q[w] += vol; else deposit(c, vol, epoch);
+  }
+  function openWater(c) { // 是否緊鄰沒有頂板的開闊水域
+    const x = c % NX, y = (c / NX) | 0;
+    return (x > 0 && !v[c - 1] && wet(c - 1)) || (x < NX - 1 && !v[c + 1] && wet(c + 1)) || (y > 0 && !v[c - NX] && wet(c - NX)) || (y < NY - 1 && !v[c + NX] && wet(c + NX));
+  }
+  function cut(c) {
+    const x = c % NX, y = (c / NX) | 0, t = g(c), gp = SL - CUTD, cr = SL + NH;
+    const rk = rockAt(x, y, cr + 1);
+    let deb;
+    const sp = spanAt(c, rk);
+    // 海蝕洞只沿著「朝海浪方向延伸」的節理往裡鑽：浪是從節理的延伸方向打進來的才算
+    const along = (a, b) => dip >= 30 && jl[a] > 0.45 && (jd[a] === 1 ? Math.abs(a - b) === 1 : Math.abs(a - b) === NX);
+    let joint = false;
+    if (x > 0 && wet(c - 1) && along(c, c - 1)) joint = true; if (x < NX - 1 && wet(c + 1) && along(c, c + 1)) joint = true;
+    if (y > 0 && wet(c - NX) && along(c, c - NX)) joint = true; if (y < NY - 1 && wet(c + NX) && along(c, c + NX)) joint = true;
+    if (sp > 0 && t >= cr + TMIN && !joint && !openWater(c)) {
+      // 凹壁只有一格深：後面這格被掏空時，前面懸著的岩簷先崩落（沿節理的海蝕洞例外，可以一直往裡鑽）
+      const lip = o => { if (v[o] && openWater(o) && !along(o, c)) roofCollapse(o); };
+      if (x > 0) lip(c - 1); if (x < NX - 1) lip(c + 1); if (y > 0) lip(c - NX); if (y < NY - 1) lip(c + NX);
+    }
+    if (sp > 0 && t >= cr + TMIN && supported(c, sp, cr)) {
+      lowerTo(c, gp); v[c] = 1; cR[c] = cr; hR[c] = t; deb = cr - gp;
+    } else { deb = lowerTo(c, gp); nCollapse++; }
+    ce[c] = epoch; dmg[c] = 0;
+    addDebris(c, deb * YIELD[rockAt(x, y, SL)]);
+  }
+  function cliffs() {
+    for (let i = 0; i < nCoast; i++) {
+      const c = coast[i]; if (v[c] || wet(c) || inP[c]) continue;
+      if (sed[c] > 0.4 && g(c) < SL + BERM + 0.5) continue; // 沙灘保護
+      const x = c % NX, y = (c / NX) | 0;
+      let ei = 0, o, e; const lim = SL - 0.02, zone = dip < 30 || jl[c] > 0.12; // 洞內只沿節理破碎帶往裡掏
+      const th = 0.2 * E0; // 洞內的浪要超過門檻才掏得動
+      for (let k = 0; k < 4; k++) {
+        o = k === 0 ? (x > 0 ? c - 1 : -1) : k === 1 ? (x < NX - 1 ? c + 1 : -1) : k === 2 ? (y > 0 ? c - NX : -1) : (y < NY - 1 ? c + NX : -1);
+        if (o < 0 || !sea[o] || r[o] + sed[o] >= lim) continue;
+        e = E[o] + BOR[o]; if (v[o]) e = (zone || openWater(o)) ? e - th : 0;
+        if (e > ei) ei = e;
+      }
+      { // 窄沙灘擋不住暴潮：前方灘面的上衝流仍會打到崖腳
+        if (x > 0 && act[c - 1] === 1 && (e = 0.6 * DRV[c - 1]) > ei) ei = e;
+        if (x < NX - 1 && act[c + 1] === 1 && (e = 0.6 * DRV[c + 1]) > ei) ei = e;
+        if (y > 0 && act[c - NX] === 1 && (e = 0.6 * DRV[c - NX]) > ei) ei = e;
+        if (y < NY - 1 && act[c + NX] === 1 && (e = 0.6 * DRV[c + NX]) > ei) ei = e;
+      }
+      if (ei <= 1e-4) continue;
+      dmg[c] += KEs * DT * (ei / E0) * ERS[c];
+      if (dmg[c] >= 1) cut(c);
+    }
+  }
+  function roofCollapse(c) {
+    const deb = (hR[c] - cR[c]) * YIELD[rockAt(c % NX, (c / NX) | 0, cR[c] + 1)];
+    v[c] = 0; nRoof++;
+    addDebris(c, deb);
+  }
+  function supportCheck() {
+    let qh = 0, qt = 0;
+    for (let c = 0; c < N; c++) {
+      sdist[c] = 0; if (!v[c]) continue;
+      const x = c % NX, y = (c / NX) | 0, need = cR[c] + TMIN - 0.3;
+      if ((x > 0 && !v[c - 1] && g(c - 1) >= need) || (x < NX - 1 && !v[c + 1] && g(c + 1) >= need) || (y > 0 && !v[c - NX] && g(c - NX) >= need) || (y < NY - 1 && !v[c + NX] && g(c + NX) >= need)) { sdist[c] = 1; qbuf[qt++] = c; }
+    }
+    while (qh < qt) {
+      const p = qbuf[qh++], d = sdist[p] + 1, x = p % NX, y = (p / NX) | 0;
+      if (d > 250) continue;
+      if (x > 0 && v[p - 1] && !sdist[p - 1]) { sdist[p - 1] = d; qbuf[qt++] = p - 1; }
+      if (x < NX - 1 && v[p + 1] && !sdist[p + 1]) { sdist[p + 1] = d; qbuf[qt++] = p + 1; }
+      if (y > 0 && v[p - NX] && !sdist[p - NX]) { sdist[p - NX] = d; qbuf[qt++] = p - NX; }
+      if (y < NY - 1 && v[p + NX] && !sdist[p + NX]) { sdist[p + NX] = d; qbuf[qt++] = p + NX; }
+    }
+    for (let c = 0; c < N; c++) {
+      if (!v[c] || inP[c]) continue;
+      const x = c % NX, y = (c / NX) | 0, rk = rockAt(x, y, cR[c] + 1), d = sdist[c] || 99;
+      let fall = d > spanAt(c, rk) || hR[c] - cR[c] < TMIN * 0.8;
+      if (!fall && SL > cR[c] - 0.4 && erand() < 0.03) fall = true;               // 沉水的頂板逐漸被打掉
+      if (!fall && erand() < 1.6e-5 * 3 * d * (rk === 1 ? 3 : 1) * (hR[c] - cR[c] < 5 ? 2 : 1)) fall = true; // 風化崩落
+      if (fall) { roofCollapse(c); continue; }
+      // 洞頂的岩塊一塊塊掉下來：跨距越大，洞頂升得越快（洞越來越高、頂板越來越薄）
+      if (d < 99) cR[c] = Math.min(hR[c] - TMIN * 0.85, cR[c] + 3 * RAISE * Math.max(0, d - 0.5) * DX * (0.5 + erand()) * (rk === 1 ? 1.5 : 1));
+    }
+  }
+  // 海蝕平台的磨蝕
+  function abrasion() {
+    for (let i = 0; i < nAct; i++) {
+      const c = actList[i]; if (sed[c] > 0.05 || inP[c]) continue;
+      const gc = g(c); if (gc >= SL - 0.02) continue;
+      const D = SL - gc; if (D > 4.5) continue;
+      const d = KAB * DT * (E[c] + BOR[c]) / E0 * ERS[c] * Math.exp(-D / 1.2);
+      r[c] -= d;
+    }
+  }
+
+  // ---------- 泥沙：拾起、搬運（沿岸流＋向岸推移＋擴散）、堆積 ----------
+  function sediment() {
+    for (let i = 0; i < nAct; i++) {
+      const c = actList[i], dr = DRV[c], cap = KQ * dr;
+      // 平衡高度：能量越大，沙面越低；只有低能量處才會堆出露出水面的沙灘
+      const hcap = v[c] ? SL - 0.6 : SL + BERM - 3 * dr + Math.min(1.6, 0.35 * Math.max(0, q[c] - cap - 0.5)), gc = g(c); // 沙源充足時，沙灘可以堆得更高
+      if (gc > hcap + 0.02 && sed[c] > 0) { const e = erodeSed(c, Math.min(KPICK * 2 * (gc - hcap), 0.05)); q[c] += e; }
+      else if (q[c] < cap) { const e = erodeSed(c, KPICK * (cap - q[c])); q[c] += e; }
+      else {
+        let d = KDEP * (q[c] - cap); const room = hcap - gc;
+        if (d > room) d = Math.max(0, room);
+        if (d > 0) { deposit(c, d, epoch); q[c] -= d; }
+      }
+    }
+    for (let i = 0; i < nAct; i++) { // 洞內的懸浮泥沙被帶出洞口
+      const c = actList[i]; if (!v[c] || q[c] <= 0) continue;
+      const x = c % NX, y = (c / NX) | 0; let b = -1, be = -1, o;
+      if (x > 0) { o = c - 1; if (act[o] === 1 && !v[o] && DRV[o] > be) { be = DRV[o]; b = o; } }
+      if (x < NX - 1) { o = c + 1; if (act[o] === 1 && !v[o] && DRV[o] > be) { be = DRV[o]; b = o; } }
+      if (y > 0) { o = c - NX; if (act[o] === 1 && !v[o] && DRV[o] > be) { be = DRV[o]; b = o; } }
+      if (y < NY - 1) { o = c + NX; if (act[o] === 1 && !v[o] && DRV[o] > be) { be = DRV[o]; b = o; } }
+      if (b < 0) { for (const p of [c - 1, c + 1, c - NX, c + NX]) if (p >= 0 && p < N && v[p] && act[p] === 1) { b = p; break; } }
+      if (b >= 0) { q[b] += 0.2 * q[c]; q[c] *= 0.8; }
+    }
+    qn.set(q);
+    for (let i = 0; i < nAct; i++) {
+      const c = actList[i], x = c % NX, y = (c / NX) | 0, qc = q[c];
+      // 右、下兩個面（每個面只算一次）＋ 邊界流出
+      for (let s = 0; s < 2; s++) {
+        const inside = s === 0 ? x < NX - 1 : y < NY - 1;
+        const uc = s === 0 ? UX[c] : UY[c], dc = KDF * DRV[c];
+        if (!inside) { qn[c] -= Math.max(0, uc) * qc + 0.5 * dc * qc; continue; }
+        const o = s === 0 ? c + 1 : c + NX, ao = act[o];
+        if (!ao) continue; // 乾燥陸地：不透水
+        if (ao === 2) { // 流向深水：直接沉積
+          const F = Math.max(0, uc) * qc + dc * qc * 0.5;
+          if (F > 0) { const f = Math.min(F, 0.3 * qc); qn[c] -= f; deposit(o, f, epoch); }
+          continue;
+        }
+        const uo = s === 0 ? UX[o] : UY[o], uf = 0.5 * (uc + uo), df = 0.5 * (dc + KDF * DRV[o]);
+        let F = (uf > 0 ? uf * qc : uf * q[o]) + df * (qc - q[o]);
+        if (F > 0.3 * qc) F = 0.3 * qc; else if (F < -0.3 * q[o]) F = -0.3 * q[o];
+        qn[c] -= F; qn[o] += F;
+      }
+      // 左、上兩個面：只處理鄰格為深水或邊界的情況（其餘已由鄰格處理）
+      if (x === 0) qn[c] -= Math.max(0, -UX[c]) * qc + 0.5 * KDF * DRV[c] * qc;
+      else if (act[c - 1] === 2) { const f = Math.min(0.3 * qc, Math.max(0, -UX[c]) * qc + 0.5 * KDF * DRV[c] * qc); qn[c] -= f; deposit(c - 1, f, epoch); }
+      if (y === 0) qn[c] -= Math.max(0, -UY[c]) * qc;
+      else if (act[c - NX] === 2) { const f = Math.min(0.3 * qc, Math.max(0, -UY[c]) * qc + 0.5 * KDF * DRV[c] * qc); qn[c] -= f; deposit(c - NX, f, epoch); }
+    }
+    for (let i = 0; i < nAct; i++) { const c = actList[i], a = qn[c] * (1 - 0.002 * DRV[c]); q[c] = a > 0 ? a : 0; } // 磨耗：細粒部分流失
+    // 水下坡度過陡的沙往下滑
+    if (step % 2 === 0) for (let i = 0; i < nAct; i++) {
+      const c = actList[i]; if (sed[c] < 0.05) continue;
+      const x = c % NX, y = (c / NX) | 0, gc = r[c] + sed[c];
+      let lo = -1, ld = 0.5, o, d; // 每格（2 m）最多 0.5 m 高差
+      if (x > 0) { o = c - 1; d = gc - r[o] - sed[o]; if (d > ld && !v[o]) { ld = d; lo = o; } }
+      if (x < NX - 1) { o = c + 1; d = gc - r[o] - sed[o]; if (d > ld && !v[o]) { ld = d; lo = o; } }
+      if (y > 0) { o = c - NX; d = gc - r[o] - sed[o]; if (d > ld && !v[o]) { ld = d; lo = o; } }
+      if (y < NY - 1) { o = c + NX; d = gc - r[o] - sed[o]; if (d > ld && !v[o]) { ld = d; lo = o; } }
+      if (lo >= 0) deposit(lo, erodeSed(c, Math.min(sed[c], 0.25 * (ld - 0.5))), lm[c * K + ln[c] - 1] || epoch);
+    }
+  }
+
+  // ---------- 辨識：海蝕洞、海蝕門、海蝕柱、蕈狀岩、沙灘 ----------
+  const feats = { arches: 0, caves: 0, stacks: 0, mush: 0, list: [] }; let lastComp = [];
+  let lastFeat = { arches: 0, stacks: 0, mush: 0 }; const evLast = {};
+  function detect() {
+    lab.fill(0);
+    const solid = c => !v[c] && r[c] >= SL + 0.5;
+    let nl = 0; const comp = [0];
+    for (let c0 = 0; c0 < N; c0++) {
+      if (lab[c0] || !solid(c0)) continue;
+      nl++; let qh = 0, qt = 0; qbuf[qt++] = c0; lab[c0] = nl;
+      let size = 0, edge = false, sx = 0, sy = 0, zmax = -1e9;
+      while (qh < qt) {
+        const p = qbuf[qh++], x = p % NX, y = (p / NX) | 0; size++; sx += x; sy += y; zmax = Math.max(zmax, g(p));
+        if (y === 0 || x === 0 || x === NX - 1) edge = true;
+        const nb = [x > 0 ? p - 1 : -1, x < NX - 1 ? p + 1 : -1, y > 0 ? p - NX : -1, y < NY - 1 ? p + NX : -1];
+        for (const o of nb) if (o >= 0 && !lab[o] && solid(o)) { lab[o] = nl; qbuf[qt++] = o; }
+      }
+      comp.push({ size, edge, x: sx / size, y: sy / size, z: zmax, voids: 0 });
+      // 孤立的小岩塊：上方較軟的岩層被雨水風化剝掉，留下硬岩帽（層面近水平時）
+      if (!edge && size <= 30 && dip < 30 && !inP[c0]) {
+        const memb = qbuf.slice(0, qt);
+        for (const p of memb) {
+          weatherTop(p);
+          const x = p % NX, y = (p / NX) | 0;
+          if (x > 0 && v[p - 1]) weatherTop(p - 1); if (x < NX - 1 && v[p + 1]) weatherTop(p + 1);
+          if (y > 0 && v[p - NX]) weatherTop(p - NX); if (y < NY - 1 && v[p + NX]) weatherTop(p + NX);
+        }
+      }
+    }
+    // 頂板群
+    const vl = new Int32Array(N); let arches = 0, caves = 0; const list = [];
+    for (let c0 = 0; c0 < N; c0++) {
+      if (!v[c0] || vl[c0]) continue;
+      let qh = 0, qt = 0; qbuf[qt++] = c0; vl[c0] = 1; const labs = new Set(); let size = 0, sx = 0, sy = 0, zt = 0, maxd = 0;
+      while (qh < qt) {
+        const p = qbuf[qh++], x = p % NX, y = (p / NX) | 0; size++; sx += x; sy += y; zt = Math.max(zt, hR[p]); maxd = Math.max(maxd, sdist[p] || 0);
+        const nb = [x > 0 ? p - 1 : -1, x < NX - 1 ? p + 1 : -1, y > 0 ? p - NX : -1, y < NY - 1 ? p + NX : -1];
+        for (const o of nb) { if (o < 0) continue; if (v[o]) { if (!vl[o]) { vl[o] = 1; qbuf[qt++] = o; } } else if (lab[o] && g(o) >= cR[p] + TMIN - 0.3) labs.add(lab[o]); }
+      }
+      labs.forEach(l => { comp[l].voids += size; if (labs.size >= 2) comp[l].arch = true; });
+      // 深入程度：從洞口（鄰接開闊水域）往內走幾格
+      let pen = 0;
+      if (labs.size < 2 && size >= 4) {
+        const memb = qbuf.slice(0, qt); const dd = new Map(); const qq = [];
+        for (const p of memb) { const x = p % NX, y = (p / NX) | 0; let open = false;
+          if (x > 0 && !v[p - 1] && wet(p - 1)) open = true; if (x < NX - 1 && !v[p + 1] && wet(p + 1)) open = true;
+          if (y > 0 && !v[p - NX] && wet(p - NX)) open = true; if (y < NY - 1 && !v[p + NX] && wet(p + NX)) open = true;
+          if (open) { dd.set(p, 1); qq.push(p); } }
+        for (let h = 0; h < qq.length; h++) { const p = qq[h], d = dd.get(p), x = p % NX; pen = Math.max(pen, d);
+          for (const o of [x > 0 ? p - 1 : -1, x < NX - 1 ? p + 1 : -1, p - NX, p + NX]) if (o >= 0 && o < N && v[o] && !dd.has(o)) { dd.set(o, d + 1); qq.push(o); } }
+      }
+      const cx = sx / size, cy = sy / size;
+      if (inP[Math.round(cy) * NX + Math.round(cx)]) continue; // 細格範圍內交給細格辨識
+      if (labs.size >= 2) { arches++; list.push({ t: 'arch', x: cx, y: cy, z: zt, n: size }); }
+      else if (pen >= 4) { caves++; list.push({ t: 'cave', x: cx, y: cy, z: zt, pen }); }
+    }
+    let stacks = 0, mush = 0; lastComp = comp;
+    for (let l = 1; l <= nl; l++) {
+      const k = comp[l]; if (k.edge || k.size > 500 || k.arch) continue;
+      const kx = Math.round(k.x), ky = Math.round(k.y);
+      if (inP[ky * NX + kx]) continue;
+      const capHard = alt ? rockAt(kx, ky, SL + NH + 1.2) === 2 && rockAt(kx, ky, SL + 0.3) === 1 : k.z - SL < 7;
+      if (!FULL && k.size <= 20 && k.voids >= k.size && k.z - SL < 9 && capHard) { mush++; list.push({ t: 'mush', x: k.x, y: k.y, z: k.z }); }
+      else if (k.z >= SL + 3) { stacks++; list.push({ t: 'stack', x: k.x, y: k.y, z: k.z }); }
+    }
+    // 沙灘：堆積物露出水面的區塊
+    const bl = new Uint8Array(N);
+    for (let c0 = 0; c0 < N; c0++) {
+      if (bl[c0] || v[c0] || sed[c0] < 0.3 || g(c0) < SL - 0.02 || g(c0) > SL + BERM + 0.6) continue;
+      let qh = 0, qt = 0; qbuf[qt++] = c0; bl[c0] = 1; let size = 0, sx = 0, sy = 0;
+      while (qh < qt) {
+        const p = qbuf[qh++], x = p % NX, y = (p / NX) | 0; size++; sx += x; sy += y;
+        const nb = [x > 0 ? p - 1 : -1, x < NX - 1 ? p + 1 : -1, y > 0 ? p - NX : -1, y < NY - 1 ? p + NX : -1];
+        for (const o of nb) if (o >= 0 && !bl[o] && !v[o] && sed[o] >= 0.3 && g(o) >= SL - 0.02 && g(o) <= SL + BERM + 0.6) { bl[o] = 1; qbuf[qt++] = o; }
+      }
+      if (size >= 14) list.push({ t: 'beach', x: sx / size, y: sy / size, z: SL + 1, n: size });
+    }
+    if (FINE && fineReady) { fineDetect(); arches += ffeats.arches; caves += ffeats.caves; stacks += ffeats.stacks; mush += ffeats.mush; for (const f of ffeats.list) list.push(f); }
+    const ev = (t, ok) => { if (ok && year - (evLast[t] || -1e9) > 300) { evLast[t] = year; events.push({ year, type: t }); } };
+    ev('arch', arches > lastFeat.arches);
+    ev('archfall', stacks > lastFeat.stacks && arches < lastFeat.arches);
+    ev('stack', stacks > lastFeat.stacks && arches >= lastFeat.arches);
+    ev('mush', mush > lastFeat.mush);
+    if (FINE && fineReady && ffeats.toppled) events.push({ year, type: 'stackfall' });
+    lastFeat = { arches, stacks, mush };
+    if (FULL) for (const f of list) { f.x *= RF; f.y *= RF; } // 版本三：座標改用細格
+    Object.assign(feats, { arches, caves, stacks, mush, list });
+  }
+
+  function weatherTop(c) {
+    const x = c % NX, y = (c / NX) | 0, t = top(c), floorZ = SL + NH + 2.2;
+    if (t <= floorZ) return;
+    let z = t; if (alt) { while (z > floorZ && rockAt(x, y, z - 0.3) !== 2) z -= 0.5; } else z = floorZ + 1;
+    const nz = Math.max(z, t - 0.35); if (nz >= t - 0.01) return;
+    if (v[c]) hR[c] = nz; else lowerTo(c, nz);
+  }
+  // ---------- 版本二：岬角細格（每格 DX/RF 公尺），與粗網格雙向耦合 ----------
+  // 粗網格算波浪與泥沙；細格用粗網格的波能侵蝕海崖、掏洞、撐頂板，再把結果平均回粗網格。
+  const RF = 4, FDX = DX / RF;
+  const inP = new Uint8Array(N);
+  let PX0 = 0, PY0 = 0, PX1 = 0, PY1 = 0, FNX = 0, FNY = 0, FN = 0, fdirty = false, fersKey = '';
+  const PWc = 64, PHc = 56;
+  // 版本三：洞內浪能每格衰減（VD）、洞內掏蝕門檻（VTH）、洞口附近浪大時可往兩側擴寬（VWD）、懸空橫樑會崩（BEAM）
+  // （只用在直立岩層；近水平岩層維持版本二的規則）
+  const VD3 = opt.vd || 0.96, VTH3 = opt.vth == null ? 0.1 : opt.vth, VWD3 = opt.vwd == null ? 0.5 : opt.vwd, BEAM3 = opt.beam !== 0;
+  const st3 = () => FULL && dip >= 30 && !LS;
+  const ls3 = () => FULL && LS;
+  // 厚層石灰岩的頂板：一端撐（岩簷）最多懸出厚度 × KC；兩端撐（拱）跨距最多厚度 × 2KB；洞頂在泥灰岩裡上升快、在石灰岩裡慢
+  const CRB = opt.crb == null ? 0.12 : opt.crb, KC = opt.kc == null ? 0.15 : opt.kc, KB = opt.kb == null ? 1.0 : opt.kb, CRM = opt.crm == null ? 0.1 : opt.crm, CRL = opt.crl == null ? 0.004 : opt.crl;
+  const RCL = opt.rcl == null ? 1 : opt.rcl, JSN = opt.jsn || 18, JSP = opt.jsp || 9, JWL = opt.jwl || 0.35;
+  const ABR = opt.abr || 120, TOPK = opt.topk || 0.25; // 拱的兩端至少要 30 m² 的岩體（細格數）
+  const lsCant = th => Math.max(2, KC * th / FDX), lsBrid = th => KB * th / FDX; // 單位：細格
+  // 版本三直立岩層的頂板：跨距（粗格，硬岩約 4 m）、支點至少要幾個相鄰實體（細岩柱不算）、隨機崩落倍率
+  const SPAN3 = opt.sp3 || [2, 1, 2], PIL3 = opt.pil == null ? 3 : opt.pil, RC3 = opt.rc == null ? 8 : opt.rc, EDG3 = opt.edg == null ? 6 : opt.edg;
+  const CRS3 = opt.crs == null ? 0.16 : opt.crs, THN3 = opt.thn == null ? 0.5 : opt.thn;
+  let JX = 0, JY = 1; const JS3 = opt.js3 || 6, JW3 = opt.jw3 || 0.25; // 版本三：岬角延伸方向（岩層走向）、次要節理間距（粗格）與寬度
+  let fjd, fjD, fjS, jVer = 0, fr, fv, fcR, fhR, fdmg, fjw, fjl, fce, fE, fsea, fsed, fbump, fsd, fcoast, nfc = 0, fqbuf, fvis, fERS, fpar, fxc, fyc, fsrc, flab;
+  const ffeats = { list: [], arches: 0, caves: 0, stacks: 0, mush: 0 };
+  const fhash = (i, j) => { let t = (i * 374761393 + j * 668265263 + seed * 1442695041) >>> 0; t = Math.imul(t ^ (t >>> 13), 1274126177); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
+  function choosePatch() { // 放在最靠近中央、橫切海岸線的硬岩帶（之後會成為岬角）
+    if (FULL) { PX0 = 0; PY0 = 0; PX1 = NX - 1; PY1 = NY - 1; return; } // 版本三：整個沙盒
+    let cx = NX / 2;
+    if (alt && dip >= 30) {
+      let best = -1, run = 0;
+      for (let x = 12; x < NX - 12; x++) {
+        const h = rockAt(x, Math.max(0, yshore[x] - 4), SL + 0.5) === 2;
+        if (h) run++;
+        if (!h || x === NX - 13) { if (run >= 6) { const c = x - run / 2; if (best < 0 || Math.abs(c - NX / 2) < Math.abs(best - NX / 2)) best = c; } run = 0; }
+      }
+      if (best >= 0) cx = best;
+    } else { let by = -1; for (let x = Math.round(NX * 0.3); x < NX * 0.7; x++) if (yshore[x] > by) { by = yshore[x]; cx = x; } }
+    PX0 = Math.max(8, Math.min(NX - 8 - PWc, Math.round(cx - PWc / 2)));
+    PY0 = Math.max(4, Math.min(NY - 4 - PHc, Math.round(yshore[Math.round(cx)] - 44)));
+    PX1 = PX0 + PWc; PY1 = PY0 + PHc;
+  }
+  function setupFine() {
+    choosePatch();
+    FNX = (PX1 - PX0) * RF + 1; FNY = (PY1 - PY0) * RF + 1; FN = FNX * FNY;
+    JX = Math.cos(strike * Math.PI / 180); JY = Math.sin(strike * Math.PI / 180);
+    const rS = step === 0 ? r0 : r; // 開始前重設：從原始地形取樣
+    fr = new Float32Array(FN); fv = new Uint8Array(FN); fcR = new Float32Array(FN); fhR = new Float32Array(FN); fdmg = new Float32Array(FN);
+    fjw = new Float32Array(FN); fjl = new Float32Array(FN); fce = new Int8Array(FN).fill(-1); fE = new Float32Array(FN); fsea = new Uint8Array(FN);
+    fsed = new Float32Array(FN); fbump = new Float32Array(FN); fsd = new Uint16Array(FN); fcoast = new Int32Array(FN); fqbuf = new Int32Array(FN); fvis = new Uint16Array(FN);
+    fjd = new Uint8Array(FN); fjD = new Float32Array(FN).fill(1e3); fjS = new Float32Array(FN); fERS = new Float32Array(FN); fpar = new Int32Array(FN); fxc = new Float32Array(FN); fyc = new Float32Array(FN); fsrc = new Uint8Array(FN); flab = new Int32Array(FN);
+    inP.fill(0);
+    for (let y = PY0 + 1; y <= PY1 - 1; y++) for (let x = PX0 + 1; x <= PX1 - 1; x++) inP[y * NX + x] = 1;
+    for (let j = 0; j < FNY; j++) for (let i = 0; i < FNX; i++) {
+      const f = j * FNX + i, xc = PX0 + i / RF, yc = PY0 + j / RF;
+      fxc[f] = xc; fyc[f] = yc; fpar[f] = Math.round(yc) * NX + Math.round(xc);
+      const ring = i === 0 || j === 0 || i === FNX - 1 || j === FNY - 1;
+      fr[f] = bil(rS, xc, yc) + (ring ? 0 : 0.22 * fbm(xc * 0.9, yc * 0.9, 2)); // 細部起伏
+      jointAt(xc, yc, 0.3); // 細格的節理帶較窄（約 1 m）
+      let F1 = jF, L1 = jL, D1 = jD;
+      if (FULL && LS) {
+        // 厚層石灰岩：兩組大間距節理（垂直海岸約 36 m、平行海岸約 26 m），決定岬角、海蝕門與海蝕柱的大小
+        const un = xc + 2.0 * fbm(yc * 0.05, 41, 2) + JP.o2, up = yc + 1.6 * fbm(xc * 0.05, 57, 2) + JP.o1;
+        const dn = Math.abs(un / JSN - Math.round(un / JSN)) * JSN, dq = Math.abs(up / JSP - Math.round(up / JSP)) * JSP;
+        const en = Math.exp(-dn * dn / JWL), ep = Math.exp(-dq * dq / JWL);
+        F1 = 1 + 1.6 * en + 1.6 * ep; L1 = Math.max(en, ep); D1 = ep >= en ? 1 : 2;
+        fjD[f] = Math.min(dn, dq); fjS[f] = dq <= dn ? xc : yc; // 顯示用：到最近節理中線的距離（粗格）、沿節理方向的座標
+      } else if (FULL && dip >= 30 && !opt.v2j) {
+        // 版本三：同樣的主節理（約 40 m）＋次要節理（約 12 m），但全部橫切岬角（和岬角延伸的方向垂直），
+        // 沒有順著岬角的節理：浪從岬角兩側沿同一條節理往裡掏，兩邊接通就是海蝕門
+        const ua = xc * JX + yc * JY, ub = -xc * JY + yc * JX;
+        const u0 = ua + 2.5 * fbm(ub * 0.03, 77, 2) + JP.o1, u1 = ua + 1.2 * fbm(ub * 0.08, 13, 2) + JP.o1 * 0.37;
+        const d0 = Math.abs(u0 / JP.S1 - Math.round(u0 / JP.S1)) * JP.S1, d1 = Math.abs(u1 / JS3 - Math.round(u1 / JS3)) * JS3;
+        const e0 = Math.exp(-d0 * d0 / 0.3), e1 = Math.exp(-d1 * d1 / JW3);
+        F1 = 1 + 1.3 * e0 + 0.9 * e1; L1 = Math.max(e0, e1); D1 = Math.abs(JY) >= Math.abs(JX) ? 1 : 2;
+        fjD[f] = Math.min(d0, d1); fjS[f] = ub; // 顯示用（主節理＋次要節理，同一方向）
+      } else if (dip >= 30) {
+        // 細格才看得到的次要節理（間距約 12～14 m）：把岬角尖端切成一片片岩鰭，海蝕門、海蝕柱多沿它們發育
+        const u1 = yc + JP.a1 * xc * 0.7 + 1.2 * fbm(xc * 0.08, 13, 2) + JP.o1 * 0.37, u2 = xc + JP.a2 * yc * 0.7 + 1.2 * fbm(yc * 0.08, 29, 2) + JP.o2 * 0.41;
+        const S1 = 7, S2 = 6, d1 = Math.abs(u1 / S1 - Math.round(u1 / S1)) * S1, d2 = Math.abs(u2 / S2 - Math.round(u2 / S2)) * S2;
+        const e1 = Math.exp(-d1 * d1 / 0.12), e2 = Math.exp(-d2 * d2 / 0.12);
+        F1 *= 1 + 0.9 * e1 + 0.9 * e2;
+        if (Math.max(e1, e2) > L1) { L1 = Math.max(e1, e2); D1 = e1 >= e2 ? 1 : 2; }
+      }
+      let core = bil(coreF, xc, yc), Lc = core < 0.5 ? 0 : L1;
+      if (FULL && LS && core < 0.999) { const up = yc + 1.6 * fbm(xc * 0.05, 57, 2) + JP.o1, dq = Math.abs(up / JSP - Math.round(up / JSP)) * JSP, ep = Math.exp(-dq * dq / JWL); core = core + (1 - core) * ep; if (ep > 0.12) { Lc = ep; } }
+      fjw[f] = bil(jw0, xc, yc) * core * F1 * (0.85 + 0.3 * fhash(i, j));
+      fjl[f] = Lc; fjd[f] = LS && core < 0.999 && Lc > 0 ? 1 : D1;
+    }
+    fersKey = ''; fdirty = true; fineReady = true; jVer++;
+  }
+  function resetFine() { setupFine(); fineEnergy(0); downsample(); if (FULL) syncView(); }
+  const fwetF = f => fsea[f] === 1 && fr[f] + fsed[f] < SL - 0.02;
+  function wetBil(x, y) { // 只用開闊海水的粗格做雙線性內插
+    const i = Math.max(0, Math.min(NX - 2, Math.floor(x))), j = Math.max(0, Math.min(NY - 2, Math.floor(y))), fx = x - i, fy = y - j;
+    let s = 0, w = 0, c, ww; const lim = SL - 0.02;
+    c = j * NX + i; ww = (1 - fx) * (1 - fy); if (ww > 0 && !v[c] && sea[c] && r[c] + sed[c] < lim) { s += (E[c] + BOR[c]) * ww; w += ww; }
+    c++; ww = fx * (1 - fy); if (ww > 0 && !v[c] && sea[c] && r[c] + sed[c] < lim) { s += (E[c] + BOR[c]) * ww; w += ww; }
+    c += NX - 1; ww = (1 - fx) * fy; if (ww > 0 && !v[c] && sea[c] && r[c] + sed[c] < lim) { s += (E[c] + BOR[c]) * ww; w += ww; }
+    c++; ww = fx * fy; if (ww > 0 && !v[c] && sea[c] && r[c] + sed[c] < lim) { s += (E[c] + BOR[c]) * ww; w += ww; }
+    return w > 0.05 ? s / w : 0;
+  }
+  function fineEnergy(nsteps) {
+    const lim = SL - 0.02, key = LAY.n.join() + alt + SL + EH + dip;
+    if (fersKey !== key) { fersKey = key; for (let f = 0; f < FN; f++) fERS[f] = ersAt(fxc[f], fyc[f], fjl[f]) * fjw[f]; }
+    for (let f = 0; f < FN; f++) { const p = fpar[f]; fsed[f] = (!fv[f] && fr[f] < SL + 1.2 && sed[p] > 0.05) ? Math.max(0, bil(sed, fxc[f], fyc[f])) : 0; }
+    // 細格的海：從粗網格的開闊海水往內灌（窄水道、洞也算）
+    let qh = 0, qt = 0; fsea.fill(0); fsrc.fill(0);
+    for (let f = 0; f < FN; f++) { const p = fpar[f]; if (fr[f] + fsed[f] < lim && sea[p] === 1 && !v[p] && r[p] + sed[p] < lim) { fsea[f] = 1; fsrc[f] = 1; fqbuf[qt++] = f; } }
+    while (qh < qt) {
+      const f = fqbuf[qh++], i = f % FNX;
+      if (i > 0 && !fsea[f - 1] && fr[f - 1] + fsed[f - 1] < lim) { fsea[f - 1] = 1; fqbuf[qt++] = f - 1; }
+      if (i < FNX - 1 && !fsea[f + 1] && fr[f + 1] + fsed[f + 1] < lim) { fsea[f + 1] = 1; fqbuf[qt++] = f + 1; }
+      if (f >= FNX && !fsea[f - FNX] && fr[f - FNX] + fsed[f - FNX] < lim) { fsea[f - FNX] = 1; fqbuf[qt++] = f - FNX; }
+      if (f < FN - FNX && !fsea[f + FNX] && fr[f + FNX] + fsed[f + FNX] < lim) { fsea[f + FNX] = 1; fqbuf[qt++] = f + FNX; }
+    }
+    // 波能：開闊海水取粗網格的值，再往窄水道與洞內傳，每格衰減
+    for (let f = 0; f < FN; f++) fE[f] = fsrc[f] ? wetBil(fxc[f], fyc[f]) : 0;
+    const steep = dip >= 30, VD = st3() ? VD3 : 0.92, LSm = ls3(), VDj = 0.95, VDn = opt.vdn || 0.9; // 厚層石灰岩：沿節理的洞鑽得深，一般凹壁只有幾公尺
+    for (let pass = 0; pass < 2; pass++) {
+      for (let j = 0; j < FNY; j++) for (let i = 0; i < FNX; i++) { const f = j * FNX + i; if (!fsea[f] || fsrc[f]) continue; let m = 0; if (i > 0 && fE[f - 1] > m) m = fE[f - 1]; if (j > 0 && fE[f - FNX] > m) m = fE[f - FNX]; const e = m * (fv[f] ? (LSm ? (fjl[f] > 0.12 ? VDj : VDn) : VD) : 0.93); if (e > fE[f]) fE[f] = e; }
+      for (let j = FNY - 1; j >= 0; j--) for (let i = FNX - 1; i >= 0; i--) { const f = j * FNX + i; if (!fsea[f] || fsrc[f]) continue; let m = 0; if (i < FNX - 1 && fE[f + 1] > m) m = fE[f + 1]; if (j < FNY - 1 && fE[f + FNX] > m) m = fE[f + FNX]; const e = m * (fv[f] ? (LSm ? (fjl[f] > 0.12 ? VDj : VDn) : VD) : 0.93); if (e > fE[f]) fE[f] = e; }
+    }
+    // 磨蝕平台與近岸海床（同粗網格的規則）
+    for (let f = 0; f < FN; f++) {
+      if (!fsea[f] || fv[f] || fsed[f] > 0.05 || fr[f] >= lim) continue;
+      const i = f % FNX, j = (f / FNX) | 0; if (i === 0 || j === 0 || i === FNX - 1 || j === FNY - 1) continue;
+      const D = SL - fr[f];
+      if (D < 4.5) fr[f] -= KAB * DT * nsteps * fE[f] / E0 * fERS[f] * Math.exp(-D / 1.2);
+      const d = bil(SD, fxc[f], fyc[f]), zt = SL - CUTD - PW[Math.min(1200, (d * 20) | 0)];
+      if (fr[f] > zt && D < 14) fr[f] = Math.max(zt, fr[f] - 0.0045 * nsteps * Math.min(1.5, (fE[f] + 0.25 * E0) / E0) * ERO[rockAt(fxc[f], fyc[f], fr[f])] * fjw[f]);
+    }
+    // 細格海岸
+    nfc = 0;
+    for (let j = 1; j < FNY - 1; j++) for (let i = 1; i < FNX - 1; i++) {
+      const f = j * FNX + i; if (fv[f] || fr[f] < lim) continue;
+      if (fwetF(f - 1) || fwetF(f + 1) || fwetF(f - FNX) || fwetF(f + FNX)) fcoast[nfc++] = f;
+    }
+    fdirty = true;
+  }
+  // 垂直海岸方向（沿 y）的節理上撐不住頂板：沿它們掏出的是開口的狹長岩溝，岩溝之間留下岩鰭，海蝕門就從岩鰭打穿
+  // 版本三的節理全部橫切岬角，頂板照岩性撐（沒有岩溝）
+  const fSpan = (f, rk) => (dip < 30 ? (fjl[f] > 0.45 ? 0 : Math.min(2, SPAN[rk])) : FULL ? SPAN3[rk] : (fjl[f] > 0.45 && fjd[f] === 2 ? 0 : SPAN[rk])) * RF;
+  const fOW = f => !fv[f] && fwetF(f);
+  function fOpen(f) { return (!fv[f - 1] && fwetF(f - 1)) || (!fv[f + 1] && fwetF(f + 1)) || (!fv[f - FNX] && fwetF(f - FNX)) || (!fv[f + FNX] && fwetF(f + FNX)); }
+  function fSupported(f0, S, cr) {
+    let qh = 0, qt = 0; fqbuf[qt++] = f0; fvis[f0] = 1; const seen = [f0]; let ok = false;
+    while (qh < qt && !ok) {
+      const p = fqbuf[qh++], d = fvis[p], i = p % FNX;
+      for (let k = 0; k < 4; k++) {
+        const o = k === 0 ? (i > 0 ? p - 1 : -1) : k === 1 ? (i < FNX - 1 ? p + 1 : -1) : k === 2 ? p - FNX : p + FNX;
+        if (o < 0 || o >= FN || o === f0 || fvis[o]) continue;
+        if (!fv[o]) { if (fr[o] >= cr + TMIN) { ok = true; break; } continue; }
+        if (d < S) { fvis[o] = d + 1; seen.push(o); fqbuf[qt++] = o; }
+      }
+    }
+    for (const q2 of seen) fvis[q2] = 0;
+    return ok;
+  }
+  function fDebris(f, vol) { const p = fpar[f]; if (!(vol > 0)) return; if (wet(p)) q[p] += vol; else { const w = bestWet(p); if (w >= 0) q[w] += vol; } }
+  function fRoofCollapse(f) { fDebris(f, (fhR[f] - fcR[f]) * YIELD[rockAt(fxc[f], fyc[f], fcR[f] + 1)] / (RF * RF)); fv[f] = 0; fbump[f] = 0; fdirty = true; }
+  function fineCut(f) {
+    const t = fr[f], gp = SL - CUTD, cr = SL + NH, rk = rockAt(fxc[f], fyc[f], cr + 1), sp = ls3() ? lsCant(t - cr) : fSpan(f, rk);
+    const along = (a, b) => dip >= 30 && fjl[a] > 0.45 && (fjd[a] === 1 ? Math.abs(a - b) === 1 : Math.abs(a - b) === FNX);
+    let joint = false; for (const o of [f - 1, f + 1, f - FNX, f + FNX]) if (fwetF(o) && along(f, o)) joint = true;
+    if (!ls3() && sp > 0 && t >= cr + TMIN && !joint && !fOpen(f)) { // 凹壁只有一格深（0.5 m）：後面被掏空時，前面的岩簷先崩落
+      for (const o of [f - 1, f + 1, f - FNX, f + FNX]) if (fv[o] && fOpen(o) && !along(o, f)) fRoofCollapse(o);
+    }
+    let deb;
+    if (sp > 0 && t >= cr + TMIN && fSupported(f, sp, cr)) { fr[f] = gp; fv[f] = 1; fcR[f] = cr; fhR[f] = t; deb = cr - gp; }
+    else { deb = Math.max(0, t - gp); fr[f] = gp; }
+    fce[f] = epoch; fdmg[f] = 0; fdirty = true;
+    fDebris(f, deb * YIELD[rockAt(fxc[f], fyc[f], SL)] / (RF * RF));
+  }
+  function fineCliffs() {
+    const lim = SL - 0.02, kef = KEs * DT * RF / E0, VTH = st3() ? VTH3 : ls3() ? 0.1 : 0.2, VWD = st3() ? VWD3 : ls3() ? (opt.vwl || 0.3) : 9, LSm = ls3();
+    for (let k = 0; k < nfc; k++) {
+      const f = fcoast[k]; if (fv[f] || fr[f] < lim || fsed[f] > 0.4) continue;
+      // 洞內只沿節理的破碎帶往裡掏；一般岩壁只會被洞口（緊鄰開闊海水的凹壁）後方的浪打到
+      // 洞內的浪要夠大（超過門檻）才掏得動，所以海蝕洞只會深入十來公尺
+      let ei = 0, o, e; const zone = LSm ? (fjl[f] > 0.12 || rockAt(fxc[f], fyc[f], SL + 1) === 1) : (dip < 30 || fjl[f] > 0.12), th = VTH * E0, wd = VWD * E0;
+      o = f - 1; if (fwetF(o)) { e = fv[o] ? ((zone || fE[o] > wd || fOpen(o)) ? fE[o] - th : 0) : fE[o]; if (e > ei) ei = e; }
+      o = f + 1; if (fwetF(o)) { e = fv[o] ? ((zone || fE[o] > wd || fOpen(o)) ? fE[o] - th : 0) : fE[o]; if (e > ei) ei = e; }
+      o = f - FNX; if (fwetF(o)) { e = fv[o] ? ((zone || fE[o] > wd || fOpen(o)) ? fE[o] - th : 0) : fE[o]; if (e > ei) ei = e; }
+      o = f + FNX; if (fwetF(o)) { e = fv[o] ? ((zone || fE[o] > wd || fOpen(o)) ? fE[o] - th : 0) : fE[o]; if (e > ei) ei = e; }
+      if (ei <= 1e-4) continue;
+      fdmg[f] += kef * ei * fERS[f];
+      if (fdmg[f] >= 1) fineCut(f);
+    }
+  }
+  const fHi = (o, need) => o >= 0 && o < FN && !fv[o] && fr[o] >= need;
+  function fPier(o, need) { // 夠粗的支點：本身夠高，四周至少 PIL3 格也是夠高的實體
+    if (!fHi(o, need)) return false;
+    const i = o % FNX; let n = 0;
+    if (i > 0 && fHi(o - 1, need)) n++; if (i < FNX - 1 && fHi(o + 1, need)) n++; if (fHi(o - FNX, need)) n++; if (fHi(o + FNX, need)) n++;
+    return n >= PIL3;
+  }
+  let sLab, sL1, sL2, sD1, sD2, sQc, sQl;
+  function fineSupportLS() {
+    if (!sLab || sLab.length !== FN) { sLab = new Int32Array(FN); sL1 = new Int32Array(FN); sL2 = new Int32Array(FN); sD1 = new Uint16Array(FN); sD2 = new Uint16Array(FN); sQc = new Int32Array(2 * FN + 8); sQl = new Int32Array(2 * FN + 8); }
+    // 1. 實體岩塊分群（每一群是一個可能的支點：陸地、各個海蝕柱）
+    sLab.fill(0); let nl = 0;
+    for (let f0 = 0; f0 < FN; f0++) {
+      if (sLab[f0] || fv[f0] || fr[f0] < SL + 0.5) continue;
+      nl++; let qh = 0, qt = 0; fqbuf[qt++] = f0; sLab[f0] = nl;
+      while (qh < qt) { const p = fqbuf[qh++], i = p % FNX;
+        if (i > 0 && !sLab[p - 1] && !fv[p - 1] && fr[p - 1] >= SL + 0.5) { sLab[p - 1] = nl; fqbuf[qt++] = p - 1; }
+        if (i < FNX - 1 && !sLab[p + 1] && !fv[p + 1] && fr[p + 1] >= SL + 0.5) { sLab[p + 1] = nl; fqbuf[qt++] = p + 1; }
+        if (p >= FNX && !sLab[p - FNX] && !fv[p - FNX] && fr[p - FNX] >= SL + 0.5) { sLab[p - FNX] = nl; fqbuf[qt++] = p - FNX; }
+        if (p < FN - FNX && !sLab[p + FNX] && !fv[p + FNX] && fr[p + FNX] >= SL + 0.5) { sLab[p + FNX] = nl; fqbuf[qt++] = p + FNX; } }
+    }
+    // 只有夠大的岩體（陸地、大塊海蝕柱）能當拱的兩端；小岩柱只撐得住短短的岩簷
+    const csz = new Int32Array(nl + 1); for (let f = 0; f < FN; f++) if (sLab[f]) csz[sLab[f]]++;
+    // 2a. 一端撐（岩簷）：離任何粗壯支點的距離
+    let qh = 0, qt = 0;
+    for (let f = 0; f < FN; f++) { fsd[f] = 0; if (!fv[f]) continue; const i = f % FNX, need = fcR[f] + TMIN - 0.3; if ((i > 0 && fPier(f - 1, need)) || (i < FNX - 1 && fPier(f + 1, need)) || fPier(f - FNX, need) || fPier(f + FNX, need)) { fsd[f] = 1; fqbuf[qt++] = f; } }
+    while (qh < qt) { const p = fqbuf[qh++], d = fsd[p] + 1, i = p % FNX; if (d > 900) continue;
+      if (i > 0 && fv[p - 1] && !fsd[p - 1]) { fsd[p - 1] = d; fqbuf[qt++] = p - 1; }
+      if (i < FNX - 1 && fv[p + 1] && !fsd[p + 1]) { fsd[p + 1] = d; fqbuf[qt++] = p + 1; }
+      if (p >= FNX && fv[p - FNX] && !fsd[p - FNX]) { fsd[p - FNX] = d; fqbuf[qt++] = p - FNX; }
+      if (p < FN - FNX && fv[p + FNX] && !fsd[p + FNX]) { fsd[p + FNX] = d; fqbuf[qt++] = p + FNX; } }
+    // 2b. 兩端撐（拱）：每格記下「最近的大岩體」與「最近的另一個大岩體」的距離
+    sL1.fill(0); sL2.fill(0); qh = 0; qt = 0;
+    const seed = (f, o, need) => { if (o < 0 || o >= FN || !fPier(o, need)) return; const l = sLab[o]; if (!l || csz[l] < ABR || sL1[f] === l || sL2[f] === l) return; if (!sL1[f]) { sL1[f] = l; sD1[f] = 1; } else if (!sL2[f]) { sL2[f] = l; sD2[f] = 1; } else return; sQc[qt] = f; sQl[qt++] = l; };
+    for (let f = 0; f < FN; f++) { if (!fv[f]) continue; const i = f % FNX, need = fcR[f] + TMIN - 0.3; if (i > 0) seed(f, f - 1, need); if (i < FNX - 1) seed(f, f + 1, need); seed(f, f - FNX, need); seed(f, f + FNX, need); }
+    while (qh < qt) {
+      const p = sQc[qh], l = sQl[qh++], d = (sL1[p] === l ? sD1[p] : sD2[p]) + 1, i = p % FNX; if (d > 900) continue;
+      for (let k = 0; k < 4; k++) {
+        const o = k === 0 ? (i > 0 ? p - 1 : -1) : k === 1 ? (i < FNX - 1 ? p + 1 : -1) : k === 2 ? p - FNX : p + FNX;
+        if (o < 0 || o >= FN || !fv[o] || sL1[o] === l || sL2[o] === l) continue;
+        if (!sL1[o]) { sL1[o] = l; sD1[o] = d; } else if (!sL2[o]) { sL2[o] = l; sD2[o] = d; } else continue;
+        sQc[qt] = o; sQl[qt++] = l;
+      }
+    }
+    for (let f = 0; f < FN; f++) {
+      if (!fv[f]) { fsd[f] = 0; continue; }
+      const i = f % FNX, j = (f / FNX) | 0; if (i === 0 || j === 0 || i === FNX - 1 || j === FNY - 1) continue;
+      const th = fhR[f] - fcR[f], d0 = fsd[f] || 9999, d1 = sL1[f] ? sD1[f] : 9999, d2 = sL2[f] ? sD2[f] : 9999;
+      const cant = lsCant(th), brid = lsBrid(th), use = d2 < 9999 ? Math.min(1, (d1 + d2) / (2 * brid)) : Math.min(1, d0 / cant);
+      let fall = th < TMIN * 0.8 || !(d0 <= cant || (d2 < 9999 && d1 + d2 <= 2 * brid));
+      if (!fall && SL > fcR[f] - 0.4 && erand() < 0.03 / RF) fall = true;
+      if (!fall && erand() < 3e-4 * RCL * use * use * use * use) fall = true; // 越接近極限越容易崩
+      if (fall) { fRoofCollapse(f); continue; }
+      // 洞頂：泥灰岩被浪掏得快，碰到石灰岩就慢下來；頂板越來越薄
+      // 拱（只靠兩端撐的部分）底下浪來回沖刷，洞頂在石灰岩裡也會往上掏：門洞越來越高、頂板越來越薄
+      const soft = rockAt(fxc[f], fyc[f], fcR[f] + 0.3) === 1, bridge = d2 < 9999;
+      fcR[f] = Math.min(fhR[f] - TMIN * 0.5, fcR[f] + (soft ? CRM : bridge ? CRB : CRL) * (fE[f] / E0 + 0.3) * (0.5 + erand()));
+      const span = d2 < 9999 && d0 > cant ? Math.min(d1, d2) : 0;
+      fbump[f] = Math.max(0, Math.min(th - TMIN, 6, 0.25 * th, 0.35 * (span - 1) * FDX)); // 拱形：門洞中間高
+    }
+  }
+  function fineSupport() {
+    if (ls3()) return fineSupportLS();
+    let qh = 0, qt = 0; const pil = st3() && PIL3 > 0;
+    for (let f = 0; f < FN; f++) {
+      fsd[f] = 0; if (!fv[f]) continue;
+      const i = f % FNX, need = fcR[f] + TMIN - 0.3;
+      if (pil) { // 版本三：細岩柱（寬不到約 1.5 m）撐不住頂板，支點要是夠粗的岩體
+        if ((i > 0 && fPier(f - 1, need)) || (i < FNX - 1 && fPier(f + 1, need)) || (f >= FNX && fPier(f - FNX, need)) || (f < FN - FNX && fPier(f + FNX, need))) { fsd[f] = 1; fqbuf[qt++] = f; }
+      } else if ((i > 0 && !fv[f - 1] && fr[f - 1] >= need) || (i < FNX - 1 && !fv[f + 1] && fr[f + 1] >= need) || (f >= FNX && !fv[f - FNX] && fr[f - FNX] >= need) || (f < FN - FNX && !fv[f + FNX] && fr[f + FNX] >= need)) { fsd[f] = 1; fqbuf[qt++] = f; }
+    }
+    while (qh < qt) {
+      const p = fqbuf[qh++], d = fsd[p] + 1, i = p % FNX; if (d > 900) continue;
+      if (i > 0 && fv[p - 1] && !fsd[p - 1]) { fsd[p - 1] = d; fqbuf[qt++] = p - 1; }
+      if (i < FNX - 1 && fv[p + 1] && !fsd[p + 1]) { fsd[p + 1] = d; fqbuf[qt++] = p + 1; }
+      if (p >= FNX && fv[p - FNX] && !fsd[p - FNX]) { fsd[p - FNX] = d; fqbuf[qt++] = p - FNX; }
+      if (p < FN - FNX && fv[p + FNX] && !fsd[p + FNX]) { fsd[p + FNX] = d; fqbuf[qt++] = p + FNX; }
+    }
+    for (let f = 0; f < FN; f++) {
+      if (!fv[f]) continue;
+      const i = f % FNX, j = (f / FNX) | 0; if (i === 0 || j === 0 || i === FNX - 1 || j === FNY - 1) continue;
+      const rk = rockAt(fxc[f], fyc[f], fcR[f] + 1), d = fsd[f] || 9999, th = fhR[f] - fcR[f];
+      let fall = d > fSpan(f, rk) || th < TMIN * 0.8;
+      // 懸在水面上、兩側都是開闊海水的細長頂板（岸壁退過去後留下的洞口頂板）撐不住
+      // 版本三：緊鄰開闊海水的頂板邊緣（洞口、岩簷）只能懸出 EDG3 格；門洞變寬後頂板從洞口往內崩，前端留下海蝕柱
+      if (!fall && EDG3 > 0 && st3() && d > EDG3 && fOpen(f)) fall = true;
+      if (!fall && BEAM3 && st3() && d > 2 && ((fOW(f - 1) && fOW(f + 1)) || (fOW(f - FNX) && fOW(f + FNX)))) fall = true;
+      if (!fall && SL > fcR[f] - 0.4 && erand() < 0.03 / RF) fall = true;
+      if (!fall && erand() < 1.6e-5 * 3 * (d / RF) * (rk === 1 ? 3 : 1) * (th < 5 ? 2 : 1) / RF * (st3() ? RC3 : 1)) fall = true;
+      if (fall) { fRoofCollapse(f); continue; }
+      if (d < 9999) { const z = Math.min(fhR[f] - TMIN * 0.85, fcR[f] + 3 * RAISE * Math.max(0, d - 0.5) * FDX * (0.5 + erand()) * (rk === 1 ? 1.5 : 1)); fcR[f] = st3() ? Math.max(fcR[f], z) : z; }
+      // 版本三：節理洞裡的浪（拍打、壓縮空氣）會把洞頂往上掏，海蝕門越來越高
+      // 洞頂可以一直被掏薄，薄到撐不住（下一輪檢查時）就崩落
+      if (CRS3 > 0 && st3() && fjl[f] > 0.12 && fE[f] > 0) fcR[f] = Math.min(fhR[f] - TMIN * THN3, fcR[f] + CRS3 * fE[f] / E0 * (0.5 + erand()));
+      fbump[f] = Math.max(0, Math.min(th - TMIN, 3, 0.3 * (d - 1))); // 頂板底面中間高、兩側低＝拱形
+    }
+  }
+  function downsample() {
+    for (let cy = PY0 + 1; cy <= PY1 - 1; cy++) for (let cx = PX0 + 1; cx <= PX1 - 1; cx++) {
+      const c = cy * NX + cx, i0 = (cx - PX0) * RF - 2, j0 = (cy - PY0) * RF - 2;
+      let nS = 0, sS = 0, nV = 0, sVf = 0, sVc = 0, sVh = 0, nW = 0, sW = 0, cem = -1;
+      for (let j = j0; j < j0 + RF; j++) for (let i = i0; i < i0 + RF; i++) {
+        const f = j * FNX + i;
+        if (fv[f]) { nV++; sVf += fr[f]; sVc += fcR[f]; sVh += fhR[f]; }
+        else if (fr[f] >= SL - 0.02) { nS++; sS += fr[f]; } else { nW++; sW += fr[f]; }
+        if (fce[f] > cem) cem = fce[f];
+      }
+      const half = RF * RF / 2;
+      if (nS >= half) { r[c] = sS / nS; v[c] = 0; }
+      else if (nV >= half || (nV > 0 && nV >= nW && nV + nS >= half)) { r[c] = sVf / nV; v[c] = 1; cR[c] = sVc / nV; hR[c] = sVh / nV; }
+      else { r[c] = (sW + sVf) / Math.max(1, nW + nV); v[c] = 0; }
+      ce[c] = cem;
+    }
+    // 外圈細格跟著粗網格走（接縫處兩邊高度一致）
+    const ringF = f => { const p = fpar[f]; fr[f] = bil(r, fxc[f], fyc[f]); fv[f] = v[p]; fcR[f] = cR[p]; fhR[f] = hR[p]; };
+    for (let i = 0; i < FNX; i++) { ringF(i); ringF(FN - FNX + i); }
+    for (let j = 1; j < FNY - 1; j++) { ringF(j * FNX); ringF(j * FNX + FNX - 1); }
+  }
+  function fineStep() {
+    if (step % 4 === 0) fineEnergy(4);
+    fineCliffs();
+    if (step % 3 === 0) fineSupport();
+    if (fdirty && step % 2 === 0) { downsample(); fdirty = false; }
+  }
+  function fineWeather(f) {
+    const t = fv[f] ? fhR[f] : fr[f], floorZ = SL + NH + 2.2; if (t <= floorZ) return;
+    let z = t; if (alt) { while (z > floorZ && rockAt(fxc[f], fyc[f], z - 0.3) !== 2) z -= 0.5; } else z = floorZ + 1;
+    const nz = Math.max(z, t - 0.35); if (nz >= t - 0.01) return;
+    if (fv[f]) fhR[f] = nz; else fr[f] = nz; fdirty = true;
+  }
+  function fineDetect() {
+    const L = [], solid = f => !fv[f] && fr[f] >= SL + 0.5; flab.fill(0); let toppled = 0;
+    const comp = [0]; let nl = 0;
+    for (let f0 = 0; f0 < FN; f0++) {
+      if (flab[f0] || !solid(f0)) continue;
+      nl++; let qh = 0, qt = 0; fqbuf[qt++] = f0; flab[f0] = nl; let size = 0, edge = false, sx = 0, sy = 0, zm = -1e9;
+      while (qh < qt) {
+        const p = fqbuf[qh++], i = p % FNX, j = (p / FNX) | 0; size++; sx += i; sy += j; if (fr[p] > zm) zm = fr[p];
+        if (i <= 1 || j <= 1 || i >= FNX - 2 || j >= FNY - 2) edge = true;
+        if (i > 0 && !flab[p - 1] && solid(p - 1)) { flab[p - 1] = nl; fqbuf[qt++] = p - 1; }
+        if (i < FNX - 1 && !flab[p + 1] && solid(p + 1)) { flab[p + 1] = nl; fqbuf[qt++] = p + 1; }
+        if (j > 0 && !flab[p - FNX] && solid(p - FNX)) { flab[p - FNX] = nl; fqbuf[qt++] = p - FNX; }
+        if (j < FNY - 1 && !flab[p + FNX] && solid(p + FNX)) { flab[p + FNX] = nl; fqbuf[qt++] = p + FNX; }
+      }
+      comp.push({ size, edge, x: PX0 + sx / size / RF, y: PY0 + sy / size / RF, z: zm, voids: 0 });
+      // 厚層石灰岩：太細長的海蝕柱（等效直徑小於高度的 TOPK 倍）會倒塌
+      if (ls3() && !edge && zm - SL > 8 && 2 * Math.sqrt(size / Math.PI) * FDX < TOPK * (zm - SL) && erand() < 0.15) {
+        const memb = fqbuf.slice(0, qt);
+        for (const p of memb) { fDebris(p, (fr[p] - SL) * YIELD[2] / (RF * RF)); fr[p] = SL - CUTD; fce[p] = epoch;
+          for (const o of [p - 1, p + 1, p - FNX, p + FNX]) if (o >= 0 && o < FN && fv[o]) fRoofCollapse(o); }
+        fdirty = true; toppled++; comp[nl].size = 0; comp[nl].edge = true;
+      }
+      if (!edge && size <= 30 * RF * RF && dip < 30) { const memb = fqbuf.slice(0, qt); for (const p of memb) { fineWeather(p); for (const o of [p - 1, p + 1, p - FNX, p + FNX]) if (o >= 0 && o < FN && fv[o]) fineWeather(o); } }
+    }
+    const vl = new Uint8Array(FN); let arches = 0, caves = 0;
+    for (let f0 = 0; f0 < FN; f0++) {
+      if (!fv[f0] || vl[f0]) continue;
+      let qh = 0, qt = 0; fqbuf[qt++] = f0; vl[f0] = 1; const labs = new Set(); let size = 0, sx = 0, sy = 0, zt = 0, ch = 0, chn = 0;
+      while (qh < qt) {
+        const p = fqbuf[qh++], i = p % FNX; size++; sx += i; sy += (p / FNX) | 0; if (fhR[p] > zt) zt = fhR[p];
+        if (fOpen(p)) { ch += fcR[p] + fbump[p] - Math.max(SL, fr[p]); chn++; }
+        for (const o of [i > 0 ? p - 1 : -1, i < FNX - 1 ? p + 1 : -1, p - FNX, p + FNX]) { if (o < 0 || o >= FN) continue; if (fv[o]) { if (!vl[o]) { vl[o] = 1; fqbuf[qt++] = o; } } else if (flab[o] && fr[o] >= fcR[p] + TMIN - 0.3) labs.add(flab[o]); }
+      }
+      labs.forEach(l => { comp[l].voids += size; if (labs.size >= 2) comp[l].arch = true; });
+      const x = PX0 + sx / size / RF, y = PY0 + sy / size / RF;
+      if (labs.size >= 2 && size >= 6) { arches++; const sz = [...labs].map(l => comp[l].size).sort((a, b) => b - a); L.push({ t: 'arch', x, y, z: zt, n: size, ms: sz[1], nb: sz.filter(v => v >= 100).length, ch: ch / Math.max(1, chn), fine: true }); }
+      else if (size >= 3 * RF * RF) {
+        // 深入程度
+        const memb = fqbuf.slice(0, qt), dd = new Map(), qq = []; let pen = 0;
+        for (const p of memb) if (fOpen(p)) { dd.set(p, 1); qq.push(p); }
+        for (let h = 0; h < qq.length; h++) { const p = qq[h], d = dd.get(p); if (d > pen) pen = d; for (const o of [p - 1, p + 1, p - FNX, p + FNX]) if (o >= 0 && o < FN && fv[o] && !dd.has(o)) { dd.set(o, d + 1); qq.push(o); } }
+        if (pen >= 4 * RF) { caves++; L.push({ t: 'cave', x, y, z: zt, pen: pen / RF, fine: true }); }
+      }
+    }
+    let stacks = 0, mush = 0;
+    for (let l = 1; l <= nl; l++) {
+      const k = comp[l]; if (k.edge || k.arch || k.size > 500 * RF * RF) continue;
+      const capHard = alt ? rockAt(k.x, k.y, SL + NH + 1.2) === 2 && rockAt(k.x, k.y, SL + 0.3) === 1 : k.z - SL < 7;
+      // 版本三不做蕈狀岩（還需要風與雨水的侵蝕，日後另做沙盒）
+      if (!FULL && k.size <= 20 * RF * RF && k.voids >= 0.6 * k.size && k.z - SL < 9 && capHard) { mush++; L.push({ t: 'mush', x: k.x, y: k.y, z: k.z, fine: true }); }
+      else if (k.z >= SL + 3 && k.size >= RF * RF) { stacks++; L.push({ t: 'stack', x: k.x, y: k.y, z: k.z, fine: true }); }
+    }
+    Object.assign(ffeats, { list: L, arches, caves, stacks, mush, toppled });
+  }
+  const COL = { r: 0, s: 0, v: 0, cR: 0, hR: 0, wet: false, ce: -1, c: 0 };
+  function colAt(x, y) { // 剖面取樣：細格範圍內用細格
+    const c = Math.max(0, Math.min(NY - 1, Math.round(y))) * NX + Math.max(0, Math.min(NX - 1, Math.round(x))); COL.c = c;
+    if (FINE && x > PX0 + 0.5 && x < PX1 - 0.5 && y > PY0 + 0.5 && y < PY1 - 0.5) {
+      const f = Math.round((y - PY0) * RF) * FNX + Math.round((x - PX0) * RF);
+      COL.r = fr[f]; COL.s = fsed[f]; COL.v = fv[f]; COL.cR = fcR[f] + fbump[f]; COL.hR = fhR[f]; COL.wet = fwetF(f); COL.ce = fce[f];
+    } else { COL.r = r[c]; COL.s = sed[c]; COL.v = v[c]; COL.cR = cR[c]; COL.hR = hR[c]; COL.wet = wet(c); COL.ce = ce[c]; }
+    return COL;
+  }
+
+  function stepOnce() {
+    if (step % 8 === 0) waves(1);
+    cliffs();
+    if (FINE) fineStep();
+    if (step % 3 === 0) supportCheck();
+    abrasion();
+    sediment();
+    step++; year += DT;
+    if (step % 25 === 0) detect();
+  }
+  function run(n) { for (let i = 0; i < n; i++) stepOnce(); }
+  const slHist = [{ year: 0, sl: 0 }];
+  function changeSL(dz) {
+    for (let c = 0; c < N; c++) if (q[c] > 0) { if (!v[c]) deposit(c, Math.min(q[c], 1.5), epoch); q[c] = 0; } // 懸浮的沙就地沉積
+    slHist.push({ year, sl: SL });
+    SL += dz; epoch = Math.min(6, epoch + 1);
+    slHist.push({ year, sl: SL });
+    events.push({ year, type: dz < 0 ? 'emerge' : 'submerge', dz: Math.abs(dz) });
+    waves(3); detect();
+  }
+
+  if (FINE) setupFine();
+  setWave(waveDeg);
+  if (FINE) { fineEnergy(0); downsample(); }
+  detect();
+
+  // ---------- 版本三：對外只呈現 0.5 m 細格（畫面程式把細格當成主網格；波浪、泥沙內插到細格） ----------
+  const PHK = 3; // 浪峰線每 1/3 個波長畫一條（小沙盒裡才看得到好幾條）
+  let VE, VB, VP, VCR, VUX, VUY, VACT, VLT, VLM, VLN;
+  const VC = { e: 0, b: 0 };
+  function wetBil2(x, y) {
+    const i = Math.max(0, Math.min(NX - 2, Math.floor(x))), j = Math.max(0, Math.min(NY - 2, Math.floor(y))), fx = x - i, fy = y - j, lim = SL - 0.02;
+    let se = 0, sb = 0, w = 0, c, ww;
+    for (let k = 0; k < 4; k++) {
+      c = (j + (k >> 1)) * NX + i + (k & 1); ww = (k & 1 ? fx : 1 - fx) * (k >> 1 ? fy : 1 - fy);
+      if (ww > 0 && sea[c] && r[c] + sed[c] < lim) { se += E[c] * ww; sb += BOR[c] * ww; w += ww; }
+    }
+    if (w > 0.05) { VC.e = se / w; VC.b = sb / w; } else VC.e = VC.b = -1;
+  }
+  function syncView() {
+    if (!VE || VE.length !== FN) {
+      VE = new Float32Array(FN); VB = new Float32Array(FN); VP = new Float32Array(FN); VCR = new Float32Array(FN); VUX = new Float32Array(FN); VUY = new Float32Array(FN);
+      VACT = new Uint8Array(FN); VLT = new Float32Array(FN * K); VLM = new Uint8Array(FN * K); VLN = new Uint8Array(FN);
+    }
+    for (let f = 0; f < FN; f++) {
+      const x = fxc[f], y = fyc[f], p = fpar[f];
+      VP[f] = bil(PH, x, y) * PHK; VCR[f] = fcR[f] + fbump[f];
+      if (fwetF(f)) {
+        wetBil2(x, y);
+        if (VC.e < 0 || fv[f]) { VE[f] = 0.75 * fE[f]; VB[f] = 0.25 * fE[f]; } else { VE[f] = VC.e; VB[f] = VC.b; }
+      } else { VE[f] = 0; VB[f] = 0; }
+      VUX[f] = UX[p]; VUY[f] = UY[p]; VACT[f] = act[p];
+      const n = fsed[f] > 0.01 && sed[p] > 0.01 ? ln[p] : 0; VLN[f] = n;
+      if (n) { const sc = fsed[f] / sed[p], a = f * K, b = p * K; for (let k = 0; k < n; k++) { VLT[a + k] = lt[b + k] * sc; VLM[a + k] = lm[b + k]; } }
+    }
+  }
+  function vTopMat(f) { const b = f * K; for (let k = VLN[f] - 1; k >= 0; k--) if (VLT[b + k] >= 0.12) return VLM[b + k]; return MAT_ROCK; }
+  function vColAt(x, y) {
+    const f = Math.max(0, Math.min(FNY - 1, Math.round(y))) * FNX + Math.max(0, Math.min(FNX - 1, Math.round(x))); COL.c = f;
+    COL.r = fr[f]; COL.s = fsed[f]; COL.v = fv[f]; COL.cR = fcR[f] + fbump[f]; COL.hR = fhR[f]; COL.wet = fwetF(f); COL.ce = fce[f];
+    return COL;
+  }
+  if (FULL) {
+    syncView();
+    return {
+      NX: FNX, NY: FNY, N: FN, DX: FDX, K, DT, H0, E0, NH, BERM, MAT_ROCK, LAY, LPH, full: true,
+      get r() { return fr; }, get sed() { return fsed; }, get v() { return fv; }, get cR() { return VCR; }, get hR() { return fhR; }, get ce() { return fce; },
+      get E() { return VE; }, get BOR() { return VB; }, get PH() { return VP; }, get UX() { return VUX; }, get UY() { return VUY; }, get act() { return VACT; },
+      get lt() { return VLT; }, get lm() { return VLM; }, get ln() { return VLN; }, get fE() { return fE; }, get jmap() { return { d: fjD, s: fjS, ver: jVer }; }, _fsd: () => fsd, _fjl: () => fjl, _fcR: () => fcR, _coreF: () => coreF, _fjw: () => fjw, _fERS: () => fERS, _sup: () => ({ sL1, sL2, sD1, sD2, sLab }),
+      g: f => fr[f] + fsed[f], top: f => fv[f] ? fhR[f] : fr[f] + fsed[f], wet: f => fwetF(f), topMat: vTopMat,
+      rockAt: (x, y, z) => rockAt(x / RF, y / RF, z), isHard, layerNoise,
+      get SL() { return SL; }, get year() { return year; }, get epoch() { return epoch; }, get step() { return step; },
+      get waveDeg() { return waveDeg; }, get alt() { return alt; }, get strike() { return strike; }, get dip() { return dip; },
+      get nCollapse() { return nCollapse; }, get nRoof() { return nRoof; },
+      feats, events, slHist, _comp: () => lastComp,
+      run(n) { run(n); syncView(); }, changeSL(dz) { changeSL(dz); syncView(); }, setWave(d) { setWave(d); syncView(); },
+      setLayers(a, st, dp, h) { setLayers(a, st, dp, h); syncView(); }, setBay, detect,
+      get heads() { return HEADS; }, get bay() { return BAYL; }, colAt: vColAt, fine: null,
+      zBot: ZBOT, slMin: Math.ceil(SEAMIN + 1.5), get ls() { return LS; }, // 離水下限：最深的海床還要留約 1.5 m 的海水
+      coarse: { NX, NY, N, DX, r, sed, v, cR, hR, E, BOR, PH, SD, zs, sea, get SL() { return SL; } },
+    };
+  }
+
+  return {
+    NX, NY, N, DX, K, DT, H0, E0, NH, BERM, MAT_ROCK, LAY, LPH,
+    r, sed, lt, lm, ln, v, cR, hR, E, PH, BRK, UX, UY, DRV, q, ce, act, jw,
+    g, top, wet, topMat, rockAt, isHard, layerNoise,
+    get SL() { return SL; }, get year() { return year; }, get epoch() { return epoch; }, get step() { return step; },
+    get waveDeg() { return waveDeg; }, get alt() { return alt; }, get strike() { return strike; }, get dip() { return dip; },
+    BOR, get nCollapse() { return nCollapse; }, get nRoof() { return nRoof; },
+    feats, events, slHist, _comp: () => lastComp, run, changeSL, setWave, setLayers, setBay, waves, detect, SD, zs,
+    get heads() { return HEADS; }, get bay() { return BAYL; }, colAt,
+    get fine() { return FINE && fineReady ? { RF, PX0, PY0, PX1, PY1, FNX, FNY, FN, fr, fv, fcR, fhR, fbump, fsed, fsea, fE, fce, fxc, fyc, fpar, wet: fwetF } : null },
+  };
+}
+
+
+
+const VERSION = 3;
+// ---------------- 狀態 ----------------
+const $ = id => document.getElementById(id);
+const PAL = ['#d0ae65', '#d8855a', '#a690c7', '#d3859f', '#70b2a2', '#daca69', '#ae8a69', '#b5a796', '#6b9457']; // 比照冰河沙盒：降低彩度（與河階沙盒相同）
+const HARD_C = '#857f8e', SOFT_C = '#ccbd98', UNI_C = '#9d97a3', WATER_C = '#5c8fbd', SHALLOW_C = '#94bfdb', DEEP_C = '#4575ab'; // 比照冰河沙盒的岩石灰與水色
+const PAPER = [0.973, 0.965, 0.941], INK = [0.15, 0.145, 0.17];
+const EPOCH_NAME = ['第 0 期', '第 1 期', '第 2 期', '第 3 期', '第 4 期', '第 5 期', '第 6 期'];
+let ZBOT = -30; // 沙盒底部（版本三依海床深度決定）
+let jointOn = false, patchOn = true, lineOn = true, A = null, B = null, crestOn = true, energyOn = false, currentOn = false, ftagOn = true;
+let style = 0; // 畫風：0 色鉛筆、1 平滑著色
+const farZ = () => 2000 * Math.max(1, Math.hypot(sim ? sim.NX : 320, sim ? sim.NY : 240) / 400); // 800 × 600 時看得比較遠
+let seed = 7, sim, playing = false, speed = 4, ex = 1, contour = false, intro = true, slOpen = false;
+let phase = 'setup', lastSLYear = -1e9, lastSLType = '', frameNo = 0, dirty = true, faceDirty = true, rockDirty = true, secDirty = true, msStep = 3, stepAcc = 0, stepRate = 0;
+const BUDGET = 18; // 每畫格模擬最多花幾毫秒
+let fps = 60, lastT = 0;
+const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+const palRGB = new Float32Array(16 * 3);
+PAL.forEach((h, i) => palRGB.set(hex(h), i * 3)); for (let i = 9; i < 16; i++) palRGB.set(hex(UNI_C), i * 3);
+const k3 = () => ex / sim.DX; // 每公尺在 3D 中的高度（格）
+
+function settings() {
+  return { sinu: +$('sinu').value, rug: +$('rug').value, land: +$('land').value, alt: altOn(), lith: lithSim(), size: VERSION === 3 ? $('size').value : undefined, heads: +$('heads').value, bay: +$('bay').value,
+    strike: lay.strike, dip: lay.dip, wave: +$('wave').value, seed: Math.max(1, Math.min(999, Math.round(+$('seed').value) || 7)) };
+}
+const lay = { strike: 90, dip: 85 };
+let abMoved = false;
+function autoAB() { // 預設剖面線：穿過起始海岸線附近最寬的軟岩帶（之後會變成海灣）
+  const { NX, NY } = sim, y = Math.round(NY * +$('land').value / 100) - 2;
+  let bx = Math.round(NX * 0.4), best = -1;
+  if (sim.alt) { let run = 0; for (let x = Math.round(NX * 0.2); x < Math.round(NX * 0.75); x++) { if (sim.rockAt(x, y, 0.5) === 1) { run++; if (run > best) { best = run; bx = x - Math.floor(run / 2); } } else run = 0; } }
+  A = [bx, 4]; B = [bx, NY - 5]; secDirty = true;
+}
+function newSim() {
+  const st = settings(); seed = st.seed; $('seed').value = seed;
+  sim = createCoastSim(seed, Object.assign(st, { fine: VERSION === 2, full: VERSION === 3 }));
+  ZBOT = sim.zBot != null ? sim.zBot : -30; SL_MIN = sim.slMin != null ? sim.slMin : -24;
+  if (!A || !abMoved) autoAB(); else clampAB();
+  lastSLYear = -1e9; lastSLType = ''; logLines.length = 0; seenEvents = 0; msStep = 3; stepAcc = 0; stepRate = 0;
+  sTop = new Float32Array(sim.N);
+  if (glOK) { setupGrid(); fDims = ''; setupFineGrid(); }
+  dirty = faceDirty = rockDirty = secDirty = true; bandKey = ''; updateUI(true);
+}
+
+// ---------------- WebGL ----------------
+const cv = $('gl'), gl = cv.getContext('webgl2', { antialias: false, alpha: false });
+let zTop = 40, sTop = null;
+const NOISE_GLSL = `
+float hash12(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
+ return mix(mix(hash12(i),hash12(i+vec2(1,0)),u.x),mix(hash12(i+vec2(0,1)),hash12(i+vec2(1,1)),u.x),u.y);}`;
+// 著色（比照冰河沙盒）：平滑光影（含地形遮蔽）＋紙面空間的色鉛筆紙紋與斜向排線（筆觸固定在紙上，不會披在地形上變成布紋）
+const PENCIL_GLSL = NOISE_GLSL + `
+uniform vec3 uL; uniform vec3 uPaper; uniform vec3 uInk; uniform float uDpr, uStyle;
+float grain(vec2 p){return vnoise(p*0.9)*0.45+vnoise(p*2.3)*0.35+vnoise(p*5.3)*0.2;}
+float hatch(vec2 p,float ang,float per,float w){
+ vec2 d=vec2(cos(ang),sin(ang)), q=vec2(-d.y,d.x);
+ float t=dot(p,q)/per, a=dot(p,d);
+ t+=(vnoise(vec2(a*0.02,floor(t)*0.73))-0.5)*0.6;
+ float f=abs(fract(t)-0.5)*2.0;
+ float aa=max(fwidth(t)*2.0,0.08);
+ float line=smoothstep(1.0-w-aa,1.0-w+aa,1.0-f);
+ float brk=smoothstep(0.28,0.5,vnoise(vec2(a/(per*6.0),floor(t)*2.31)));
+ return line*brk;
+}
+vec3 shade(vec3 base,vec3 n,float ao){
+ float df=max(dot(n,uL),0.0);
+ float lit=clamp((0.40+0.60*df)*ao,0.0,1.1);
+ vec3 c=mix(base*0.66,mix(base,vec3(1.0),0.10),clamp(lit,0.0,1.0));
+ if(uStyle>0.5) return c;
+ vec2 p=gl_FragCoord.xy/uDpr;
+ float g=grain(p), tone=clamp(1.0-lit,0.0,1.0);
+ c=mix(c,uPaper,smoothstep(0.62,0.82,g)*(0.08+0.30*(1.0-tone)));   // 紙的齒紋：亮處露出較多紙白
+ float h1=hatch(p,1.05,4.2,0.16+0.36*tone);                         // 斜向排線：暗處較密較粗，亮處幾乎看不到
+ c=mix(c,c*0.78,h1*(0.06+0.5*tone));
+ float h2=hatch(p,-0.55,5.0,0.2+0.3*tone)*smoothstep(0.55,0.9,tone);
+ c=mix(c,mix(c,uInk,0.4),h2*0.3);
+ return c*(0.975+0.025*g);
+}
+vec3 waterShade(vec3 base){ vec3 col=base;
+ if(uStyle<0.5){ vec2 p=gl_FragCoord.xy/uDpr; float h=hatch(p,0.0,5.5,0.2); col=mix(col,col*0.82,h*0.5); col=mix(col,uPaper,smoothstep(0.66,0.85,grain(p))*0.25); }
+ return col; }
+vec3 pencil(vec3 P,vec3 n,vec3 base,float wet){ return wet>0.5?waterShade(base):shade(base,n,1.0); }`;
+// 岩層顏色：與模擬核心 isHard() 同一公式
+const LAYER_GLSL = `
+uniform vec3 uLn; uniform float uLP,uLA,uLFH,uLOn,uDX,uLOff; uniform vec4 uLPh; uniform vec3 uHard,uSoft,uUni;
+float lnoise(vec2 m){return sin(0.021*m.x+uLPh.x)*sin(0.017*m.y+uLPh.y)+0.5*sin(0.047*m.x-0.039*m.y+uLPh.z)+0.3*sin(0.093*m.x+0.071*m.y+uLPh.w);}
+vec3 rockCol(vec2 g,float z){
+ vec2 m=g*uDX; float s=(dot(vec3(m,z),uLn)+uLA*lnoise(m)+uLOff)/uLP;
+ float d=abs(fract(s)-0.5)-uLFH*0.5, aa=max(fwidth(s)*0.8,0.004);
+ vec3 c=mix(uHard,uSoft,smoothstep(-aa,aa,d));
+ return uLOn>0.5?c:uUni;
+}`;
+// 節理（版本三）：紋理存「到最近節理中線的距離」與「沿節理方向的虛線相位（cos, sin）」，畫成黑色虛線
+const JOINT_GLSL = `
+uniform sampler2D uJ; uniform float uJOn;
+vec3 jointLine(vec3 col,vec2 g,float mask){
+ if(uJOn<0.5) return col;
+ vec4 j=texture(uJ,(g+0.5)/uN);
+ float d=j.r, w=max(fwidth(d),1e-5);
+ float r=max(0.13,0.5*w*uDpr);                        // 線寬：至少約 1 個螢幕像素，拉近時約 0.5 m
+ float a=1.0-smoothstep(r,r+w*1.3,d);
+ vec2 cs=j.gb/max(length(j.gb),1e-4); float aw=max(fwidth(cs.x),1e-4);
+ float on=smoothstep(-0.31-aw,-0.31+aw,cs.x);        // 虛線：每段約 60% 畫線、40% 留白
+ return mix(col,vec3(0.07,0.06,0.05),a*on*mask*0.92);
+}`;
+const TERR_VS = `#version 300 es
+precision highp float; precision highp int;
+layout(location=0) in vec2 aG;
+uniform highp sampler2D uH; uniform highp sampler2D uW; uniform mat4 uVP; uniform float uK; uniform vec2 uN; uniform vec3 uPal[16];
+uniform vec2 uOrg,uTN; uniform float uCell; // 細格：網格原點、每格大小（以粗格為單位）、紋理大小
+out vec3 vPos; out vec3 vN; out vec3 vSed; out float vRock; out float vW; out float vZ; out float vVoid; out vec4 vWave; out float vH; out float vAO;
+float hAt(ivec2 p){p=clamp(p,ivec2(0),ivec2(uTN)-1);vec4 t=texelFetch(uH,p,0);return t.r+t.g;}
+vec4 wAt(vec2 G){ vec2 q=clamp(G,vec2(0.0),uN-1.001); ivec2 i=ivec2(floor(q)); vec2 f=q-vec2(i);
+ return mix(mix(texelFetch(uW,i,0),texelFetch(uW,i+ivec2(1,0),0),f.x),mix(texelFetch(uW,i+ivec2(0,1),0),texelFetch(uW,i+ivec2(1,1),0),f.x),f.y);}
+void main(){
+ ivec2 p=ivec2(aG); vec4 t=texelFetch(uH,p,0); float h=t.r+t.g; vec2 G=uOrg+aG*uCell;
+ float hl=hAt(p+ivec2(-1,0)),hr=hAt(p+ivec2(1,0)),hd=hAt(p+ivec2(0,-1)),hu=hAt(p+ivec2(0,1));
+ vN=normalize(vec3(-(hr-hl)*uK*0.5/uCell,1.0,-(hu-hd)*uK*0.5/uCell));
+ // 地形遮蔽：比周圍低的地方（崖腳、海溝）暗一點，崖頂與岬角亮一點
+ float l1=(hAt(p+ivec2(4,0))+hAt(p+ivec2(-4,0))+hAt(p+ivec2(0,4))+hAt(p+ivec2(0,-4)))*0.25-h;
+ float l2=(hAt(p+ivec2(14,0))+hAt(p+ivec2(-14,0))+hAt(p+ivec2(0,14))+hAt(p+ivec2(0,-14)))*0.25-h;
+ vAO=clamp(1.0-l1/14.0-l2/45.0,0.58,1.2);
+ vPos=vec3(G.x-uN.x*0.5,h*uK,G.y-uN.y*0.5); vW=t.g; vZ=t.r; vVoid=t.a; vWave=wAt(G); vH=h;
+ int m=int(t.b+0.5); vSed=uPal[m]; vRock=m==15?1.0:0.0;
+ gl_Position=uVP*vec4(vPos,1.0);
+}`;
+const TERR_FS = `#version 300 es
+precision highp float;
+in vec3 vPos; in vec3 vN; in vec3 vSed; in float vRock; in float vW; in float vZ; in float vVoid; in vec4 vWave; in float vH; in float vAO;
+uniform float uContour,uCrest,uEnergy,uT,uLine,uCI,uSL,uClip,uPOut; uniform vec2 uN; uniform vec2 uA,uB; uniform vec3 uShallow,uDeep; uniform vec4 uPatch;
+layout(location=0) out vec4 oC; layout(location=1) out vec4 oN;
+${PENCIL_GLSL}
+${LAYER_GLSL}
+${JOINT_GLSL}
+vec3 heat(float h){h=clamp(h,0.0,1.6)/1.6;
+ vec3 a=vec3(0.16,0.27,0.62),b=vec3(0.22,0.66,0.66),c=vec3(0.96,0.82,0.28),d=vec3(0.84,0.26,0.16);
+ return h<0.33?mix(a,b,h/0.33):h<0.66?mix(b,c,(h-0.33)/0.33):mix(c,d,(h-0.66)/0.34);}
+void main(){
+ vec2 g=vec2(vPos.x+uN.x*0.5,vPos.z+uN.y*0.5);
+ if(uClip>0.5&&g.x>uPatch.x&&g.x<uPatch.z&&g.y>uPatch.y&&g.y<uPatch.w) discard; // 細格範圍由細格網格來畫
+ vec3 rc=rockCol(g,vH);
+ vec3 n=normalize(vN); float wet=(vW>0.04&&vH<uSL+0.12)?1.0:0.0;
+ float ph=vWave.g-uT*0.22, aph=fwidth(ph);
+ vec3 base;
+ if(wet>0.5){ float d=clamp(vW/16.0,0.0,1.0); base=mix(uShallow,uDeep,sqrt(d));
+  if(vRock<0.5) base=mix(base,vSed,0.5*clamp(1.0-vW/4.0,0.0,1.0)); // 淺水處的沙
+  if(uEnergy>0.5) base=heat(vWave.a); }
+ else base=mix(vSed,rc,clamp(vRock,0.0,1.0));
+ if(vVoid>0.5) base*=0.7; // 頂板下方的陰影
+ vec3 col=wet>0.5?waterShade(base):shade(base,n,vAO);
+ if(wet>0.5){
+  if(uCrest>0.5){ float f=fract(ph), dd=min(f,1.0-f), w=0.012+0.022*clamp(vWave.r,0.0,1.0);
+   float line=1.0-smoothstep(w,w+aph*1.2+0.004,dd); col=mix(col,vec3(0.96,0.98,1.0),line*clamp(vWave.r*0.9,0.0,0.7)); }
+  float foam=clamp(vWave.b,0.0,1.0)*smoothstep(0.35,0.75,vnoise(gl_FragCoord.xy*0.35+vec2(uT*3.0,0.0)));
+  col=mix(col,vec3(0.98,0.99,1.0),foam*0.75);
+ }
+ if(uContour>0.5&&wet<0.5){
+  float cf=vH/uCI, dl=abs(fract(cf+0.5)-0.5)/max(fwidth(cf),1e-4);
+  float idx=abs(mod(floor(cf+0.5),5.0))<0.5?1.0:0.0;
+  float wl=mix(0.5,1.0,idx), ln=1.0-smoothstep(wl,wl+1.0,dl);
+  col=mix(col,vec3(0.45,0.29,0.2),ln*mix(0.28,0.55,idx));
+ }
+ col=jointLine(col,g,(1.0-wet)*smoothstep(0.5,0.9,vRock)*(1.0-step(0.5,vVoid))*smoothstep(0.55,0.8,n.y)); // 節理只畫在露出岩石的上表面（不畫在水下、沙上、崖壁上）
+ if(uLine>0.5){ vec2 ab=uB-uA; float t=clamp(dot(g-uA,ab)/max(dot(ab,ab),1e-4),0.0,1.0); float d=length(g-uA-ab*t); float aa=fwidth(d);
+  col=mix(col,vec3(0.76,0.25,0.18),0.9*(1.0-smoothstep(0.35,0.35+aa*1.5,d))); }
+ if(uPOut>0.5){ // 細格範圍的虛線框
+  vec2 q=clamp(g,uPatch.xy,uPatch.zw); float d=min(min(abs(g.x-uPatch.x),abs(g.x-uPatch.z)),min(abs(g.y-uPatch.y),abs(g.y-uPatch.w)));
+  if(length(g-q)<0.01){ float dash=step(0.5,fract((g.x+g.y)*0.25)); col=mix(col,vec3(0.55,0.18,0.42),dash*(1.0-smoothstep(0.18,0.32,d))*0.9); }
+ }
+ oC=vec4(col,1.0); oN=vec4(n*0.5+0.5,1.0);
+}`;
+// 懸空頂板：同一張網格畫兩次（頂面、底面），只在頂板與其外圈顯示
+const ROOF_VS = `#version 300 es
+precision highp float; precision highp int;
+layout(location=0) in vec2 aG;
+uniform highp sampler2D uR; uniform mat4 uVP; uniform float uK; uniform vec2 uN; uniform vec2 uOrg,uTN; uniform float uCell;
+out vec3 vPos; out vec3 vN; out float vM; out float vZ; out float vSide;
+float side;
+float H(ivec2 p,float own){p=clamp(p,ivec2(0),ivec2(uTN)-1);vec4 t=texelFetch(uR,p,0);return t.b>0.25?(side>0.5?t.g:t.r):own;}
+void main(){
+ side=float(gl_InstanceID); vSide=side;
+ ivec2 p=ivec2(aG); vec4 t=texelFetch(uR,p,0); vM=t.b;
+ if(t.b<0.25){gl_Position=vec4(2.0,2.0,2.0,1.0);vPos=vec3(0.0);vN=vec3(0.0,1.0,0.0);vZ=0.0;return;}
+ float h=side>0.5?t.g:t.r;
+ float hl=H(p+ivec2(-1,0),h),hr=H(p+ivec2(1,0),h),hd=H(p+ivec2(0,-1),h),hu=H(p+ivec2(0,1),h);
+ vec3 n=normalize(vec3(-(hr-hl)*uK*0.5/uCell,1.0,-(hu-hd)*uK*0.5/uCell));
+ vN=side>0.5?-n:n; vZ=h; vec2 G=uOrg+aG*uCell;
+ vPos=vec3(G.x-uN.x*0.5,h*uK,G.y-uN.y*0.5);
+ gl_Position=uVP*vec4(vPos,1.0);
+}`;
+const ROOF_FS = `#version 300 es
+precision highp float;
+in vec3 vPos; in vec3 vN; in float vM; in float vZ; in float vSide; uniform vec2 uN; uniform vec4 uPatch; uniform float uClip;
+layout(location=0) out vec4 oC; layout(location=1) out vec4 oN;
+${PENCIL_GLSL}
+${LAYER_GLSL}
+${JOINT_GLSL}
+void main(){
+ if(vM<0.505) discard;
+ vec2 g=vec2(vPos.x+uN.x*0.5,vPos.z+uN.y*0.5);
+ if(uClip>0.5&&g.x>uPatch.x&&g.x<uPatch.z&&g.y>uPatch.y&&g.y<uPatch.w) discard;
+ vec3 n=normalize(vN);
+ vec3 base=rockCol(g,vZ)*(vSide>0.5?0.78:1.0);
+ oC=vec4(jointLine(pencil(vPos,n,base,0.0),g,(1.0-vSide)*smoothstep(0.55,0.8,n.y)),1.0); oN=vec4(n*0.5+0.5,1.0);
+}`;
+const FACE_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aU;
+uniform mat4 uVP; out vec3 vPos; out vec3 vN; out vec2 vU;
+void main(){vPos=aP;vN=aN;vU=aU;gl_Position=uVP*vec4(aP,1.0);}`;
+const FACE_FS = `#version 300 es
+precision highp float;
+in vec3 vPos; in vec3 vN; in vec2 vU; uniform sampler2D uF; uniform vec2 uFS;
+layout(location=0) out vec4 oC; layout(location=1) out vec4 oN;
+${PENCIL_GLSL}
+void main(){
+ vec4 m=texture(uF,vU); vec3 n=normalize(vN);
+ float ca=texelFetch(uF,ivec2(vU*vec2(textureSize(uF,0))),0).a; if(ca>0.2&&ca<0.3) discard; // 洞內的空氣
+ vec3 col=pencil(vPos,n,m.rgb,m.a<0.15?1.0:0.0);
+ if(m.a>0.4&&m.a<0.6){ // 海積層：砂礫點
+  vec2 q=vec2(dot(vPos.xz,vec2(abs(n.z),abs(n.x))),vPos.y)*vec2(1.6,2.2);
+  vec2 cell=floor(q); vec2 f=fract(q)-0.5-(vec2(hash12(cell),hash12(cell+7.0))-0.5)*0.5;
+  float dot1=step(0.55,hash12(cell+3.1))*(1.0-smoothstep(0.1,0.17,length(f)));
+  col=mix(col,m.rgb*0.45,dot1*0.8);
+ }
+ vec4 a=texture(uF,vU+vec2(0.0,uFS.y)), b=texture(uF,vU-vec2(0.0,uFS.y));
+ float e=step(0.12,length(a.rgb-b.rgb)+abs(a.a-b.a));
+ col=mix(col,uInk,e*0.55);
+ oC=vec4(col,1.0); oN=vec4(n*0.5+0.5,1.0);
+}`;
+const POST_VS = `#version 300 es
+out vec2 vUV; void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);vUV=p;gl_Position=vec4(p*2.0-1.0,0.0,1.0);}`;
+const POST_FS = `#version 300 es
+precision highp float;
+in vec2 vUV; uniform sampler2D uC,uNr,uD; uniform vec2 uPx; uniform float uNear,uFar,uStyle; uniform vec3 uPaper,uInk;
+out vec4 o;
+${NOISE_GLSL}
+float lin(float d){float z=d*2.0-1.0;return 2.0*uNear*uFar/(uFar+uNear-z*(uFar-uNear));}
+void main(){
+ vec2 fc=gl_FragCoord.xy;
+ vec2 wob=uStyle<0.5?(vec2(vnoise(fc*0.045),vnoise(fc*0.045+17.0))-0.5)*2.0*uPx:vec2(0.0);
+ vec2 uv=vUV+wob;
+ float dc=lin(texture(uD,uv).r); vec3 nc=texture(uNr,uv).xyz;
+ float ed=0.0,en=0.0;
+ for(int i=0;i<4;i++){
+  vec2 o2=(i==0?vec2(1,0):i==1?vec2(-1,0):i==2?vec2(0,1):vec2(0,-1))*uPx*1.2;
+  ed+=abs(lin(texture(uD,uv+o2).r)-dc); en+=length(texture(uNr,uv+o2).xyz-nc);
+ }
+ float edge=max(smoothstep(0.015,0.05,ed/dc),smoothstep(0.55,1.0,en));
+ vec4 c=texture(uC,vUV); bool bg=texture(uNr,vUV).a<0.5;
+ vec3 col=bg?uPaper:c.rgb;
+ float g=vnoise(fc*0.7);
+ col=mix(col,uInk,edge*(uStyle<0.5?(0.45+0.35*g):0.55));
+ if(uStyle<0.5) col*=0.96+0.04*vnoise(fc*0.33+vec2(5.0));
+ o=vec4(col,1.0);
+}`;
+
+let P = {}, fbo = null, fboW = 0, fboH = 0, hTex, wTex, rTex, fTex, terrVAO, terrCount, faceVAO, faceBuf, faceCount = 0, postVAO;
+let AW = 0; const AH = 256;
+let faceData, faceRock, hData, wData, rData, nVoid = 0;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+function prog(vs, fs) {
+  const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name); }
+  return { p, u };
+}
+let gridNX = 0, gridNY = 0, vbG, ibG, faceVerts;
+let fineVAO, fvb, fib, fhTex, frTex, fCount = 0, fDims = '', fhData, frData, fnVoid = 0; // 版本二：岬角細格
+const PROJ_T = 1 / Math.tan(0.75 / 2);
+function initGL() {
+  P.terr = prog(TERR_VS, TERR_FS); P.roof = prog(ROOF_VS, ROOF_FS); P.face = prog(FACE_VS, FACE_FS); P.post = prog(POST_VS, POST_FS);
+  terrVAO = gl.createVertexArray(); gl.bindVertexArray(terrVAO);
+  vbG = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbG);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  ibG = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibG);
+  faceVAO = gl.createVertexArray(); gl.bindVertexArray(faceVAO);
+  faceBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, faceBuf);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+  gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+  postVAO = gl.createVertexArray(); gl.bindVertexArray(null);
+  const tex = filt => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+  hTex = tex(gl.NEAREST); wTex = tex(gl.NEAREST); rTex = tex(gl.NEAREST); fTex = tex(gl.LINEAR);
+  fineVAO = gl.createVertexArray(); gl.bindVertexArray(fineVAO);
+  fvb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, fvb); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  fib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, fib); gl.bindVertexArray(null);
+  fhTex = tex(gl.NEAREST); frTex = tex(gl.NEAREST);
+  jTex = tex(gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array([1e3, 1, 0, 1]));
+}
+// 節理紋理：模擬核心的節理位置（版本三）改變時才重新上傳
+let jTex = null, jSim = null, jVerUp = -1;
+function uploadJoints() {
+  const m = sim.jmap; if (!m) return false;
+  if (jSim === sim && jVerUp === m.ver) return true;
+  const n = sim.NX * sim.NY, P = sim.NX > 400 ? 3 : 2, k = 2 * Math.PI / P, data = new Float32Array(n * 4); // 虛線週期：粗格 2 格（4 m）；800 × 600 為 6 m
+  for (let f = 0; f < n; f++) { const a = m.s[f] * k; data[4 * f] = Math.min(m.d[f], 1e3); data[4 * f + 1] = Math.cos(a); data[4 * f + 2] = Math.sin(a); data[4 * f + 3] = 1; }
+  gl.bindTexture(gl.TEXTURE_2D, jTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, sim.NX, sim.NY, 0, gl.RGBA, gl.FLOAT, data);
+  jSim = sim; jVerUp = m.ver; return true;
+}
+function setupFineGrid() { // 細格網格的頂點、索引與紋理
+  const F = sim.fine; if (!F) return;
+  const key = F.FNX + 'x' + F.FNY; if (key === fDims) return; fDims = key;
+  const NX = F.FNX, NY = F.FNY;
+  const g = new Float32Array(NX * NY * 2); for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { g[(y * NX + x) * 2] = x; g[(y * NX + x) * 2 + 1] = y; }
+  const idx = new Uint32Array((NX - 1) * (NY - 1) * 6); let k = 0;
+  for (let y = 0; y < NY - 1; y++) for (let x = 0; x < NX - 1; x++) { const a = y * NX + x; idx[k++] = a; idx[k++] = a + NX; idx[k++] = a + 1; idx[k++] = a + 1; idx[k++] = a + NX; idx[k++] = a + NX + 1; }
+  fCount = k;
+  gl.bindVertexArray(fineVAO);
+  gl.bindBuffer(gl.ARRAY_BUFFER, fvb); gl.bufferData(gl.ARRAY_BUFFER, g, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, fib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  for (const t of [fhTex, frTex]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, NX, NY, 0, gl.RGBA, gl.FLOAT, null); }
+  fhData = new Float32Array(NX * NY * 4); frData = new Float32Array(NX * NY * 4);
+}
+function uploadFine() {
+  const F = sim.fine; if (!F) return;
+  const { FNX, FNY, FN, fr, fv, fcR, fhR, fbump, fsed, fpar } = F, SL = sim.SL;
+  fnVoid = 0;
+  for (let f = 0; f < FN; f++) {
+    const o = f * 4, g = fr[f] + fsed[f], w = F.wet(f) ? SL - g : 0;
+    hfOut(o, g, w > 0 ? w : 0, fsed[f] > 0.12 ? sim.topMat(fpar[f]) : 15, fv[f]);
+    frData[o + 2] = 0; if (fv[f]) fnVoid++;
+  }
+  if (fnVoid) {
+    const sum = new Float32Array(FN), cnt = new Uint8Array(FN);
+    for (let f = 0; f < FN; f++) if (fv[f]) {
+      const x = f % FNX, y = (f / FNX) | 0, cb = fcR[f] + fbump[f];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= FNX || yy >= FNY) continue; const o = yy * FNX + xx; if (!fv[o]) { sum[o] += fcR[f]; cnt[o]++; } }
+      const o = f * 4; frData[o] = fhR[f]; frData[o + 1] = cb; frData[o + 2] = 1;
+    }
+    for (let f = 0; f < FN; f++) {
+      if (fv[f] || !cnt[f]) continue;
+      const o = f * 4, ca = sum[f] / cnt[f], t = fhData[o] + fhData[o + 1];
+      if (t >= ca + 0.3) { frData[o] = t; frData[o + 1] = ca; } else { frData[o] = ca; frData[o + 1] = ca; } frData[o + 2] = 0.5;
+    }
+  }
+  gl.bindTexture(gl.TEXTURE_2D, fhTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FNX, FNY, gl.RGBA, gl.FLOAT, fhData);
+  gl.bindTexture(gl.TEXTURE_2D, frTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FNX, FNY, gl.RGBA, gl.FLOAT, frData);
+}
+function hfOut(o, a, b, c, d) { fhData[o] = a; fhData[o + 1] = b; fhData[o + 2] = c; fhData[o + 3] = d; }
+function setupGrid() { // 依網格大小配置緩衝區與紋理
+  const NX = sim.NX, NY = sim.NY;
+  if (NX === gridNX && NY === gridNY) return;
+  gridNX = NX; gridNY = NY;
+  const g = new Float32Array(NX * NY * 2); for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { g[(y * NX + x) * 2] = x; g[(y * NX + x) * 2 + 1] = y; }
+  const idx = new Uint32Array((NX - 1) * (NY - 1) * 6); let k = 0;
+  for (let y = 0; y < NY - 1; y++) for (let x = 0; x < NX - 1; x++) { const a = y * NX + x; idx[k++] = a; idx[k++] = a + NX; idx[k++] = a + 1; idx[k++] = a + 1; idx[k++] = a + NX; idx[k++] = a + NX + 1; }
+  terrCount = k;
+  gl.bindVertexArray(terrVAO);
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbG); gl.bufferData(gl.ARRAY_BUFFER, g, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibG); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  gl.bindVertexArray(null);
+  for (const t of [hTex, wTex, rTex]) { gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, NX, NY, 0, gl.RGBA, gl.FLOAT, null); }
+  hData = new Float32Array(NX * NY * 4); wData = new Float32Array(NX * NY * 4); rData = new Float32Array(NX * NY * 4);
+  AW = 2 * NX + 2 * NY;
+  gl.bindTexture(gl.TEXTURE_2D, fTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, AW, AH, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  faceData = new Uint8Array(AW * AH * 4); faceRock = new Uint8Array(AW * AH * 3); faceVerts = new Float32Array(AW * 6 * 8);
+}
+function makeFBO(w, h) {
+  if (fbo) { gl.deleteFramebuffer(fbo.f); fbo.t.forEach(t => gl.deleteTexture(t)); }
+  const mk = (ifmt, fmt, type, filt) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+  const c = mk(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR), n = mk(gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.NEAREST), d = mk(gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST);
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c, 0);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, n, 0);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, d, 0);
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  fbo = { f, t: [c, n, d] }; fboW = w; fboH = h;
+}
+
+// ---------------- 相機 ----------------
+const cam = { yaw: 0.55, pitch: 0.6, dist: 250, tyaw: 0.55, tpitch: 0.6, tdist: 250, px: 0, pz: 0, tpx: 0, tpz: 0 };
+let TGT = [0, 4, 0], lastD = 250; // 視點中心（格、公尺、格）
+const VIEWS = { bird: [0.55, 0.6, 250], face: [0, 0.3, 190], top: [0, 1.5, 250] };
+function persp(f, a, n, fa) { const t = 1 / Math.tan(f / 2); return [t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (fa + n) / (n - fa), -1, 0, 0, 2 * fa * n / (n - fa), 0]; }
+function lookAt(e, c, u) {
+  let z = [e[0] - c[0], e[1] - c[1], e[2] - c[2]]; let l = Math.hypot(...z); z = z.map(v => v / l);
+  let x = [u[1] * z[2] - u[2] * z[1], u[2] * z[0] - u[0] * z[2], u[0] * z[1] - u[1] * z[0]]; l = Math.hypot(...x); x = x.map(v => v / l);
+  const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -(x[0] * e[0] + x[1] * e[1] + x[2] * e[2]), -(y[0] * e[0] + y[1] * e[1] + y[2] * e[2]), -(z[0] * e[0] + z[1] * e[1] + z[2] * e[2]), 1];
+}
+function mul(a, b) { const o = new Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + j] * b[i * 4 + k]; o[i * 4 + j] = s; } return o; }
+let VP = null;
+function camMatrix(w, h) {
+  const t = [TGT[0] + cam.px, TGT[1] * k3(), TGT[2] + cam.pz];
+  const D = cam.dist * Math.max(1, 1.05 / (w / h)) * Math.hypot(sim.NX, sim.NY) / 231; lastD = D;
+  const e = [t[0] + D * Math.cos(cam.pitch) * Math.sin(cam.yaw), t[1] + D * Math.sin(cam.pitch), t[2] + D * Math.cos(cam.pitch) * Math.cos(cam.yaw)];
+  const up = cam.pitch > 1.45 ? [Math.sin(cam.yaw) * -1, 0, -Math.cos(cam.yaw)] : [0, 1, 0];
+  VP = mul(persp(0.75, w / h, 2, farZ()), lookAt(e, t, up));
+}
+function project(x, y, z) {
+  const v = VP; const cx = v[0] * x + v[4] * y + v[8] * z + v[12], cy = v[1] * x + v[5] * y + v[9] * z + v[13], cw = v[3] * x + v[7] * y + v[11] * z + v[15];
+  return cw <= 0 ? null : [(cx / cw * 0.5 + 0.5), (1 - (cy / cw * 0.5 + 0.5))];
+}
+{ // 拖曳與縮放
+  const pts = new Map(); let pinch0 = 0, dist0 = 0, panMode = false;
+  const pan = (dx, dy) => {
+    const s = 2 * lastD * Math.tan(0.375) / Math.max(1, cv.clientHeight), g = 1 / Math.max(0.35, Math.sin(cam.pitch));
+    const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw), fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
+    cam.tpx = Math.max(-sim.NX / 2, Math.min(sim.NX / 2, cam.tpx + (-rx * dx + fx * dy * g) * s));
+    cam.tpz = Math.max(-sim.NY / 2, Math.min(sim.NY / 2, cam.tpz + (-rz * dx + fz * dy * g) * s));
+  };
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); panMode = e.button === 2 || e.button === 1 || e.shiftKey || e.ctrlKey; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]); dist0 = cam.tdist; } });
+  cv.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    const p = pts.get(e.pointerId), dx = e.clientX - p[0], dy = e.clientY - p[1]; pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 1) { if (panMode) pan(dx, dy); else { cam.tyaw -= dx * 0.006; cam.tpitch = Math.max(0.05, Math.min(1.5, cam.tpitch + dy * 0.005)); } }
+    else if (pts.size === 2) {
+      const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch0 > 0) cam.tdist = Math.max(70, Math.min(520, dist0 * pinch0 / d));
+      pan(dx / 2, dy / 2);
+    }
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = 0; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => { e.preventDefault(); cam.tdist = Math.max(70, Math.min(520, cam.tdist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { const v = VIEWS[b.dataset.view]; cam.tyaw = v[0]; cam.tpitch = v[1]; cam.tdist = v[2]; cam.tpx = cam.tpz = 0; }));
+}
+
+// ---------------- 剖面線端點：螢幕座標 → 地表格點 ----------------
+function inv4(a) {
+  const o = new Array(16);
+  o[0] = a[5] * a[10] * a[15] - a[5] * a[11] * a[14] - a[9] * a[6] * a[15] + a[9] * a[7] * a[14] + a[13] * a[6] * a[11] - a[13] * a[7] * a[10];
+  o[4] = -a[4] * a[10] * a[15] + a[4] * a[11] * a[14] + a[8] * a[6] * a[15] - a[8] * a[7] * a[14] - a[12] * a[6] * a[11] + a[12] * a[7] * a[10];
+  o[8] = a[4] * a[9] * a[15] - a[4] * a[11] * a[13] - a[8] * a[5] * a[15] + a[8] * a[7] * a[13] + a[12] * a[5] * a[11] - a[12] * a[7] * a[9];
+  o[12] = -a[4] * a[9] * a[14] + a[4] * a[10] * a[13] + a[8] * a[5] * a[14] - a[8] * a[6] * a[13] - a[12] * a[5] * a[10] + a[12] * a[6] * a[9];
+  o[1] = -a[1] * a[10] * a[15] + a[1] * a[11] * a[14] + a[9] * a[2] * a[15] - a[9] * a[3] * a[14] - a[13] * a[2] * a[11] + a[13] * a[3] * a[10];
+  o[5] = a[0] * a[10] * a[15] - a[0] * a[11] * a[14] - a[8] * a[2] * a[15] + a[8] * a[3] * a[14] + a[12] * a[2] * a[11] - a[12] * a[3] * a[10];
+  o[9] = -a[0] * a[9] * a[15] + a[0] * a[11] * a[13] + a[8] * a[1] * a[15] - a[8] * a[3] * a[13] - a[12] * a[1] * a[11] + a[12] * a[3] * a[9];
+  o[13] = a[0] * a[9] * a[14] - a[0] * a[10] * a[13] - a[8] * a[1] * a[14] + a[8] * a[2] * a[13] + a[12] * a[1] * a[10] - a[12] * a[2] * a[9];
+  o[2] = a[1] * a[6] * a[15] - a[1] * a[7] * a[14] - a[5] * a[2] * a[15] + a[5] * a[3] * a[14] + a[13] * a[2] * a[7] - a[13] * a[3] * a[6];
+  o[6] = -a[0] * a[6] * a[15] + a[0] * a[7] * a[14] + a[4] * a[2] * a[15] - a[4] * a[3] * a[14] - a[12] * a[2] * a[7] + a[12] * a[3] * a[6];
+  o[10] = a[0] * a[5] * a[15] - a[0] * a[7] * a[13] - a[4] * a[1] * a[15] + a[4] * a[3] * a[13] + a[12] * a[1] * a[7] - a[12] * a[3] * a[5];
+  o[14] = -a[0] * a[5] * a[14] + a[0] * a[6] * a[13] + a[4] * a[1] * a[14] - a[4] * a[2] * a[13] - a[12] * a[1] * a[6] + a[12] * a[2] * a[5];
+  o[3] = -a[1] * a[6] * a[11] + a[1] * a[7] * a[10] + a[5] * a[2] * a[11] - a[5] * a[3] * a[10] - a[9] * a[2] * a[7] + a[9] * a[3] * a[6];
+  o[7] = a[0] * a[6] * a[11] - a[0] * a[7] * a[10] - a[4] * a[2] * a[11] + a[4] * a[3] * a[10] + a[8] * a[2] * a[7] - a[8] * a[3] * a[6];
+  o[11] = -a[0] * a[5] * a[11] + a[0] * a[7] * a[9] + a[4] * a[1] * a[11] - a[4] * a[3] * a[9] - a[8] * a[1] * a[7] + a[8] * a[3] * a[5];
+  o[15] = a[0] * a[5] * a[10] - a[0] * a[6] * a[9] - a[4] * a[1] * a[10] + a[4] * a[2] * a[9] + a[8] * a[1] * a[6] - a[8] * a[2] * a[5];
+  const det = 1 / (a[0] * o[0] + a[1] * o[4] + a[2] * o[8] + a[3] * o[12]);
+  return o.map(v => v * det);
+}
+function surfTop(c) { return sim.v[c] ? sim.hR[c] : (sim.wet(c) ? Math.max(sim.SL, sim.g(c)) : sim.g(c)); }
+function hAt(gx, gy) {
+  const { NX, NY } = sim;
+  const x = Math.max(0, Math.min(NX - 1.001, gx)), y = Math.max(0, Math.min(NY - 1.001, gy)), i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+  const h = (a, b) => sTop[b * NX + a];
+  return (h(i, j) * (1 - fx) + h(i + 1, j) * fx) * (1 - fy) + (h(i, j + 1) * (1 - fx) + h(i + 1, j + 1) * fx) * fy;
+}
+function pickGround(clientX, clientY) {
+  if (!VP) return null;
+  const r = cv.getBoundingClientRect(), nx = (clientX - r.left) / r.width * 2 - 1, ny = 1 - (clientY - r.top) / r.height * 2;
+  const I = inv4(VP), un = z => { const v = [I[0] * nx + I[4] * ny + I[8] * z + I[12], I[1] * nx + I[5] * ny + I[9] * z + I[13], I[2] * nx + I[6] * ny + I[10] * z + I[14], I[3] * nx + I[7] * ny + I[11] * z + I[15]]; return [v[0] / v[3], v[1] / v[3], v[2] / v[3]]; };
+  const p0 = un(-1), p1 = un(1), k = k3();
+  const at = t => [p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t, p0[2] + (p1[2] - p0[2]) * t];
+  const below = p => { const gx = p[0] + sim.NX / 2, gy = p[2] + sim.NY / 2; if (gx < 0 || gy < 0 || gx > sim.NX - 1 || gy > sim.NY - 1) return null; return p[1] <= hAt(gx, gy) * k; };
+  let prev = 0; const STEPS = 1500;
+  for (let s = 1; s <= STEPS; s++) {
+    const t = (s / STEPS) ** 2 * 0.6, b = below(at(t));
+    if (b) { let lo = prev, hi = t; for (let q = 0; q < 14; q++) { const m = (lo + hi) / 2; if (below(at(m))) hi = m; else lo = m; } const p = at(hi); return [Math.max(1, Math.min(sim.NX - 2, p[0] + sim.NX / 2)), Math.max(1, Math.min(sim.NY - 2, p[2] + sim.NY / 2))]; }
+    prev = t;
+  }
+  return null;
+}
+['hA', 'hB'].forEach(id => {
+  const el = $(id); let drag = false;
+  el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); el.setPointerCapture(e.pointerId); drag = true; });
+  el.addEventListener('pointermove', e => { if (!drag) return; const g = pickGround(e.clientX, e.clientY); if (!g) return; if (id === 'hA') A = g; else B = g; abMoved = true; secDirty = true; });
+  const up = () => { drag = false; }; el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('keydown', e => {
+    const P2 = id === 'hA' ? A : B, d = e.shiftKey ? 5 : 1, m = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
+    if (!m) return; e.preventDefault(); P2[0] = Math.max(1, Math.min(sim.NX - 2, P2[0] + m[0])); P2[1] = Math.max(1, Math.min(sim.NY - 2, P2[1] + m[1])); abMoved = true; secDirty = true;
+  });
+});
+function clampAB() { const f = P2 => { P2[0] = Math.max(1, Math.min(sim.NX - 2, P2[0])); P2[1] = Math.max(1, Math.min(sim.NY - 2, P2[1])); }; f(A); f(B); }
+function placeHandles() {
+  const k = k3(), W = cv.clientWidth, H = cv.clientHeight;
+  const handle = (el, P2) => {
+    if (!lineOn) { el.style.display = 'none'; return; }
+    const q = project(P2[0] - sim.NX / 2, hAt(P2[0], P2[1]) * k, P2[1] - sim.NY / 2);
+    if (!q) { el.style.display = 'none'; return; }
+    el.style.display = ''; el.style.transform = `translate(${q[0] * W}px,${q[1] * H}px)`;
+  };
+  handle($('hA'), A); handle($('hB'), B);
+}
+
+// ---------------- 資料上傳 ----------------
+function uploadData() {
+  const { N, NX, NY, v, cR, hR, sed, E, PH, BOR, H0, E0, SL } = sim;
+  let zmax = -1e9; nVoid = 0;
+  for (let c = 0; c < N; c++) {
+    const o = c * 4, g = sim.g(c), w = sim.wet(c) ? SL - g : 0;
+    hData[o] = g; hData[o + 1] = w > 0 ? w : 0; hData[o + 2] = sed[c] > 0.12 ? sim.topMat(c) : 15; hData[o + 3] = v[c];
+    const e = E[c], b = BOR[c];
+    wData[o] = Math.sqrt(e) / H0; wData[o + 1] = PH[c]; wData[o + 2] = Math.min(1, b / E0 * 1.4); wData[o + 3] = Math.sqrt(e + b) / H0;
+    const t = v[c] ? hR[c] : (w > 0 ? SL : g); sTop[c] = t; if (t > zmax) zmax = t;
+    rData[o + 2] = 0;
+    if (v[c]) nVoid++;
+  }
+  // 頂板：頂板格＝1；外圈（8 鄰）＝0.5，靠陸側保留陸地高度，靠海側收成薄邊
+  if (nVoid) {
+    const sum = new Float32Array(N), cnt = new Uint8Array(N);
+    for (let c = 0; c < N; c++) if (v[c]) {
+      const x = c % NX, y = (c / NX) | 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= NX || yy >= NY) continue; const o = yy * NX + xx; if (!v[o]) { sum[o] += cR[c]; cnt[o]++; } }
+    }
+    for (let c = 0; c < N; c++) {
+      const o = c * 4;
+      if (v[c]) { rData[o] = hR[c]; rData[o + 1] = cR[c]; rData[o + 2] = 1; }
+      else if (cnt[c]) { const ca = sum[c] / cnt[c], t = sTop[c]; if (t >= ca + 0.3) { rData[o] = t; rData[o + 1] = ca; } else { rData[o] = ca; rData[o + 1] = ca; } rData[o + 2] = 0.5; }
+    }
+  }
+  zTop = Math.max(zmax + 4, sim.SL + 6);
+  gl.bindTexture(gl.TEXTURE_2D, hTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NX, NY, gl.RGBA, gl.FLOAT, hData);
+  gl.bindTexture(gl.TEXTURE_2D, wTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NX, NY, gl.RGBA, gl.FLOAT, wData);
+  gl.bindTexture(gl.TEXTURE_2D, rTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, NX, NY, gl.RGBA, gl.FLOAT, rData);
+}
+function cpuTops() { // 沒有 WebGL 時，剖面與標註仍需要地表高度
+  const { N, v, hR, SL } = sim;
+  for (let c = 0; c < N; c++) { const g = sim.g(c); sTop[c] = v[c] ? hR[c] : (sim.wet(c) ? Math.max(SL, g) : g); }
+}
+const pal255 = []; for (let i = 0; i < 16; i++) pal255.push([palRGB[i * 3] * 255, palRGB[i * 3 + 1] * 255, palRGB[i * 3 + 2] * 255]);
+const water255 = hex(WATER_C).map(v => v * 255), hard255 = hex(HARD_C).map(v => v * 255), soft255 = hex(SOFT_C).map(v => v * 255), uni255 = hex(UNI_C).map(v => v * 255);
+let faceZTop = 0;
+function faceCell(col) { const { NX, NY } = sim; if (col < NY) return [0, col]; if (col < NY + NX) return [col - NY, 0]; if (col < 2 * NY + NX) return [NX - 1, col - NY - NX]; return [col - 2 * NY - NX, NY - 1]; }
+function buildRock() { // 四個側面的岩層顏色（只在岩層設定或高度範圍改變時重算）
+  faceZTop = zTop; const dz = (faceZTop - ZBOT) / AH;
+  for (let col = 0; col < AW; col++) {
+    const [x, y] = faceCell(col);
+    for (let t = 0; t < AH; t++) {
+      const rk = sim.rockAt(x, y, ZBOT + (t + 0.5) * dz), c = rk === 2 ? hard255 : rk === 1 ? soft255 : uni255, o = (t * AW + col) * 3;
+      faceRock[o] = c[0]; faceRock[o + 1] = c[1]; faceRock[o + 2] = c[2];
+    }
+  }
+  rockDirty = false;
+}
+function fillColumn(col, c) {
+  const { K, r, lt, lm, ln, v, cR, hR, SL } = sim, dz = (faceZTop - ZBOT) / AH, g = sim.g(c), wet = sim.wet(c);
+  const tops = [r[c]], mats = [15];
+  let z = r[c];
+  for (let k = 0; k < ln[c]; k++) { z += lt[c * K + k]; tops.push(z); mats.push(lm[c * K + k]); }
+  let j = 0;
+  for (let t = 0; t < AH; t++) {
+    const zz = ZBOT + (t + 0.5) * dz, o = (t * AW + col) * 4, ro = (t * AW + col) * 3;
+    let R, G, Bc, cls;
+    if (zz <= r[c] || (v[c] && zz > cR[c] && zz <= hR[c])) { R = faceRock[ro]; G = faceRock[ro + 1]; Bc = faceRock[ro + 2]; cls = 255; }
+    else if (zz <= g) { while (j < tops.length - 1 && zz > tops[j]) j++; const m = mats[j] === 15 ? 0 : mats[j]; const p = pal255[m]; R = p[0]; G = p[1]; Bc = p[2]; cls = 128; }
+    else if (wet && zz <= SL) { R = water255[0]; G = water255[1]; Bc = water255[2]; cls = 0; }
+    else { R = 248; G = 246; Bc = 240; cls = 64; }
+    faceData[o] = R; faceData[o + 1] = G; faceData[o + 2] = Bc; faceData[o + 3] = cls;
+  }
+}
+function buildFaces() {
+  if (rockDirty || Math.abs(zTop - faceZTop) > 3) buildRock();
+  const { NX, NY } = sim, k = k3();
+  for (let col = 0; col < AW; col++) { const [x, y] = faceCell(col); fillColumn(col, y * NX + x); }
+  gl.bindTexture(gl.TEXTURE_2D, fTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, AW, AH, gl.RGBA, gl.UNSIGNED_BYTE, faceData);
+  let n = 0; const yb = ZBOT * k;
+  const top = c => sTop[c];
+  const quad = (xa, za, ha, ua, xb, zb, hb, ub, nx, nz) => {
+    const va = (ha - ZBOT) / (faceZTop - ZBOT), vb = (hb - ZBOT) / (faceZTop - ZBOT), ya = ha * k, yb2 = hb * k;
+    const V = [[xa, yb, za, ua, 0], [xa, ya, za, ua, va], [xb, yb, zb, ub, 0], [xa, ya, za, ua, va], [xb, yb2, zb, ub, vb], [xb, yb, zb, ub, 0]];
+    for (const vv of V) { faceVerts.set([vv[0], vv[1], vv[2], nx, 0, nz, vv[3], vv[4]], n); n += 8; }
+  };
+  const hx = NX / 2, hy = NY / 2, U = i => (i + 0.5) / AW;
+  for (let iy = 0; iy < NY - 1; iy++) {
+    quad(-hx, iy - hy, top(iy * NX), U(iy), -hx, iy + 1 - hy, top((iy + 1) * NX), U(iy + 1), -1, 0);
+    quad(NX - 1 - hx, iy + 1 - hy, top((iy + 1) * NX + NX - 1), U(NY + NX + iy + 1), NX - 1 - hx, iy - hy, top(iy * NX + NX - 1), U(NY + NX + iy), 1, 0);
+  }
+  for (let ix = 0; ix < NX - 1; ix++) {
+    quad(ix + 1 - hx, -hy, top(ix + 1), U(NY + ix + 1), ix - hx, -hy, top(ix), U(NY + ix), 0, -1);
+    const rr = (NY - 1) * NX;
+    quad(ix - hx, NY - 1 - hy, top(rr + ix), U(2 * NY + NX + ix), ix + 1 - hx, NY - 1 - hy, top(rr + ix + 1), U(2 * NY + NX + ix + 1), 0, 1);
+  }
+  faceCount = n / 8;
+  gl.bindBuffer(gl.ARRAY_BUFFER, faceBuf); gl.bufferData(gl.ARRAY_BUFFER, faceVerts.subarray(0, n), gl.DYNAMIC_DRAW);
+}
+
+// ---------------- 繪製 3D ----------------
+const L = (() => { const v = [-0.5, 0.75, -0.42]; // 光線方向比照冰河沙盒（兩者預設視角相同）
+   const l = Math.hypot(...v); return v.map(a => a / l); })();
+function layerUniforms(u) {
+  const Ly = sim.LAY; gl.uniform3fv(u.uLn, Ly.n); gl.uniform1f(u.uLP, Ly.P); gl.uniform1f(u.uLA, Ly.A); gl.uniform1f(u.uLFH, Ly.FH); gl.uniform1f(u.uLOff, Ly.off);
+  gl.uniform1f(u.uLOn, sim.alt ? 1 : 0); gl.uniform1f(u.uDX, sim.DX); gl.uniform4fv(u.uLPh, sim.LPH);
+  gl.uniform3fv(u.uHard, hex(HARD_C)); gl.uniform3fv(u.uSoft, hex(SOFT_C)); gl.uniform3fv(u.uUni, hex(UNI_C));
+}
+function renderGL(now) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+  const w = Math.max(2, Math.round(cv.clientWidth * dpr)), h = Math.max(2, Math.round(cv.clientHeight * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  if (fboW !== w || fboH !== h) makeFBO(w, h);
+  const s = 0.18; cam.yaw += (cam.tyaw - cam.yaw) * s; cam.pitch += (cam.tpitch - cam.pitch) * s; cam.dist += (cam.tdist - cam.dist) * s; cam.px += (cam.tpx - cam.px) * 0.3; cam.pz += (cam.tpz - cam.pz) * 0.3;
+  camMatrix(w, h);
+  if (dirty) {
+    uploadData(); uploadFine(); if (faceDirty || !playing || frameNo % 3 === 0) { buildFaces(); faceDirty = false; }
+    dirty = false;
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.f); gl.viewport(0, 0, w, h);
+  gl.clearBufferfv(gl.COLOR, 0, [...PAPER, 1]); gl.clearBufferfv(gl.COLOR, 1, [0.5, 0.5, 0.5, 0]); gl.clearBufferfv(gl.DEPTH, 0, [1]);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+  const common = u => { gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uL, L); gl.uniform3fv(u.uPaper, PAPER); gl.uniform3fv(u.uInk, INK); gl.uniform1f(u.uDpr, dpr); gl.uniform1f(u.uStyle, style); };
+  const K = k3(), T = now / 1000;
+  let p = P.terr; gl.useProgram(p.p); common(p.u); layerUniforms(p.u);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hTex); gl.uniform1i(p.u.uH, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, wTex); gl.uniform1i(p.u.uW, 1);
+  gl.uniform1f(p.u.uK, K); gl.uniform2f(p.u.uN, sim.NX, sim.NY); gl.uniform3fv(p.u.uPal, palRGB);
+  gl.uniform1f(p.u.uContour, contour ? 1 : 0); gl.uniform1f(p.u.uCrest, crestOn ? 1 : 0); gl.uniform1f(p.u.uEnergy, energyOn ? 1 : 0); gl.uniform1f(p.u.uT, T); gl.uniform1f(p.u.uSL, sim.SL);
+  gl.uniform3fv(p.u.uShallow, hex(SHALLOW_C)); gl.uniform3fv(p.u.uDeep, hex(DEEP_C));
+  gl.uniform2f(p.u.uA, A[0], A[1]); gl.uniform2f(p.u.uB, B[0], B[1]); gl.uniform1f(p.u.uLine, lineOn ? 1 : 0); gl.uniform1f(p.u.uCI, 2);
+  const F = sim.fine;
+  if (F) { gl.uniform4f(p.u.uPatch, F.PX0, F.PY0, F.PX1, F.PY1); gl.uniform1f(p.u.uPOut, patchOn ? 1 : 0); } else { gl.uniform4f(p.u.uPatch, 0, 0, 0, 0); gl.uniform1f(p.u.uPOut, 0); }
+  gl.uniform1f(p.u.uClip, F ? 1 : 0); gl.uniform2f(p.u.uOrg, 0, 0); gl.uniform1f(p.u.uCell, 1); gl.uniform2f(p.u.uTN, sim.NX, sim.NY);
+  const jOn = jointOn && uploadJoints() ? 1 : 0;
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, jTex); gl.uniform1i(p.u.uJ, 2); gl.uniform1f(p.u.uJOn, jOn);
+  gl.bindVertexArray(terrVAO); gl.drawElements(gl.TRIANGLES, terrCount, gl.UNSIGNED_INT, 0);
+  if (F) { // 細格：同一套著色器，換網格原點、格距與紋理
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fhTex);
+    gl.uniform1f(p.u.uClip, 0); gl.uniform2f(p.u.uOrg, F.PX0, F.PY0); gl.uniform1f(p.u.uCell, 1 / F.RF); gl.uniform2f(p.u.uTN, F.FNX, F.FNY); gl.uniform1f(p.u.uJOn, 0);
+    gl.bindVertexArray(fineVAO); gl.drawElements(gl.TRIANGLES, fCount, gl.UNSIGNED_INT, 0);
+  }
+  if (nVoid || (F && fnVoid)) {
+    p = P.roof; gl.useProgram(p.p); common(p.u); layerUniforms(p.u);
+    gl.uniform1f(p.u.uK, K); gl.uniform2f(p.u.uN, sim.NX, sim.NY);
+    gl.uniform4f(p.u.uPatch, F ? F.PX0 : 0, F ? F.PY0 : 0, F ? F.PX1 : 0, F ? F.PY1 : 0);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, jTex); gl.uniform1i(p.u.uJ, 2); gl.uniform1f(p.u.uJOn, jOn);
+    gl.activeTexture(gl.TEXTURE0); gl.uniform1i(p.u.uR, 0);
+    if (nVoid) {
+      gl.bindTexture(gl.TEXTURE_2D, rTex); gl.uniform1f(p.u.uClip, F ? 1 : 0); gl.uniform2f(p.u.uOrg, 0, 0); gl.uniform1f(p.u.uCell, 1); gl.uniform2f(p.u.uTN, sim.NX, sim.NY);
+      gl.bindVertexArray(terrVAO); gl.drawElementsInstanced(gl.TRIANGLES, terrCount, gl.UNSIGNED_INT, 0, 2);
+    }
+    if (F && fnVoid) {
+      gl.bindTexture(gl.TEXTURE_2D, frTex); gl.uniform1f(p.u.uClip, 0); gl.uniform2f(p.u.uOrg, F.PX0, F.PY0); gl.uniform1f(p.u.uCell, 1 / F.RF); gl.uniform2f(p.u.uTN, F.FNX, F.FNY);
+      gl.bindVertexArray(fineVAO); gl.drawElementsInstanced(gl.TRIANGLES, fCount, gl.UNSIGNED_INT, 0, 2);
+    }
+  }
+  p = P.face; gl.useProgram(p.p); common(p.u);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, fTex); gl.uniform1i(p.u.uF, 0); gl.uniform2f(p.u.uFS, 1 / AW, 1 / AH);
+  gl.bindVertexArray(faceVAO); gl.drawArrays(gl.TRIANGLES, 0, faceCount);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST);
+  p = P.post; gl.useProgram(p.p);
+  [0, 1, 2].forEach(i => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, fbo.t[i]); });
+  gl.uniform1i(p.u.uC, 0); gl.uniform1i(p.u.uNr, 1); gl.uniform1i(p.u.uD, 2);
+  gl.uniform2f(p.u.uPx, 1 / w, 1 / h); gl.uniform1f(p.u.uNear, 2); gl.uniform1f(p.u.uFar, farZ()); gl.uniform1f(p.u.uStyle, style);
+  gl.uniform3fv(p.u.uPaper, PAPER); gl.uniform3fv(p.u.uInk, INK);
+  gl.bindVertexArray(postVAO); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  // 陸地／外海標籤
+  const place = (el, ix, iy, dz) => {
+    const q = project(ix - sim.NX / 2, (hAt(ix, iy) + dz) * K, iy - sim.NY / 2);
+    if (!q) { el.style.display = 'none'; return; }
+    el.style.display = ''; el.style.transform = `translate(${q[0] * cv.clientWidth}px,${q[1] * cv.clientHeight}px) translate(-50%,-120%)`;
+  };
+  place($('tagLand'), sim.NX * 0.5, 6, 4); place($('tagSea'), sim.NX * 0.5, sim.NY - 6, 2);
+  if (F && patchOn) { $('tagPatch').hidden = false; place($('tagPatch'), (F.PX0 + F.PX1) / 2, F.PY0 + 1, 6); } else $('tagPatch').hidden = true;
+  placeHandles();
+  drawOverlay();
+}
+
+// ---------------- 疊加層：海浪方向、沿岸流、地形標註 ----------------
+const ov = $('ov'), FT = []; let ftUsed = 0;
+const FNAME = { arch: '海蝕門', cave: '海蝕洞', stack: '海蝕柱', mush: '蕈狀岩', beach: '沙灘' };
+function arrow(ctx, x0, y0, x1, y1, w, col) {
+  const a = Math.atan2(y1 - y0, x1 - x0), L2 = Math.hypot(x1 - x0, y1 - y0), hl = Math.min(w * 3.2, L2 * 0.5);
+  ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - Math.cos(a) * hl * 0.6, y1 - Math.sin(a) * hl * 0.6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - Math.cos(a - 0.45) * hl, y1 - Math.sin(a - 0.45) * hl); ctx.lineTo(x1 - Math.cos(a + 0.45) * hl, y1 - Math.sin(a + 0.45) * hl); ctx.closePath(); ctx.fill();
+}
+function drawOverlay() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), W = ov.clientWidth, H = ov.clientHeight;
+  if (ov.width !== Math.round(W * dpr) || ov.height !== Math.round(H * dpr)) { ov.width = Math.round(W * dpr); ov.height = Math.round(H * dpr); }
+  const ctx = ov.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const K = k3(), { NX, NY, SL } = sim, P3 = (x, y, z) => { const q = project(x - NX / 2, z * K, y - NY / 2); return q ? [q[0] * W, q[1] * H] : null; };
+  // 海浪方向（外海那一側）
+  const th = sim.waveDeg * Math.PI / 180, dx = Math.sin(th), dy = -Math.cos(th);
+  const sx = NX * 0.5 - dx * 24, sy = NY - 3, a0 = P3(sx, sy, SL + 2), a1 = P3(sx + dx * 34, sy + dy * 34, SL + 2);
+  if (a0 && a1) {
+    ctx.save(); ctx.shadowColor = 'rgba(248,246,240,0.95)'; ctx.shadowBlur = 4;
+    arrow(ctx, a0[0], a0[1], a1[0], a1[1], 5, 'rgba(31,79,138,0.9)'); ctx.restore();
+    ctx.font = `15px ${FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(248,246,240,0.95)'; ctx.fillStyle = '#1f4f8a';
+    ctx.strokeText('海浪前進方向', a0[0], a0[1] + 20); ctx.fillText('海浪前進方向', a0[0], a0[1] + 20);
+  }
+  if (currentOn) {
+    const { UX, UY, act } = sim;
+    const G = 10;
+    for (let y = 3; y < NY - 2; y += G) for (let x = 3; x < NX - 2; x += G) {
+      // 在 G×G 小區內找流速最大、且在碎波帶（水深 4 m 內）的格
+      let best = -1, bm = 0;
+      for (let j = 0; j < G; j += 2) for (let i = 0; i < G; i += 2) { const c = (y + j) * NX + x + i; if (c >= sim.N || x + i >= NX || act[c] !== 1 || SL - sim.g(c) > 4) continue; const m = Math.hypot(UX[c], UY[c]); if (m > bm) { bm = m; best = c; } }
+      if (best < 0 || bm < 0.012) continue;
+      const cx = best % NX, cy = (best / NX) | 0, ux = UX[best] / bm, uy = UY[best] / bm, len = Math.min(9, 3 + bm * 70);
+      const p0 = P3(cx - ux * len * 0.5, cy - uy * len * 0.5, SL + 0.3), p1 = P3(cx + ux * len * 0.5, cy + uy * len * 0.5, SL + 0.3);
+      if (!p0 || !p1) continue;
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 2; arrow(ctx, p0[0], p0[1], p1[0], p1[1], 2, 'rgba(255,255,255,0.95)'); ctx.restore();
+    }
+  }
+  // 地形標註
+  ftUsed = 0;
+  if (ftagOn && phase !== 'setup') {
+    const list = sim.feats.list.slice().sort((a, b) => ({ arch: 0, mush: 1, stack: 2, cave: 3, beach: 4 }[a.t] - { arch: 0, mush: 1, stack: 2, cave: 3, beach: 4 }[b.t]));
+    const placed = [], cnt = {}, MAXN = { arch: 2, mush: 3, stack: 3, cave: 2, beach: 3 };
+    for (const f of list) {
+      if (ftUsed >= 9) break;
+      if ((cnt[f.t] || 0) >= MAXN[f.t]) continue;
+      const q = P3(f.x, f.y, f.z + 2); if (!q || q[0] < 20 || q[0] > W - 20 || q[1] < 40 || q[1] > H - 20) continue;
+      if (placed.some(p => Math.abs(p[0] - q[0]) < 70 && Math.abs(p[1] - q[1]) < 26)) continue;
+      placed.push(q); cnt[f.t] = (cnt[f.t] || 0) + 1;
+      let el = FT[ftUsed]; if (!el) { el = document.createElement('div'); el.className = 'ftag hand'; $('ftags').appendChild(el); FT[ftUsed] = el; }
+      el.textContent = FNAME[f.t]; el.className = 'ftag hand' + (f.t === 'beach' ? ' beach' : '');
+      el.style.display = ''; el.style.transform = `translate(${q[0]}px,${q[1] - 24}px) translate(-50%,-100%)`;
+      ftUsed++;
+    }
+  }
+  for (let i = ftUsed; i < FT.length; i++) FT[i].style.display = 'none';
+}
+
+// ---------------- 2D 剖面 ----------------
+const patCache = {};
+function pattern(ctx, color, kind) {
+  const key = color + kind; if (patCache[key]) return patCache[key];
+  const c = document.createElement('canvas'); c.width = c.height = 36; const g = c.getContext('2d');
+  const [r, gg, b] = hex(color).map(v => Math.round(v * 255 * 0.55));
+  g.strokeStyle = g.fillStyle = `rgba(${r},${gg},${b},0.75)`; g.lineCap = 'round';
+  let s = 11;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  if (kind === 'rock') { g.lineWidth = 1; for (let i = -36; i < 72; i += 7) { g.beginPath(); g.moveTo(i, 36); g.lineTo(i + 36, 0); g.stroke(); } }
+  else if (kind === 'water') { g.lineWidth = 1.1; for (let y = 4; y < 36; y += 6) { g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= 36; x += 6) g.lineTo(x, y + Math.sin(x * 0.35 + y) * 0.8); g.stroke(); } }
+  else { g.lineWidth = 0.8; for (let i = -36; i < 72; i += 9) { g.beginPath(); g.moveTo(i, 36); g.lineTo(i + 36, 0); g.stroke(); } for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(rnd() * 36, rnd() * 36, 0.9 + rnd() * 1.2, 0, 6.3); g.fill(); } }
+  return (patCache[key] = ctx.createPattern(c, 'repeat'));
+}
+function sizeCanvas(c) { const dpr = Math.min(window.devicePixelRatio || 1, 2); const w = Math.round(c.clientWidth * dpr), h = Math.round(c.clientHeight * dpr); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return [ctx, c.clientWidth, c.clientHeight]; }
+const FONT = '"LXGW WenKai TC","Kaiti TC","BiauKai",serif';
+function label(ctx, text, x, y, size, color) {
+  ctx.font = `${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(248,246,240,0.95)'; ctx.strokeText(text, x, y); ctx.fillStyle = color || '#26252b'; ctx.fillText(text, x, y);
+}
+let bandKey = '', bandCv = document.createElement('canvas');
+function drawSection() {
+  const [ctx, W, H] = sizeCanvas($('sec'));
+  const { K, DX, lt, lm, ln, sed, SL, epoch } = sim, F = sim.fine;
+  ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#f8f6f0'; ctx.fillRect(0, 0, W, H);
+  const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+  if (len < 2) { label(ctx, '把 A、B 兩點拉開，就會畫出剖面', W / 2, H / 2, 16); return 0; }
+  const M = Math.max(40, Math.min(F ? 1000 : 600, Math.round(len * (F ? 3 : 1.5)))), sp = len / M;
+  // 每個取樣點的柱狀資料（細格範圍內取細格）
+  const C = [], PX = [], PY = [], SR = [], SS = [], SV = [], SCR = [], SHR = [], SW = [], SCE = [];
+  for (let i = 0; i <= M; i++) { const t = i / M, x = A[0] + (B[0] - A[0]) * t, y = A[1] + (B[1] - A[1]) * t, o = sim.colAt(x, y); PX.push(x); PY.push(y); C.push(o.c); SR.push(o.r); SS.push(o.s); SV.push(o.v); SCR.push(o.cR); SHR.push(o.hR); SW.push(o.wet); SCE.push(o.ce); }
+  const gT = i => SR[i] + SS[i], topI = i => SV[i] ? SHR[i] : gT(i);
+  let zlo = 1e9, zhi = SL + 4; for (let i = 0; i <= M; i++) { zlo = Math.min(zlo, SR[i]); zhi = Math.max(zhi, topI(i)); }
+  zlo = Math.max(ZBOT, Math.floor((zlo - 4) / 5) * 5); zhi = Math.ceil((zhi + 4) / 5) * 5;
+  const padL = 40, padR = 14, padT = 14, padB = 26, pw = W - padL - padR, ph = H - padT - padB;
+  const X = i => padL + (i / M) * pw, Y = z => padT + (1 - (z - zlo) / (zhi - zlo)) * ph;
+  const exg = (ph / (zhi - zlo)) / (pw / (len * DX));
+  // 岩層：依剖面線位置算出軟硬岩（快取）
+  const key = [A, B, zlo, zhi, Math.round(pw), Math.round(ph), sim.alt, sim.LAY.n.join(), sim.LAY.P].join();
+  if (key !== bandKey) {
+    bandKey = key; const bw = M + 1, bh = Math.max(40, Math.min(220, Math.round(ph)));
+    bandCv.width = bw; bandCv.height = bh; const bc = bandCv.getContext('2d'), img = bc.createImageData(bw, bh);
+    for (let i = 0; i < bw; i++) for (let j = 0; j < bh; j++) {
+      const z = zhi - (j + 0.5) / bh * (zhi - zlo), rk = sim.rockAt(PX[i], PY[i], z), c = rk === 2 ? hard255 : rk === 1 ? soft255 : uni255, o = (j * bw + i) * 4;
+      img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+    }
+    bc.putImageData(img, 0, 0);
+  }
+  // 堆積層
+  ctx.save(); ctx.beginPath(); ctx.moveTo(X(0), Y(zlo)); for (let i = 0; i <= M; i++) ctx.lineTo(X(i), Y(gT(i))); ctx.lineTo(X(M), Y(zlo)); ctx.closePath(); ctx.clip();
+  const paths = {};
+  const add = (m, x0, x1, z0, z1) => { (paths[m] || (paths[m] = new Path2D())).rect(x0, Y(z1), x1 - x0, Y(z0) - Y(z1)); };
+  for (let i = 0; i <= M; i++) {
+    const c = C[i], x0 = X(i - 0.5), x1 = X(i + 0.5) + 0.6, n = ln[c];
+    if (!(SS[i] > 0.01) || !(sed[c] > 0.01)) continue;
+    const sc = SS[i] / sed[c]; let z = SR[i];
+    for (let k = 0; k < n; k++) { const zt = z + lt[c * K + k] * sc; add(lm[c * K + k], x0, x1, z - 0.3, k === n - 1 ? zhi : zt); z = zt; }
+  }
+  for (const m in paths) { const col = PAL[+m]; ctx.globalAlpha = 0.7; ctx.fillStyle = col; ctx.fill(paths[m]); ctx.globalAlpha = 1; ctx.fillStyle = pattern(ctx, col, 'sed'); ctx.fill(paths[m]); }
+  ctx.restore();
+  // 基岩（下層＋懸空頂板）
+  const rp = new Path2D(); rp.moveTo(X(0), Y(zlo)); for (let i = 0; i <= M; i++) rp.lineTo(X(i), Y(SR[i])); rp.lineTo(X(M), Y(zlo)); rp.closePath();
+  for (let i = 0; i <= M; i++) { if (!SV[i]) continue; let j = i; while (j < M && SV[j + 1]) j++; rp.moveTo(X(i - 0.5), Y(SCR[i])); for (let q = i; q <= j; q++) rp.lineTo(X(q), Y(SHR[q])); rp.lineTo(X(j + 0.5), Y(SHR[j])); for (let q = j; q >= i; q--) rp.lineTo(X(q + (q === j ? 0.5 : 0)), Y(SCR[q])); rp.closePath(); i = j; }
+  ctx.save(); ctx.clip(rp); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 0.8; ctx.drawImage(bandCv, padL - pw / M * 0.5, padT, pw + pw / M, ph);
+  ctx.globalAlpha = 0.35; ctx.fillStyle = pattern(ctx, '#55515f', 'rock'); ctx.fill(rp); ctx.restore();
+  // 海水
+  for (let i = 0; i <= M; i++) {
+    if (!SW[i]) continue;
+    let j = i; while (j < M && SW[j + 1]) j++;
+    const wp = new Path2D(); wp.moveTo(X(i - 0.5), Y(SL)); for (let q = i; q <= j; q++) wp.lineTo(X(q), Y(Math.min(SL, gT(q)))); wp.lineTo(X(j + 0.5), Y(SL)); wp.closePath();
+    ctx.globalAlpha = 0.6; ctx.fillStyle = WATER_C; ctx.fill(wp); ctx.globalAlpha = 1; ctx.fillStyle = pattern(ctx, WATER_C, 'water'); ctx.fill(wp);
+    i = j;
+  }
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.strokeStyle = '#26252b'; ctx.lineWidth = 1.8; ctx.beginPath();
+  for (let i = 0; i <= M; i++) { const z = gT(i); i ? ctx.lineTo(X(i), Y(z)) : ctx.moveTo(X(i), Y(z)); } ctx.stroke();
+  for (let i = 0; i <= M; i++) { if (!SV[i]) continue; let j = i; while (j < M && SV[j + 1]) j++; ctx.beginPath(); ctx.moveTo(X(i - 0.5), Y(SCR[i])); for (let q = i; q <= j; q++) ctx.lineTo(X(q), Y(SHR[q])); ctx.lineTo(X(j + 0.5), Y(SHR[j])); ctx.lineTo(X(j + 0.5), Y(SCR[j])); for (let q = j; q >= i; q--) ctx.lineTo(X(q), Y(SCR[q])); ctx.lineTo(X(i - 0.5), Y(SCR[i])); ctx.stroke(); i = j; }
+  // 海平面
+  ctx.setLineDash([6, 4]); ctx.strokeStyle = 'rgba(31,79,138,0.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, Y(SL)); ctx.lineTo(W - padR, Y(SL)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#615f68'; ctx.font = '12px system-ui,sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  ctx.strokeStyle = 'rgba(38,37,43,0.12)'; ctx.lineWidth = 1;
+  const step = (zhi - zlo) > 60 ? 20 : 10;
+  for (let z = Math.ceil(zlo / step) * step; z <= zhi; z += step) { ctx.beginPath(); ctx.moveTo(padL, Y(z)); ctx.lineTo(W - padR, Y(z)); ctx.stroke(); ctx.fillText(z + ' m', padL - 4, Y(z)); }
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(`A（全長 ${Math.round(len * DX).toLocaleString()} m）`, padL, H - 7);
+  ctx.textAlign = 'right'; ctx.fillText(`B｜垂直誇大約 ×${exg < 10 ? exg.toFixed(1) : exg.toFixed(0)}`, W - padR, H - 7);
+  // 地形標註
+  const labs = [], d2 = Math.max(1, Math.round(1 / sp));
+  const flatAt = i => i >= d2 && i <= M - d2 && Math.abs(topI(i + d2) - topI(i - d2)) < 0.9 * (2 * d2 * sp);
+  // 海階面：上一期以前被海浪切平、現在高出海面的平坦面
+  const segs = []; let cur = null;
+  for (let i = d2; i <= M - d2; i++) {
+    const z = topI(i), e = SCE[i];
+    if (e >= 0 && e < epoch && !SV[i] && z > SL + 1 && flatAt(i)) {
+      if (cur && cur.e === e && Math.abs(z - cur.zl) < 1.5) { cur.b = i; cur.zs += z; cur.n++; cur.zl = z; }
+      else { cur = { e, a: i, b: i, zs: z, n: 1, zl: z }; segs.push(cur); }
+    } else cur = null;
+  }
+  const good = segs.filter(s => s.n * sp >= 4), byE = {};
+  good.forEach(s => (byE[s.e] || (byE[s.e] = [])).push(s));
+  const order = Object.keys(byE).map(e => [e, byE[e].reduce((a, s) => a + s.zs / s.n, 0) / byE[e].length]).sort((a, b) => b[1] - a[1]);
+  const names = order.length === 1 ? ['海階面'] : order.length === 2 ? ['高位海階', '低位海階'] : order.map((_, i) => `第 ${i + 1} 階海階`);
+  const nameOf = {}; order.forEach(([e], i) => nameOf[e] = names[i]);
+  good.forEach(s => { const mid = Math.round((s.a + s.b) / 2); labs.push({ x: X(mid), y: Y(s.zs / s.n), t: nameOf[s.e] }); });
+  // 海蝕平台：這一期切出、在海面附近的平坦岩面
+  for (let i = 0; i <= M; i++) {
+    if (!(SCE[i] === epoch && SR[i] > SL - 4 && SR[i] < SL + 0.3 && SS[i] < 0.3 && !SV[i])) continue;
+    let j = i; while (j < M && SCE[j + 1] === epoch && SR[j + 1] > SL - 4 && SR[j + 1] < SL + 0.3 && !SV[j + 1]) j++;
+    if ((j - i) * sp >= 5) { const q = Math.round((i + j) / 2); labs.push({ x: X(q), y: Y(gT(q)), t: '海蝕平台', c: '#1f4f8a', below: true }); }
+    i = j;
+  }
+  // 沙灘
+  for (let i = 0; i <= M; i++) {
+    const g = gT(i); if (!(SS[i] > 0.3 && g >= SL - 0.3 && g < SL + 2.5 && !SV[i])) continue;
+    let j = i; while (j < M && SS[j + 1] > 0.3 && gT(j + 1) >= SL - 0.3 && gT(j + 1) < SL + 2.5) j++;
+    if ((j - i + 1) * sp >= 2) { const q = Math.round((i + j) / 2); labs.push({ x: X(q), y: Y(gT(q)), t: '沙灘', c: '#7a5410' }); }
+    i = j;
+  }
+  // 海蝕洞／凹壁
+  for (let i = 0; i <= M; i++) { if (!SV[i]) continue; let j = i; while (j < M && SV[j + 1]) j++; const q = Math.round((i + j) / 2); labs.push({ x: X(q), y: Y((SCR[q] + gT(q)) / 2) + 5, t: (j - i + 1) * sp >= 3 ? '海蝕洞' : '海蝕凹壁', c: '#7a2a1c', inside: true }); i = j; }
+  // 海崖：從海面附近往上陡升最多的地方
+  { let bi = -1, bd = 6; for (let i = 1; i < M; i++) { const a = topI(i - 1), b = topI(i + 1); if (Math.min(a, b) > SL + 3) continue; const d = Math.abs(a - b) / (2 * sp); if (d > 0.9 && Math.max(a, b) - SL > bd) { bd = Math.max(a, b) - SL; bi = i; } } if (bi >= 0) labs.push({ x: X(bi), y: Y(SL + bd * 0.6), t: '海崖', c: '#3f3d47', side: true }); }
+  labs.sort((a, b) => a.x - b.x);
+  const placed = [];
+  ctx.font = `15px ${FONT}`;
+  labs.forEach(l => {
+    if (placed.some(p => p.t === l.t && Math.abs(p.x - l.x) < 90)) return;
+    const w = ctx.measureText(l.t).width + 8;
+    if (l.inside || l.side) { const tx = l.side ? l.x + w / 2 + 6 : l.x; if (placed.some(p => Math.abs(p.x - tx) < (p.w + w) / 2 && Math.abs(p.y - l.y) < 17)) return; placed.push({ x: tx, y: l.y, w, t: l.t }); label(ctx, l.t, tx, l.y, 15, l.c); return; }
+    let ty = l.below ? l.y + 28 : l.y - 14;
+    for (let tries = 0; tries < 6; tries++) { const hit = placed.find(p => Math.abs(p.x - l.x) < (p.w + w) / 2 && Math.abs(p.y - ty) < 17); if (!hit) break; ty += l.below ? 17 : -17; }
+    ty = Math.max(padT + 12, Math.min(H - padB - 2, ty));
+    placed.push({ x: l.x, y: ty, w, t: l.t });
+    ctx.strokeStyle = 'rgba(38,37,43,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(l.x, l.below ? ty - 13 : ty + 3); ctx.lineTo(l.x, l.y + (l.below ? 4 : -2)); ctx.stroke();
+    label(ctx, l.t, l.x, ty, 15, l.c);
+  });
+  $('secInfo').textContent = `全長 ${Math.round(len * DX).toLocaleString()} m・拖曳 3D 圖上的 A、B 點`;
+  return order.length;
+}
+function drawSLChart() {
+  const [ctx, W, H] = sizeCanvas($('slc'));
+  ctx.fillStyle = '#f8f6f0'; ctx.fillRect(0, 0, W, H);
+  const pts = sim.slHist.concat([{ year: sim.year, sl: sim.SL }]);
+  let lo = -3, hi = 3; pts.forEach(p => { lo = Math.min(lo, p.sl - 3); hi = Math.max(hi, p.sl + 3); });
+  const ymax = Math.max(500, sim.year * 1.05);
+  const padL = 44, padR = 14, padT = 16, padB = 26, pw = W - padL - padR, ph = H - padT - padB;
+  const X = t => padL + t / ymax * pw, Y = z => padT + (1 - (z - lo) / (hi - lo)) * ph;
+  ctx.fillStyle = '#615f68'; ctx.font = '12px system-ui,sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  ctx.strokeStyle = 'rgba(38,37,43,0.12)'; ctx.lineWidth = 1;
+  const st = hi - lo > 30 ? 10 : 5;
+  for (let z = Math.ceil(lo / st) * st; z <= hi; z += st) { ctx.beginPath(); ctx.moveTo(padL, Y(z)); ctx.lineTo(W - padR, Y(z)); ctx.stroke(); ctx.fillText((z > 0 ? '+' : z < 0 ? '−' : '±') + Math.abs(z) + ' m', padL - 4, Y(z)); }
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText('第 0 年', padL, H - 7); ctx.textAlign = 'right'; ctx.fillText(`第 ${fmtY(ymax)} 年`, W - padR, H - 7);
+  ctx.strokeStyle = WATER_C; ctx.lineWidth = 2.6; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(X(p.year), Y(p.sl)) : ctx.moveTo(X(p.year), Y(p.sl))); ctx.stroke();
+  sim.events.forEach(e => { if (e.type !== 'emerge' && e.type !== 'submerge') return; const i = sim.slHist.findIndex(p => p.year === e.year); const z = i >= 0 ? sim.slHist[i + 1].sl : sim.SL; const col = e.type === 'emerge' ? '#c2412d' : '#7a4fb0'; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(e.year), Y(z), 4.5, 0, 6.3); ctx.fill(); label(ctx, e.type === 'emerge' ? `離水 ${e.dz} m` : `沉水 ${e.dz} m`, X(e.year), Y(z) - 10, 13, col); });
+  label(ctx, '現在', X(sim.year), Y(sim.SL) - 10, 13, '#1f4f8a');
+}
+
+// ---------------- 岩層方向：走向、傾角滑桿（小方塊只做預覽） ----------------
+const layCv = $('layCv'); layCv.getContext('2d', { willReadFrequently: true });
+function layText() {
+  const s = lay.strike, d = lay.dip;
+  const sa = s > 90 ? 180 - s : s;
+  const sw = sa >= 70 ? '近乎垂直海岸' : sa <= 20 ? '近乎平行海岸' : '斜交海岸';
+  const dw = d >= 70 ? '近直立' : d <= 15 ? '近水平' : '傾斜';
+  return `走向與海岸線夾 ${Math.round(sa)}°（${sw}）・傾角 ${Math.round(d)}°（${dw}）`;
+}
+// 地層構造：bay／par／alt（自訂）都是軟硬岩交錯，uni 均質，ls 厚層石灰岩
+const altOn = () => $('lith').value !== 'uni', isLS = () => $('lith').value === 'ls', lithSim = () => isLS() ? 'ls' : altOn() ? 'alt' : 'uni';
+function drawLay() {
+  const [ctx, W, H] = sizeCanvas(layCv), on = altOn(), ls = isLS();
+  ctx.fillStyle = '#f8f6f0'; ctx.fillRect(0, 0, W, H);
+  // 斜視方塊：上面＝地圖（遠側陸地、近側海），前面＝靠海那一面的剖面
+  const bw = Math.min(W - 70, 250), bx = (W - bw - 56) / 2 + 4, ox = bx, oy = 56, Ax = bw, Bx = 56, By = -40, Cz = 64;
+  const top = (u, vv) => [ox + u * Ax + (1 - vv) * Bx, oy + 40 + (1 - vv) * By];
+  const NX = 320, NY = 240, DXm = VERSION === 3 ? 0.5 : 2, zT = VERSION === 3 ? 24 : 20, zB = ZBOT;
+  const Ly = { n: [0, 0, 1], P: 8, A: 1, FH: VERSION === 3 && lay.dip >= 30 ? 0.32 : 0.4, off: 0 };
+  { const S = lay.strike * Math.PI / 180, D = lay.dip * Math.PI / 180, sd = Math.sin(D); Ly.n = [-Math.sin(S) * sd, Math.cos(S) * sd, Math.cos(D)]; Ly.P = 8 + (NX * DXm / +$('heads').value - 8) * Math.pow(sd, 1.5); Ly.A = Math.min(Ly.P * (0.05 + 0.1 * sd), 4 + 0.05 * Ly.P); Ly.off = -(NX * 0.5 * DXm * Ly.n[0] + NY * (+$('land').value / 100) * DXm * Ly.n[1]); }
+  if (ls) { const S = lay.strike * Math.PI / 180, D = Math.min(lay.dip, 8) * Math.PI / 180, sd = Math.sin(D); Ly.n = [-Math.sin(S) * sd, Math.cos(S) * sd, Math.cos(D)]; Ly.P = 300; Ly.FH = 0.9; Ly.A = 1.8; Ly.off = -(NX * 0.5 * DXm * Ly.n[0] + NY * (+$('land').value / 100) * DXm * Ly.n[1]) + 15 - 12 * Ly.n[2]; }
+  const ph = sim ? sim.LPH : [0, 0, 0, 0];
+  const nz = (xm, ym) => Math.sin(0.021 * xm + ph[0]) * Math.sin(0.017 * ym + ph[1]) + 0.5 * Math.sin(0.047 * xm - 0.039 * ym + ph[2]) + 0.3 * Math.sin(0.093 * xm + 0.071 * ym + ph[3]);
+  const hard = (xm, ym, z) => { const s = xm * Ly.n[0] + ym * Ly.n[1] + z * Ly.n[2] + Ly.A * nz(xm, ym) + Ly.off, u = s / Ly.P - Math.floor(s / Ly.P); return Math.abs(u - 0.5) < Ly.FH * 0.5; };
+  const dpr = layCv.width / W, img = ctx.getImageData(0, 0, layCv.width, layCv.height), d = img.data;
+  const HC = hex(HARD_C).map(v => v * 255), SC = hex(SOFT_C).map(v => v * 255), UC = hex(UNI_C).map(v => v * 255);
+  const landV = +$('land').value / 100;
+  for (let py = 0; py < layCv.height; py++) for (let px = 0; px < layCv.width; px++) {
+    const X = px / dpr, Y = py / dpr; let xm, ym, z, face = -1;
+    // 上面：X = ox + u*Ax + (1-v)*Bx, Y = oy+40 + (1-v)*By
+    const w1 = (Y - oy - 40) / By; // = 1 - v
+    if (w1 >= 0 && w1 <= 1) { const u = (X - ox - w1 * Bx) / Ax; if (u >= 0 && u <= 1) { face = 0; xm = u * NX * DXm; ym = (1 - w1) * NY * DXm; z = zT; } }
+    if (face < 0) { const u = (X - ox) / Ax, t = (Y - oy - 40) / Cz; if (u >= 0 && u <= 1 && t >= 0 && t <= 1) { face = 1; xm = u * NX * DXm; ym = NY * DXm; z = zT + (zB - zT) * t; } }
+    if (face < 0) { const w2 = (X - ox - Ax) / Bx; if (w2 >= 0 && w2 <= 1) { const t = (Y - oy - 40 - w2 * By) / Cz; if (t >= 0 && t <= 1) { face = 2; xm = NX * DXm; ym = (1 - w2) * NY * DXm; z = zT + (zB - zT) * t; } } }
+    if (face < 0) continue;
+    let c = on ? (hard(xm, ym, z) ? HC : SC) : UC;
+    const sh = face === 0 ? 1 : face === 1 ? 0.86 : 0.74;
+    let R = c[0] * sh, G = c[1] * sh, Bc = c[2] * sh;
+    if (face === 0 && ym / (NY * DXm) > landV) { R = R * 0.45 + 120 * 0.55; G = G * 0.45 + 175 * 0.55; Bc = Bc * 0.45 + 210 * 0.55; } // 海的範圍
+    const o = (py * layCv.width + px) * 4; d[o] = R; d[o + 1] = G; d[o + 2] = Bc; d[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  // 外框與海岸線
+  ctx.strokeStyle = '#26252b'; ctx.lineWidth = 1.2; ctx.beginPath();
+  const p00 = top(0, 0), p10 = top(1, 0), p11 = top(1, 1), p01 = top(0, 1);
+  ctx.moveTo(...p01); ctx.lineTo(...p11); ctx.lineTo(...p10); ctx.lineTo(...p00); ctx.closePath(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(p00[0], p00[1]); ctx.lineTo(p00[0], p00[1] + Cz); ctx.lineTo(p10[0], p10[1] + Cz); ctx.lineTo(p10[0], p10[1]); ctx.moveTo(p10[0], p10[1] + Cz); ctx.lineTo(p11[0], p11[1] + Cz); ctx.lineTo(p11[0], p11[1]); ctx.stroke();
+  const c0 = top(0, landV), c1 = top(1, landV);
+  ctx.setLineDash([5, 3]); ctx.strokeStyle = '#1f4f8a'; ctx.beginPath(); ctx.moveTo(...c0); ctx.lineTo(...c1); ctx.stroke(); ctx.setLineDash([]);
+  { const a = top(0.07, landV * 0.45), b = top(0.05, 1 - (1 - landV) * 0.45); label(ctx, '陸', a[0], a[1] + 5, 14, '#26252b'); label(ctx, '海', b[0], b[1] + 5, 14, '#1f4f8a'); }
+  // 走向傾角符號（地質圖的 T 字）
+  if (on) {
+    const cx = W - 34, cy = 34, S = lay.strike * Math.PI / 180, L2 = 18;
+    // 地圖方向：x 向右、y（往海）向下
+    const sx = Math.cos(S), sy = Math.sin(S);
+    ctx.strokeStyle = '#a8341f'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(cx - sx * L2, cy - sy * L2); ctx.lineTo(cx + sx * L2, cy + sy * L2); ctx.stroke();
+    if (lay.dip < 88) { ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - sy * 9, cy + sx * 9); ctx.stroke(); }
+    else { ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - sy * 7, cy + sx * 7); ctx.lineTo(cx + sy * 7, cy - sx * 7); ctx.stroke(); }
+    ctx.fillStyle = '#26252b'; ctx.font = '12px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(lay.dip >= 88 ? '直立' : Math.round(lay.dip) + '°', cx, cy + 32);
+    ctx.fillStyle = '#5c5b63'; ctx.fillText('俯視', cx, 12);
+  }
+  $('layRO').textContent = ls ? `厚層石灰岩：近水平（傾角 ${Math.round(Math.min(lay.dip, 8))}°），海面上約 12 m 以下是較軟的泥灰岩、以上是石灰岩（兩層一樣厚）；幾條膠結較好的長條會凸出成岬角` : on ? layText() : '均質岩層：只有節理造成的強弱差異';
+  $('layBox').classList.toggle('off', !on || phase !== 'setup');
+  $('strike').disabled = $('dip').disabled = !on || phase !== 'setup';
+}
+let layT = 0;
+function applyLay() {
+  drawLay();
+  if (layT) return;
+  layT = requestAnimationFrame(() => { layT = 0; sim.setLayers(altOn(), lay.strike, lay.dip, +$('heads').value, lithSim()); if (!abMoved) autoAB(); rockDirty = faceDirty = dirty = secDirty = true; bandKey = ''; });
+}
+{
+  // 厚層石灰岩是近水平的岩層：傾角只能 0～8°
+  const syncLay = () => { const mx = isLS() ? 8 : 90, mn = isLS() ? 0 : 30; $('dip').max = mx; $('dip').min = mn; if (lay.dip > mx) lay.dip = isLS() ? 2 : mx; if (lay.dip < mn) lay.dip = 85; $('strike').value = lay.strike; $('strikeO').textContent = Math.round(lay.strike) + '°'; $('dip').value = lay.dip; $('dipO').textContent = Math.round(lay.dip) + '°'; };
+  // 地層構造選單的預設：岬灣、平行海岸、大洋路型；動了走向／傾角就自動切到「自訂」
+  const PRE = VERSION === 3 ? { bay: { strike: 90, dip: 85, rug: 2, sinu: 2 }, par: { strike: 0, dip: 85, rug: 2, sinu: 2 }, ls: { strike: 90, dip: 2, rug: 1, sinu: 2 } }
+    : { bay: { strike: 90, dip: 85, rug: 4, sinu: 2 }, par: { strike: 0, dip: 85, rug: 4, sinu: 3 } };
+  const matchPre = () => { const v = $('lith').value; if (v !== 'bay' && v !== 'par' && v !== 'alt') return; let m = 'alt'; for (const k of ['bay', 'par']) if (PRE[k].strike === lay.strike && PRE[k].dip === lay.dip) m = k; $('lith').value = m; };
+  $('strike').addEventListener('input', e => { leaveIntro(); lay.strike = +e.target.value; syncLay(); matchPre(); applyLay(); });
+  $('dip').addEventListener('input', e => { leaveIntro(); lay.dip = +e.target.value; syncLay(); matchPre(); applyLay(); });
+  window.syncLayUI = syncLay;
+  // 選單換了：套用預設（崎嶇度、曲折度也跟著改的話要重新產生地形）
+  $('lith').addEventListener('change', () => {
+    leaveIntro(); const p = PRE[$('lith').value]; let regen = isLS() !== !!sim.ls;
+    if (p) { lay.strike = p.strike; lay.dip = p.dip; if (+$('rug').value !== p.rug || +$('sinu').value !== p.sinu) regen = true; $('rug').value = p.rug; $('rugO').textContent = p.rug; $('sinu').value = p.sinu; $('sinuO').textContent = p.sinu; }
+    syncLay(); if (regen) regenerate(); else applyLay(); drawLay();
+  });
+}
+
+// ---------------- 介面 ----------------
+const logLines = []; let seenEvents = 0;
+const fmtY = y => Math.round(y).toLocaleString('zh-TW');
+const fmtSL = z => (z > 0 ? '+' : z < 0 ? '−' : '±') + Math.abs(z) + ' m';
+const SETUP_IDS = ['sinu', 'rug', 'land', 'lith', 'heads', 'bay', 'wave', 'seed', 'size'];
+function setPhase(p) {
+  phase = p; playing = p === 'running';
+  const setup = p === 'setup';
+  SETUP_IDS.forEach(id => $(id).disabled = !setup);
+  $('setupBox').classList.toggle('locked', !setup);
+  $('setupD').open = setup;
+  $('setupS').setAttribute('aria-disabled', String(!setup));
+  $('setupHint').textContent = setup ? '' : '已鎖定，按「重新模擬」才能重新設定';
+  $('devScan').disabled = !setup || scanning;
+  $('start').disabled = p === 'running';
+  $('start').classList.toggle('cont', !setup); $('start').textContent = setup ? '開始模擬' : '繼續模擬';
+  $('pause').disabled = p !== 'running';
+  $('restart').disabled = setup;
+  drawLay(); updateUI(true);
+}
+let SL_MIN = -24; const SL_MAX = 24;
+function waveText(d) { return d === 0 ? '正面' : d > 0 ? `左前方 ${d}°` : `右前方 ${-d}°`; }
+function updateUI(force) {
+  const y = sim.year, SL = sim.SL, f = sim.feats, since = y - lastSLYear;
+  $('clockYear').textContent = `第 ${fmtY(y)} 年`;
+  $('clockSL').textContent = `海平面 ${fmtSL(SL)}`;
+  $('fSL').textContent = `${fmtSL(SL)}（變動 ${sim.epoch} 次）`;
+  $('fGrid').textContent = `${sim.NX} × ${sim.NY}（每格 ${sim.DX} m，共 ${sim.N.toLocaleString()} 格）`;
+  $('fCpu').textContent = phase === 'setup' ? '尚未開始' : `每步約 ${msStep.toFixed(1)} ms（1 年／步）`;
+  $('fFps').textContent = `約 ${Math.round(fps)} 格／秒` + (phase === 'running' ? `・模擬推進約 ${Math.round(fps * stepRate).toLocaleString()} 年／秒` : '');
+  $('fArch').textContent = phase === 'setup' ? '—' : `海蝕洞 ${f.caves}・海蝕門 ${f.arches}`;
+  $('fStack').textContent = phase === 'setup' ? '—' : VERSION === 3 ? `${f.stacks} 個` : `海蝕柱 ${f.stacks}・蕈狀岩 ${f.mush}`;
+  const Fp = sim.fine; if (Fp) $('fPatch').textContent = `${(Fp.PX1 - Fp.PX0) * sim.DX} × ${(Fp.PY1 - Fp.PY0) * sim.DX} m，每格 ${sim.DX / Fp.RF} m（${(Fp.FN).toLocaleString()} 格）`;
+  let t, p, cls = '';
+  if (phase === 'setup') { t = '設定海岸'; p = '先調整海岸線、地形、陸域面積與岩層，再按「開始模擬」。模擬開始後，何時讓海岸離水或沉水、每次多少，都由你決定。'; }
+  else if (since < 1500 && lastSLType === 'emerge') { cls = 'up'; t = '離水：海階出現'; p = '海平面相對下降，原本的海蝕平台與沙灘被抬出水面，成為平坦的海階面；海浪在較低的位置重新切出海崖。'; }
+  else if (since < 1500 && lastSLType === 'submerge') { cls = 'down'; t = '沉水：溺谷與沉水海岸'; p = '海平面相對上升，河谷被海水灌入，變成深入陸地的狹長海灣（溺谷）；山脊變成岬角，原本的海蝕平台沉到水下。'; }
+  else if (sim.ls && f.arches > 0) { t = '底部掏空：大跨距的海蝕門'; p = '浪把海面附近較軟的泥灰岩整片掏空，上方厚厚的石灰岩像橋面一樣撐著，就成了跨距很大的海蝕門（像大洋路的 London Arch）；門洞越掏越寬、頂板越來越薄，撐不住就整段塌下，前端留下海蝕柱。'; }
+  else if (sim.ls && f.stacks > 0) { t = '海蝕柱：岬角留下的岩柱'; p = '膠結較好的岩塊退得慢，先成為岬角，再被兩側的浪掏穿成海蝕門，門頂塌下後留在海中，就是海蝕柱（像大洋路的十二使徒岩）。海蝕柱底部的泥灰岩仍不斷被掏空，最後也會倒塌。'; }
+  else if (sim.ls && y >= 400) { t = '石灰岩海崖：凹壁與崩落'; p = '浪先把崖腳較軟的泥灰岩掏成深凹壁，上方的石灰岩懸空撐不住就整塊崩落，所以海崖一直保持陡直；膠結較好的岩塊退得慢，漸漸凸出成岬角。'; }
+  else if (f.arches > 0) { t = '海蝕洞打穿成海蝕門'; p = '海浪從岬角兩側沿著節理掏出海蝕洞，兩邊打通後上方的岩石還撐著，就成了海蝕門；頂部崩落後，前端留下的岩柱就是海蝕柱。'; }
+  else if (f.mush > 0) { t = '差異侵蝕：蕈狀岩'; p = '海面附近的軟岩被掏空得快，上方較硬的岩層撐著不掉，留下頭大頸細的蕈狀岩；頸部越來越細，最後會倒塌。'; }
+  else if (y < 400) { t = '海浪開始拍打海岸'; p = '浪在淺處碎開，把崖腳一點一點掏空，形成海蝕凹壁；上方失去支撐就崩落，海崖往陸地後退，前方留下海蝕平台。'; }
+  else if (sim.alt) { t = '差異侵蝕：岬角與海灣'; p = '軟岩退得快成為海灣，硬岩撐住成為岬角。波浪折射把能量集中到岬角，海灣裡的浪較小，從岬角與崖壁崩下的泥沙就被帶進海灣，堆成灣頭沙灘。'; }
+  else { t = '海崖後退、海岸變平直'; p = '突出的地方三面受浪、退得快；凹進去的地方浪小，泥沙在那裡堆成沙灘。久了以後海岸線會越來越平直。'; }
+  if (!intro) { $('stageT').textContent = t; $('stageP').textContent = p; $('stage').className = 'stage ' + cls; }
+  const can = phase !== 'setup', amt = +$('slAmt').value;
+  $('emerge').disabled = !can || SL - amt < SL_MIN; $('submerge').disabled = !can || SL + amt > SL_MAX;
+  $('slNote').textContent = !can ? '開始模擬後才能使用。離水＝海平面相對下降（陸地抬升）；沉水＝海平面相對上升。' : `目前海平面 ${fmtSL(SL)}，可在 ${fmtSL(SL_MIN)} 到 ${fmtSL(SL_MAX)} 之間調整，時機由你決定。`;
+  for (; seenEvents < sim.events.length; seenEvents++) {
+    const e = sim.events[seenEvents], Y2 = `第 ${fmtY(e.year)} 年：`;
+    const m = { arch: '海浪從兩側掏穿岬角，形成海蝕門', archfall: '海蝕門頂部崩塌，前端留下海蝕柱', stackfall: '細長的海蝕柱底部被掏空，倒塌了', stack: '岬角前端被切斷，出現海蝕柱', mush: '軟岩被掏空、硬岩帽留著，出現蕈狀岩', emerge: `海平面下降 ${e.dz} m（離水）`, submerge: `海平面上升 ${e.dz} m（沉水）` }[e.type];
+    if (m) logLines.unshift(Y2 + m);
+  }
+  $('log').innerHTML = logLines.slice(0, 10).map(x => `<li>${x}</li>`).join('');
+  if (force || frameNo % 30 === 0) {
+    const used = new Set(); for (let c = 0; c < sim.N; c += 3) if (sim.sed[c] > 0.12) { const m = sim.topMat(c); if (m <= 6) used.add(m); }
+    const L2 = [...used].sort().map(m => `<li><i style="background:${PAL[m]}"></i>${EPOCH_NAME[m]}海積層</li>`);
+    if (sim.alt) L2.push(`<li><i style="background:${HARD_C}"></i>${isLS() ? '石灰岩（較硬）' : '硬岩'}</li>`, `<li><i style="background:${SOFT_C}"></i>${isLS() ? '泥灰岩（較軟）' : '軟岩'}</li>`);
+    else L2.push(`<li><i style="background:${UNI_C}"></i>基岩（均一）</li>`);
+    L2.push(`<li><i style="background:${SHALLOW_C}"></i>淺海</li>`, `<li><i style="background:${DEEP_C}"></i>深海</li>`);
+    if (jointOn) L2.push(`<li><i style="border:none;background:repeating-linear-gradient(90deg,#141210 0 5px,transparent 5px 8px) center/100% 2px no-repeat"></i>節理</li>`);
+    if (energyOn) L2.push(`<li><i style="background:linear-gradient(90deg,#29459e,#38a8a8,#f5d147,#d6422a)"></i>波浪能量 低→高</li>`);
+    $('legend').innerHTML = L2.join('');
+  }
+}
+function doSL(dir) {
+  const amt = +$('slAmt').value, dz = dir * amt;
+  if (phase === 'setup' || sim.SL + dz < SL_MIN || sim.SL + dz > SL_MAX) return;
+  sim.changeSL(dz); lastSLYear = sim.year; lastSLType = dz < 0 ? 'emerge' : 'submerge'; dirty = faceDirty = secDirty = true; updateUI(true);
+}
+function regenerate() {
+  if (!intro) { $('stageT').textContent = '產生地形中…'; $('stageP').textContent = '正在依設定建立海岸。'; }
+  playing = false;
+  setTimeout(() => { newSim(); setPhase('setup'); }, 30);
+}
+function leaveIntro() { if (!intro) return; intro = false; $('go').hidden = true; $('stageT').hidden = false; updateUI(true); }
+$('go').addEventListener('click', () => {
+  leaveIntro(); const b = $('setupBox'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash');
+  if (window.innerWidth <= 960) b.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+$('start').addEventListener('click', () => { leaveIntro(); setPhase('running'); });
+$('dtab').addEventListener('click', () => {
+  slOpen = !slOpen; $('slFig').hidden = !slOpen; $('dtab').setAttribute('aria-expanded', slOpen);
+  setArrow(); secDirty = true;
+});
+const narrowMQ = matchMedia('(max-width:960px)');
+function setArrow() { $('dtabAr').textContent = narrowMQ.matches ? (slOpen ? '▴' : '▾') : (slOpen ? '›' : '‹'); }
+narrowMQ.addEventListener('change', setArrow); setArrow();
+if (window.innerWidth < 600) $('lgbox').open = false;
+$('pause').addEventListener('click', () => setPhase('paused'));
+$('restart').addEventListener('click', regenerate);
+// 模擬中設定區打不開：擋下點擊與鍵盤展開，萬一被打開也立刻收回
+$('setupS').addEventListener('click', e => { if (phase !== 'setup') e.preventDefault(); });
+$('setupD').addEventListener('toggle', () => { if (phase !== 'setup' && $('setupD').open) $('setupD').open = false; });
+$('emerge').addEventListener('click', () => doSL(-1));
+$('submerge').addEventListener('click', () => doSL(1));
+let regenT = 0;
+const onSetup = (id, fmt) => {
+  $(id).addEventListener('input', e => { leaveIntro(); if (fmt) $(id + 'O').textContent = fmt(+e.target.value); if (id === 'land') drawLay(); });
+  $(id).addEventListener('change', () => { clearTimeout(regenT); regenT = setTimeout(regenerate, 120); });
+};
+onSetup('sinu', v => v); onSetup('rug', v => v); onSetup('land', v => v + ' %'); onSetup('seed', null);
+// 岩性：換成或換掉厚層石灰岩時地形高度不同，要重新產生
+if (VERSION !== 3) $('lith').querySelector('[value=ls]').remove(); // 大洋路型只在版本三
+const BAYW = ['淺', '較淺', '中', '較深', '深'];
+$('heads').addEventListener('input', e => { leaveIntro(); $('headsO').textContent = e.target.value + ' 個'; applyLay(); });
+$('bay').addEventListener('input', e => { leaveIntro(); $('bayO').textContent = BAYW[+e.target.value - 1]; sim.setBay(+e.target.value); });
+let waveRaf = 0;
+$('wave').addEventListener('input', e => {
+  leaveIntro(); const d = +e.target.value; $('waveO').textContent = waveText(d);
+  if (waveRaf) return; waveRaf = requestAnimationFrame(() => { waveRaf = 0; sim.setWave(+$('wave').value); dirty = secDirty = true; });
+});
+$('slAmt').addEventListener('change', () => updateUI(true));
+$('speed').addEventListener('input', e => { speed = +e.target.value; $('speedO').textContent = speed + '×'; });
+$('style').addEventListener('change', e => { style = +e.target.value; dirty = true; });
+$('ex').addEventListener('input', e => { ex = +e.target.value; $('exO').textContent = '×' + ex; dirty = faceDirty = true; });
+$('lineOn').addEventListener('change', e => { lineOn = e.target.checked; });
+$('jointOn').addEventListener('change', e => { jointOn = e.target.checked; dirty = true; updateUI(true); });
+if (VERSION === 3) $('jointChk').hidden = false;
+$('contour').addEventListener('change', e => { contour = e.target.checked; });
+$('crest').addEventListener('change', e => { crestOn = e.target.checked; });
+$('energy').addEventListener('change', e => { energyOn = e.target.checked; updateUI(true); });
+$('current').addEventListener('change', e => { currentOn = e.target.checked; });
+$('ftagOn').addEventListener('change', e => { ftagOn = e.target.checked; });
+$('patchOn').addEventListener('change', e => { patchOn = e.target.checked; });
+if (VERSION === 2) { $('patchChk').hidden = false; $('fPatchT').hidden = false; $('fPatch').hidden = false; }
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Space' || /INPUT|SELECT|BUTTON|CANVAS/.test(document.activeElement.tagName)) return;
+  e.preventDefault(); if (phase === 'running') $('pause').click(); else $('start').click();
+});
+new ResizeObserver(() => { secDirty = true; drawLay(); }).observe($('sec'));
+
+// ---------------- 這台電腦：檢測硬體、建議沙盒大小、記在瀏覽器裡（版本三，比照冰河沙盒） ----------------
+const PROF_KEY = 'coastSandbox.v3.device.v1';
+const CLS = { disc: '獨立顯示卡', apple: 'Apple 晶片的內建顯示卡', int: '內建顯示卡', soft: '軟體繪圖：沒有用到顯示卡', unk: '顯示卡', none: '無法使用 WebGL2' };
+const SZN = v => v.replace('x', ' × ');
+let scanning = false;
+function gpuInfo() {
+  if (!glOK) return { name: '瀏覽器無法使用 WebGL2', cls: 'none' };
+  let raw = '';
+  try { const ext = gl.getExtension('WEBGL_debug_renderer_info'); raw = String((ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) || ''); } catch (e) { raw = ''; }
+  let name = raw;
+  if (/^ANGLE \(/.test(raw)) { const parts = raw.slice(7, -1).split(', '); name = parts[1] || parts[0]; }
+  name = name.replace(/^(?:Vulkan|OpenGL(?: ES)?) [\d.]+ \((.*)\)$/i, '$1').replace(/ANGLE Metal Renderer:\s*/i, '').replace(/\s*\(0x[0-9a-f]+\)/ig, '').replace(/\s+(Direct3D|vs_\d|OpenGL|Vulkan \d).*$/i, '').replace(/\s+/g, ' ').trim();
+  const s = raw.toLowerCase(); let cls = 'unk';
+  if (/swiftshader|llvmpipe|softpipe|software|basic render/.test(s)) cls = 'soft';
+  else if (/apple m\d|apple gpu/.test(s)) cls = 'apple';
+  else if (/nvidia|geforce|quadro|rtx|gtx|radeon (rx|pro)|radeon r9|arc\(tm\) a|arc a\d/.test(s)) cls = 'disc';
+  else if (/intel|uhd|iris|radeon|vega|adreno|mali|powervr|apple/.test(s)) cls = 'int';
+  return { name: name || '瀏覽器沒有提供顯示卡名稱', cls };
+}
+const loadProf = () => { try { const v = localStorage.getItem(PROF_KEY); return v ? JSON.parse(v) : null; } catch (e) { return null; } };
+const saveProf = () => { try { localStorage.setItem(PROF_KEY, JSON.stringify(prof)); } catch (e) { } };
+let prof = VERSION === 3 ? loadProf() : null; if (prof && prof.v !== 1) prof = null;
+function benchCPU() { // 用 320 × 240 的沙盒實際模擬幾步（不影響目前的沙盒）
+  const t = createCoastSim(7, { full: true, size: '320x240' }); t.run(4);
+  const t0 = performance.now(); t.run(12); return (performance.now() - t0) / 12;
+}
+function benchGPU() { // 畫 4 張圖（每張都等顯示卡畫完），取中間值
+  if (!glOK) return null; const px = new Uint8Array(4), ts = [];
+  try { for (let i = 0; i < 4; i++) { dirty = true; const t0 = performance.now(); renderGL(t0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); ts.push(performance.now() - t0); } } catch (e) { }
+  dirty = true; if (ts.length < 2) return null; ts.shift(); ts.sort((a, b) => a - b); return ts[Math.floor(ts.length / 2)];
+}
+const R800 = 6; // 800 × 600 每步的計算時間約為 320 × 240 的 6 倍（三角形也約 6 倍）
+function recSize(t320, f, cls) { if (cls === 'soft' || cls === 'none') return '320x240'; return t320 * R800 <= 50 && (f == null || f <= 15) ? '800x600' : '320x240'; }
+function showProf() {
+  if (!prof) return;
+  const g = prof.gpu, use = prof.use || prof.rec;
+  let t = `<b>這台電腦</b>：${g.name}（${CLS[g.cls] || '顯示卡'}）${prof.cores ? `・${prof.cores} 個執行緒` : ''}${prof.mem ? `・約 ${prof.mem} GB 記憶體` : ''}`;
+  t += `<br><b>實測</b>：模擬一步約 ${prof.t320.toFixed(1)} ms（320 × 240，估計 800 × 600 約 ${Math.round(prof.t320 * R800)} ms）`;
+  if (prof.frameMs != null) t += `・畫一張圖約 ${Math.round(prof.frameMs)} ms（320 × 240）`;
+  t += `<br><b>建議</b>：沙盒 ${SZN(prof.rec)}`;
+  if (g.cls === 'disc' || g.cls === 'apple') t += '（3D 圖由顯示卡以 WebGL 繪製）';
+  if (g.cls === 'soft') t += '<br>⚠ 瀏覽器目前沒有用顯示卡畫 3D 圖（硬體加速被關閉或不支援），畫面會很慢。Chrome／Edge：設定 → 系統 → 打開「可用時使用圖形加速」，重新開啟瀏覽器後按「重新檢測」。';
+  t += `<br><b>目前使用</b>：沙盒 ${SZN(use)}，已記在這台電腦的瀏覽器裡（${prof.date} 檢測；你改的大小也會記住）`;
+  $('devInfo').innerHTML = t; $('devScan').disabled = phase !== 'setup';
+}
+function scanDevice() {
+  if (phase !== 'setup' || scanning) return;
+  scanning = true; $('devScan').disabled = true; $('devInfo').textContent = '正在檢測這台電腦：用小沙盒實際模擬幾步、畫幾張圖，量計算與繪圖速度…';
+  setTimeout(() => {
+    const g = gpuInfo(), t320 = benchCPU(), f = sim.NX === 321 ? benchGPU() : (prof && prof.frameMs != null ? prof.frameMs : null), rec = recSize(t320, f, g.cls);
+    prof = { v: 1, date: new Date().toISOString().slice(0, 10), gpu: g, cores: navigator.hardwareConcurrency || 0, mem: navigator.deviceMemory || 0, t320, frameMs: f, rec, use: rec };
+    saveProf(); scanning = false; showProf();
+    if ($('size').value !== rec) { $('size').value = rec; regenerate(); }
+  }, 80);
+}
+if (VERSION === 3) {
+  $('sizeRow').hidden = false; $('devBox').hidden = false;
+  if (prof && [...$('size').options].some(o => o.value === (prof.use || prof.rec))) $('size').value = prof.use || prof.rec;
+  $('size').addEventListener('change', () => { if (phase !== 'setup') return; leaveIntro(); if (prof) { prof.use = $('size').value; saveProf(); showProf(); } regenerate(); });
+  $('devScan').addEventListener('click', scanDevice);
+}
+
+// ---------------- 主迴圈 ----------------
+let glOK = !!gl;
+if (glOK) { try { initGL(); } catch (err) { console.error(err); glOK = false; } }
+if (!glOK) { $('nogl').style.display = 'grid'; }
+newSim();
+let secLayers = 0;
+function frame(now) {
+  frameNo++;
+  if (lastT && now > lastT) fps = fps * 0.9 + 0.1 * Math.min(120, 1000 / (now - lastT)); lastT = now;
+  if (phase === 'running') {
+    // 速度 1× ＝ 每畫格 0.1 步（約每秒 6 年）；累積到一整步才推進
+    stepAcc += speed / 10;
+    let n = Math.floor(stepAcc); const cap = Math.max(1, Math.floor(BUDGET / msStep));
+    if (n > cap) { n = cap; stepAcc = Math.min(stepAcc - n, 1); } else stepAcc -= n;
+    if (n > 0) { const t0 = performance.now(); sim.run(n); msStep = msStep * 0.85 + 0.15 * (performance.now() - t0) / n; dirty = secDirty = true; }
+    stepRate = stepRate * 0.95 + 0.05 * n;
+  } else stepRate = 0;
+  if (glOK) renderGL(now); else if (dirty) { cpuTops(); dirty = false; }
+  if (secDirty && (phase !== 'running' || frameNo % 2 === 0)) { secLayers = drawSection(); if (slOpen) drawSLChart(); secDirty = false; }
+  $('fT').textContent = secLayers ? `${secLayers} 階（此剖面）` : '尚未形成';
+  if (frameNo % 6 === 0) updateUI(false);
+  requestAnimationFrame(frame);
+}
+setPhase('setup');
+requestAnimationFrame(frame);
+if (VERSION === 3) { if (prof) showProf(); else setTimeout(scanDevice, 500); } // 第一次打開：自動檢測
+
+}
+</script>
+</body>
+</html>
