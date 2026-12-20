@@ -35,6 +35,7 @@ h1{margin:0;font-size:clamp(26px,3.2vw,36px);line-height:1.1;font-weight:700;tex
 .clock{position:absolute;left:10px;top:10px;color:var(--paper-ink);pointer-events:none;line-height:1.25;background:rgba(248,246,240,.88);border-radius:6px;padding:4px 10px 6px}
 .clock b{display:block;font-size:clamp(24px,3vw,34px);font-weight:700}
 .clock span{font-size:14px;color:#55545c}
+.clock .scale{display:flex;align-items:flex-end;gap:8px;margin-top:4px;font-size:13px;color:#55545c;pointer-events:auto;cursor:help}.clock .scale[hidden]{display:none}.clock .scale em{font-style:normal;line-height:1}.clock .scale i{display:block;height:7px;border:1.5px solid #3d3c44;border-top:none;margin-bottom:2px}
 .views{position:absolute;right:10px;top:10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .views button{min-height:36px;padding:4px 10px;font-size:14px;background:rgba(248,246,240,.92);color:var(--paper-ink);border:1px solid #bdbab0}
 .nogl{position:absolute;inset:0;display:none;place-items:center;padding:24px;text-align:center;color:var(--paper-ink)}
@@ -146,7 +147,7 @@ figcaption small{font-family:"PingFang TC","Microsoft JhengHei",sans-serif;font-
     <div class="left">
     <div class="view" id="view">
       <canvas id="gl" aria-label="山麓與沖積扇的 3D 塊體圖，可拖曳旋轉、平移"></canvas>
-      <div class="clock hand"><b id="clockYear">第 0 年</b><span id="clockSub">扇面半徑 0 m</span></div>
+      <div class="clock hand"><b id="clockYear">第 0 年</b><span id="clockSub">扇面半徑 0 m</span><div class="scale" id="scale" hidden title="畫面中央附近的水平比例（3D 透視，近處較大、遠處較小）"><em id="scaleTxt">200 公尺</em><i id="scaleLine"></i></div></div>
       <div class="views" role="group" aria-label="視角">
         <button data-view="bird">鳥瞰</button><button data-view="face">正對谷口</button><button data-view="top">俯視</button>
       </div>
@@ -1178,6 +1179,19 @@ function renderGL() {
   gl.bindVertexArray(postVAO); gl.drawArrays(gl.TRIANGLES, 0, 3);
   placeTags();
 }
+// 比例尺（比照河階沙盒）：畫面中央（視點中心）往畫面右方的水平距離換算成像素，從 1、2、5 序列（1 公尺～20 公里）挑不超過 130 px 的最長者
+let scalePx = -1, scaleM = -1;
+const SCALE_STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+function updateScale() {
+  const t = [TGT[0] + cam.px, (TGT[1] - 30) * exU() / 10, TGT[2] + cam.pz], L = 20, rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
+  const a = project(t[0], t[1], t[2]), b = project(t[0] + rx * L, t[1], t[2] + rz * L);
+  if (!a || !b) { $('scale').hidden = true; return; }
+  const ppm = Math.hypot((b[0] - a[0]) * cv.clientWidth, (b[1] - a[1]) * cv.clientHeight) / (L * sim.DX);
+  let m = SCALE_STEPS[0]; for (const v of SCALE_STEPS) if (v * ppm <= 130) m = v;
+  const px = Math.max(8, Math.round(m * ppm));
+  if (px !== scalePx || m !== scaleM) { scalePx = px; scaleM = m; $('scaleLine').style.width = px + 'px'; $('scaleTxt').textContent = m >= 1000 ? (m / 1000) + ' 公里' : m + ' 公尺'; }
+  $('scale').hidden = false;
+}
 function placeTags() {
   const k = exU() / 10, W = cv.clientWidth, H = cv.clientHeight;
   const place = (el, gx, gy, lift, show) => {
@@ -1193,6 +1207,7 @@ function placeTags() {
   const m = at(0.5), t = at(0.92); place($('tagMid'), m[0], m[1], 5, big); place($('tagToe'), t[0], t[1], 5, big);
   const sp = sim.springs; if (sp.length) { let best = sp[0], bd = -1e9; sp.forEach(c => { const d = (c % sim.NX - APX) * axis[0] + (((c / sim.NX) | 0) - APY) * axis[1]; if (d > bd) { bd = d; best = c; } }); place($('tagSpr'), best % sim.NX, (best / sim.NX) | 0, 4, true); } else place($('tagSpr'), 0, 0, 0, false);
   placeHandles();
+  updateScale();
   // 泉水流向箭頭
   const box = $('arrows'), arr = sim.springArrows;
   while (box.children.length < arr.length) { const d = document.createElement('div'); d.className = 'sarr'; d.innerHTML = '<svg height="16"><line x1="0" y1="8" y2="8" stroke="#f8f6f0" stroke-width="6" stroke-linecap="round"/><line x1="0" y1="8" y2="8" stroke="#1f6fd0" stroke-width="2.6" stroke-linecap="round"/><polygon fill="#1f6fd0" stroke="#f8f6f0" stroke-width="1.5"/></svg>'; box.appendChild(d); }
