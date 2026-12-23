@@ -10,7 +10,7 @@ async function getWorker() {
   if (!workerPromise) {
     workerPromise = (async () => {
       await loadScript(base + 'tesseract.min.js');
-      return window.Tesseract.createWorker('eng', 1, {
+      const worker = await window.Tesseract.createWorker('eng', 1, {
         workerPath: base + 'worker.min.js',
         corePath: base + 'core',
         langPath: base + 'lang',
@@ -18,6 +18,10 @@ async function getWorker() {
         workerBlobURL: false,
         logger: (m) => progressCb(m)
       });
+      // 版面自動分析（PSM 3）：會先找出欄位、標題、段落，雙欄書頁會「左欄讀完再讀右欄」。
+      // Tesseract.js 預設是 PSM 6（把整頁當成一整塊文字），雙欄的左右兩行會被接成同一行。
+      await worker.setParameters({ tessedit_pageseg_mode: '3' });
+      return worker;
     })().catch((e) => { workerPromise = null; throw e; });
   }
   return workerPromise;
@@ -36,7 +40,7 @@ export async function loadBitmap(file) {
 
 // ── 影像前處理：去除光線不均與背面透過來的字 ─────────────────
 // 1. 轉灰階；2. 在 1/4 大小的圖上用「最大值濾波＋模糊」估計紙張背景；3. 原圖除以背景。
-// 文字（暗）留下，紙色、陰影、透過來的淡色字會變成接近白色。
+// 文字（暗）留下，紙色、陰影、透過來的淡色字會變成接近白色。背景本來就均勻時不處理。
 // 用使用者的兩張照片測試，裝飾字體那張的單字辨識率從約 51% 提高到約 99%。
 function boxBlur1D(src, dst, w, h, r, horizontal) {
   const len = horizontal ? w : h, lines = horizontal ? h : w;
@@ -85,6 +89,12 @@ export function normalizeCanvas(canvas) {
   maxFilter1D(t1, t2, sw, sh, k, false);
   boxBlur1D(t2, t1, sw, sh, 2 * k + 1, true);
   boxBlur1D(t1, t2, sw, sh, 2 * k + 1, false);
+  // 背景本來就很均勻（掃描檔、截圖）：原圖不動，交給 Tesseract 自己二值化。
+  // 處理過的圖，很細的筆畫（例如行尾連字號）比較容易漏掉；拍照的光線不均才需要處理。
+  // 測試：截圖 p5/p95 ≈ 1.00；手機拍的書頁約 0.57～0.70。
+  const sorted = Float32Array.from(t2).sort();
+  const p5 = sorted[Math.floor(sorted.length * 0.05)], p95 = sorted[Math.floor(sorted.length * 0.95)];
+  if (p95 >= 200 && p5 >= p95 * 0.9) return canvas;
   // 放大背景（雙線性）並相除
   for (let y = 0; y < h; y++) {
     const fy = Math.min(sh - 1.001, Math.max(0, (y + 0.5) / 4 - 0.5)), y0 = Math.floor(fy), ay = fy - y0;
@@ -101,19 +111,29 @@ export function normalizeCanvas(canvas) {
   return canvas;
 }
 
-// 調整大小：最長邊 1600～2400px（裁剪後的小區域會稍微放大，文字太小時辨識率差）
+// 調整大小：最長邊 2000～2400px。截圖、裁剪後的小區域放大到 2400px（最多 3 倍），
+// 文字太小時，行尾連字號這類小符號容易漏掉。
 async function prepare(input) {
   let src = input, w0, h0;
   if (input instanceof HTMLCanvasElement) { w0 = input.width; h0 = input.height; }
   else { src = await loadBitmap(input); w0 = src.width; h0 = src.height; }
   const longest = Math.max(w0, h0);
-  const scale = longest > 2400 ? 2400 / longest : longest < 1600 ? Math.min(2, 1600 / longest) : 1;
+  const scale = longest > 2400 ? 2400 / longest : longest < 2000 ? Math.min(3, 2400 / longest) : 1;
   const c = document.createElement('canvas');
   c.width = Math.round(w0 * scale); c.height = Math.round(h0 * scale);
   const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); // 透明的 PNG 底色當成白紙
   ctx.drawImage(src, 0, 0, c.width, c.height);
-  return normalizeCanvas(c);
+  normalizeCanvas(c);
+  // 四周加白邊：裁得很貼時，貼著邊緣的行尾連字號（alter-）常被漏掉
+  const pad = Math.round(Math.max(c.width, c.height) * 0.03);
+  const out = document.createElement('canvas');
+  out.width = c.width + pad * 2; out.height = c.height + pad * 2;
+  const octx = out.getContext('2d');
+  octx.fillStyle = '#fff'; octx.fillRect(0, 0, out.width, out.height);
+  octx.drawImage(c, pad, pad);
+  return out;
 }
 
 // ── 文字整理：項目符號、雜訊、斷行與段落 ───────────────────
@@ -133,6 +153,8 @@ function cleanLine(line) {
     if (HOLLOW.test(t) && nextStartsWord) { list = '◦'; tokens.shift(); continue; }
     if (FILLED.test(t) && (nextStartsWord || t !== 'e')) { list = list || '•'; tokens.shift(); continue; }
     if (JUNK.test(t) && !/^["“'(]/.test(t)) { tokens.shift(); continue; }
+    // 項目符號前面的小圖示常被辨識成 1～2 個字母（i; » / if » Stakeholders）
+    if (tokens.length > 2 && /^[A-Za-z]{1,2}\W?$/.test(t) && FILLED.test(next) && /^[A-Z0-9"“(]/.test(tokens[2])) { tokens.shift(); continue; }
     break;
   }
   if (tokens.length > 1 && NUMBERED.test(tokens[0])) list = 'num';
@@ -149,7 +171,10 @@ function joinLines(lines) {
   let out = '';
   for (const l of lines) {
     if (!out) out = l;
-    else if (/[A-Za-z]-$/.test(out) && /^[a-z]/.test(l)) out = out.slice(0, -1) + l; // 行尾斷字：circula- tion
+    else if (/[A-Za-z]-$/.test(out) && /^[a-z]/.test(l)) {
+      // 行尾斷字：circula- tion → circulation；但複合字 night- and-day 保留連字號
+      out = /^[a-z]+-[a-z]/.test(l) ? out + l : out.slice(0, -1) + l;
+    }
     else out += ' ' + l;
   }
   return out.replace(/\|/g, 'I').replace(/\s+([,.;:!?])/g, '$1').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim();
@@ -171,14 +196,20 @@ export function structureText(raw) {
     const prev = cur ? cur.lines[cur.lines.length - 1] : '';
     const prevEnds = /[.!?:;"')\]]$/.test(prev);
     const heading = !c.list && isHeading(c.text) && c.text.length < median * 0.8;
+    // 標題排成兩行：「Physical Geography,」＋「Environment, and Global Change」
+    const titleGoesOn = cur && !c.list && cur.lines.length <= 2 && prev.length < median * 0.8 &&
+      /(?:,|\b(?:and|of|the|for|in|on|to|with)|&)$/.test(prev) && isHeading(c.text) && isHeading(cur.lines[0].replace(/[,&]$/, ''));
     let continues;
-    if (!cur || c.list || cur.heading) continues = false;
+    if (titleGoesOn) continues = true;
+    else if (!cur || c.list || cur.heading) continues = false;
     else if (gap) continues = !prevEnds && /^[a-z(]/.test(c.text);   // 空行之後、上一段沒結束、小寫開頭：同一段（Tesseract 常在段落中間多切一刀）
     else if (heading && prevEnds) continues = false;                   // 段落中間夾著標題
     else if (prevEnds && prev.length < median * 0.75 && /^[A-Z"“(]/.test(c.text)) continues = false; // 上一行短又有句尾標點：段落結束
     else continues = true;
-    if (continues) cur.lines.push(c.text);
-    else { flush(); cur = { lines: [c.text], list: c.list, heading }; }
+    if (continues) {
+      cur.lines.push(c.text);
+      if (titleGoesOn) cur.heading = isHeading(joinLines(cur.lines)); // 兩行標題接好後，下一行內文另起一段
+    } else { flush(); cur = { lines: [c.text], list: c.list, heading }; }
     gap = false;
   }
   flush();
