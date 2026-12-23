@@ -1,3 +1,2 @@
 exclude:
-  - secret-folder/greymap/
-  - draft-project/greymap/
+  - greymap/
