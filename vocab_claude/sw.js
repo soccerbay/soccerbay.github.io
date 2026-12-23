@@ -1,6 +1,6 @@
 // 離線快取：程式碼「先上網、失敗用快取」，字典與函式庫「先用快取」
 // 更新字典或函式庫後，把 VERSION 改一下，學生的瀏覽器就會重新下載。
-const VERSION = 'erv-2026-12-15f';
+const VERSION = 'erv-2026-12-23a';
 const SHELL = ['./', 'index.html', 'css/style.css', 'config.js', 'manifest.webmanifest',
   'js/app.js', 'js/util.js', 'js/net.js', 'js/youtube.js', 'js/article.js', 'js/ocr.js', 'js/nlp.js',
   'js/dict.js', 'js/grammar.js', 'js/levels.js', 'data/levels.json', 'js/ai.js', 'js/docx-build.js', 'js/pdf-build.js', 'js/translate.js', 'js/crop.js', 'js/store.js',
