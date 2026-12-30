@@ -521,7 +521,7 @@ const CONFIG = {
   // 可填單一 .pmtiles 網址，或分割圖磚的 index.json 網址；也可在網址後加 ?pmtiles=...（.pmtiles 或 index.json）
   // Cloudflare R2 上 .pmtiles 的公開網址（建議用自訂網域），例：'https://tiles.example.com/Taiwan_25K_Topo_EPSG4326.pmtiles'
   // 也可填分割圖磚的 index.json；留空則等待使用者載入本機檔
-  PMTILES_URL: 'https://pub-ec479c9d5fbb4f58b701bf435ebf116e.r2.dev/Taiwan_25K_Topo_EPSG4326_v3.pmtiles',
+  PMTILES_URL: '',
   // 教師登入：填了 Worker 網址，就改由 Cloudflare Worker 一次一張地提供圖磚，開啟網頁時要先以 email 和通關碼登入（不再使用 PMTILES_URL）
   TILE_API: 'https://greymap-tiles.soccerbay.workers.dev',                           // 例：'https://greymap-tiles.xxxx.workers.dev'
   REGISTER_FORM_URL: 'https://forms.gle/tWSN8g4JhZqzcW2u8',                  // 申請通關碼的 Google 表單網址
