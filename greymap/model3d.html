@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3D 模型｜灰階經建地形圖產生器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap">
+<style>
+:root{
+  --ink:#1c2731; --muted:#5d6b77; --rule:#cfd8e0;
+  --sky:#b6cfe7; --sky-edge:#94b4d3; --survey:#24577f; --survey-soft:#e3edf6; --alert:#c11f2a;
+  --font:"Noto Sans TC","Microsoft JhengHei","PingFang TC","Heiti TC",sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;height:100%;background:#eef3f7;color:var(--ink);font-family:var(--font)}
+body{display:flex;flex-direction:column;overflow:hidden}
+button,input{font-family:inherit}
+:focus-visible{outline:3px solid #f2a900;outline-offset:2px}
+
+/* ---------- 標題列 ---------- */
+.topbar{flex:none;display:flex;align-items:center;gap:8px 12px;padding:8px 14px;background:var(--sky);border-bottom:1px solid var(--sky-edge)}
+.topbar h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.1em;color:#17324a;white-space:nowrap}
+.topbar .meta{flex:1;min-width:0;font-size:14px;color:#2c4660;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbtn{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid var(--sky-edge);border-radius:6px;background:#fff;color:#17324a;font-size:14px;cursor:pointer}
+.hbtn:hover{background:var(--survey-soft)}
+.hbtn:disabled{opacity:.45;cursor:not-allowed}
+.hbtn svg{width:16px;height:16px;flex:none}
+.hbtn .sm{display:none}
+
+/* ---------- 3D 區 ---------- */
+#stage{position:relative;flex:1;min-height:0;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none}
+#gl:active{cursor:grabbing}
+.card{background:rgba(255,255,255,.94);border:1px solid var(--rule);border-radius:8px;box-shadow:0 2px 10px rgba(20,40,60,.12)}
+
+/* 操作面板 */
+.panel{position:absolute;left:12px;top:12px;width:250px;padding:10px 12px;font-size:14px;z-index:3}
+.panel .row{display:flex;align-items:center;gap:8px;margin:2px 0 6px}
+.panel .ex-head{display:flex;justify-content:space-between;align-items:baseline}
+.panel .ex-head b{font-size:16px;color:var(--survey)}
+.panel input[type=range]{width:100%;margin:4px 0 2px;accent-color:var(--survey)}
+.panel .hint{font-size:12px;color:var(--muted)}
+.panel .toggles{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 6px}
+.panel .toggles label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.panel .toggles input{width:17px;height:17px;accent-color:var(--survey)}
+.panel .pbtn{height:32px;padding:0 12px;border:1px solid var(--survey);border-radius:5px;background:#fff;color:var(--survey);font-size:14px;cursor:pointer}
+.panel .pbtn:hover{background:var(--survey-soft)}
+.panel .srow{display:flex;align-items:center;gap:8px;margin:6px 0 2px}
+.panel .srow select{flex:1;min-width:0;height:30px;padding:0 6px;border:1px solid #9fb1c2;border-radius:5px;background:#fff;color:var(--ink);font-family:inherit;font-size:14px}
+.sb-lab{position:absolute;left:0;top:0;font-size:12.5px;font-weight:700;color:#1c2731;white-space:nowrap;pointer-events:none;z-index:2;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+.busy{position:absolute;left:50%;top:60px;transform:translateX(-50%);padding:7px 14px;font-size:14px;color:#17324a;z-index:4}
+.panel .info{margin-top:8px;padding-top:7px;border-top:1px solid var(--rule);font-size:12.5px;line-height:1.5;color:#33434f}
+.attrib{position:absolute;right:8px;bottom:6px;max-width:calc(100% - 16px);padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.75);font-size:11.5px;color:#4a5a66;z-index:2;pointer-events:none}
+.panel .fold{display:none}
+
+/* 平面圖與指北針（右上） */
+.rightcol{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;align-items:flex-end;gap:10px;z-index:3}
+.inset{padding:6px}
+.inset canvas{display:block;cursor:crosshair;border:1px solid #9aa8b4;background:#fff}
+.inset .cap{margin-top:4px;font-size:12px;color:var(--muted);text-align:center}
+
+/* 指北針 */
+.compass{width:52px;height:52px;padding:0;border-radius:50%;cursor:pointer}
+.compass svg{width:100%;height:100%;display:block}
+
+/* 查詢點 */
+#pin{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:2}
+#pin::before{content:"";position:absolute;left:-1px;bottom:0;width:2px;height:26px;background:var(--alert)}
+#pin::after{content:"";position:absolute;left:-7px;bottom:22px;width:14px;height:14px;border-radius:50%;background:var(--alert);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.readout{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;font-size:14px;white-space:nowrap;z-index:3}
+.readout b{font-size:18px;color:var(--alert)}
+.readout .xy{color:#33434f}
+.readout button{width:28px;height:28px;border:0;border-radius:50%;background:#eef2f5;color:#33434f;font-size:16px;cursor:pointer}
+
+/* 說明、訊息 */
+.overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(28,39,49,.35);z-index:10}
+.overlay[hidden]{display:none}
+.dialog{max-width:560px;width:100%;max-height:100%;overflow:auto;padding:18px 20px;font-size:15px;line-height:1.65}
+.dialog h2{margin:0 0 8px;font-size:19px;color:#17324a}
+.dialog h3{margin:12px 0 4px;font-size:15.5px;color:var(--survey)}
+.dialog ul{margin:0;padding-left:20px}
+.dialog .note{margin-top:10px;font-size:13px;color:var(--muted)}
+.dialog .actions{margin-top:14px;text-align:right}
+.dialog .go{height:38px;padding:0 18px;border:0;border-radius:6px;background:var(--survey);color:#fff;font-size:15px;cursor:pointer}
+.dialog a.go{display:inline-flex;align-items:center;text-decoration:none}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);max-width:calc(100% - 160px);padding:8px 14px;border-radius:6px;background:rgba(28,39,49,.9);color:#fff;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:11}
+#toast.show{opacity:1}
+.loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--muted);z-index:1}
+
+/* 手機 */
+@media (max-width:640px){
+  .topbar{padding:6px 10px}
+  .topbar h1{font-size:18px;letter-spacing:.05em}
+  .topbar .meta{font-size:12.5px}
+  .hbtn{height:32px;padding:0 9px;font-size:13px}
+  .hbtn .lg{display:none}
+  .hbtn .sm{display:inline}
+  .inset .cap{display:none}
+  .panel{left:8px;right:8px;top:auto;bottom:8px;width:auto;padding:8px 10px}
+  .attrib{display:none}
+  .panel .fold{display:inline-flex;margin-left:auto}
+  .panel.min .more{display:none}
+  .panel .toggles{margin:4px 0}
+  .rightcol{right:8px;top:8px;gap:8px}
+  .inset{padding:4px}
+  .compass{width:44px;height:44px}
+  .readout{left:8px;bottom:auto;top:8px;transform:none;font-size:13px;padding:6px 6px 6px 10px}
+  .readout b{font-size:16px}
+  .readout .xy{display:none}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1>3D 模型</h1>
+  <div class="meta" id="meta"></div>
+  <button class="hbtn" id="btnHelp" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span class="lg">操作說明</span><span class="sm">說明</span></button>
+  <button class="hbtn" id="btnShot" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="lg">下載圖片</span><span class="sm">下載</span></button>
+</header>
+<main id="stage">
+  <canvas id="gl" tabindex="0" aria-label="3D 地形模型：拖曳平移、右鍵拖曳旋轉、滾輪縮放；方向鍵旋轉與俯仰，加減號縮放"></canvas>
+  <div class="loading" id="loading">正在載入 3D 模型…</div>
+  <div id="pin" hidden></div>
+  <div class="rightcol">
+    <div class="inset card" id="inset" hidden>
+      <canvas id="plan" aria-label="平面圖：點一下在 3D 模型上標出位置"></canvas>
+      <div class="cap">平面圖（點一下標出位置）</div>
+    </div>
+    <button class="compass card" id="compass" type="button" title="指北針：按一下轉回北方在前" aria-label="指北針：按一下轉回北方在前" hidden>
+      <svg viewBox="0 0 52 52"><g id="needle" transform="rotate(0 26 26)"><path d="M26 7 L32 27 L26 24 L20 27 Z" fill="#c11f2a"/><path d="M26 45 L20 27 L26 30 L32 27 Z" fill="#8a97a3"/><text x="26" y="7.5" text-anchor="middle" font-size="9" font-weight="700" fill="#17324a" dy="-0.5">北</text></g></svg>
+    </button>
+  </div>
+  <div class="panel card" id="panel" hidden>
+    <div class="ex-head"><span>高度倍率</span><b id="exOut">×1.5</b><button class="pbtn fold" id="btnFold" type="button" aria-expanded="true">收合</button></div>
+    <input type="range" id="ex" min="1" max="3" step="0.1" value="1.5" aria-label="高度倍率">
+    <div class="hint more">×1 是真實的高度比例；倍率越大，高低起伏越明顯</div>
+    <label class="srow">表面<select id="surface" aria-label="模型表面要貼的圖">
+      <option value="map">2D 平台的地圖</option>
+      <option value="emap">通用電子地圖</option>
+      <option value="google">谷歌地圖</option>
+      <option value="photo">通用正射影像</option>
+      <option value="topo">經建版地形圖（1/25000）</option>
+      <option value="bao">台灣堡圖</option>
+    </select></label>
+    <div class="toggles">
+      <label><input type="checkbox" id="tint">分層設色</label>
+      <label><input type="checkbox" id="light">光影</label>
+      <label><input type="checkbox" id="scale" checked>比例尺</label>
+      <button class="pbtn" id="btnReset" type="button">重設視角</button>
+    </div>
+    <div class="info more" id="info"></div>
+  </div>
+  <div id="sbar" hidden><span class="sb-lab"></span><span class="sb-lab"></span><span class="sb-lab"></span></div>
+  <div class="busy card" id="busy" hidden role="status"></div>
+  <div class="attrib" id="attrib" hidden>資料來源：內政部國土測繪中心 1/25,000 經建版地形圖</div>
+  <div class="readout card" id="readout" hidden>
+    <span>海拔約 <b id="roH"></b> m</span><span class="xy" id="roXY"></span>
+    <button type="button" id="roClose" aria-label="取消標示">×</button>
+  </div>
+  <div class="overlay" id="help" hidden>
+    <div class="dialog card" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <h2 id="helpTitle">3D 模型怎麼看</h2>
+      <h3>電腦</h3>
+      <ul>
+        <li>左鍵拖曳：平移</li>
+        <li>右鍵拖曳（或按住 Shift 拖曳）：左右旋轉、上下改俯仰角度</li>
+        <li>滾輪：縮放；在模型上點兩下：重設視角</li>
+      </ul>
+      <h3>手機、平板</h3>
+      <ul>
+        <li>單指拖曳：平移；兩指捏合：縮放</li>
+        <li>兩指轉動：旋轉；兩指一起上下滑：改俯仰角度</li>
+        <li>點兩下：重設視角</li>
+      </ul>
+      <h3>面板</h3>
+      <ul>
+        <li>高度倍率：×1～×3，×1 是真實的高度比例（預設 ×1.5）。</li>
+        <li>表面：預設貼 2D 平台目前的地圖；也可以改貼主網頁的底圖（通用電子地圖、正射影像、經建版地形圖…），要連網載入。</li>
+        <li>分層設色、光影（預設關閉）、比例尺（預設開啟，畫在靠近你的那一側模型邊緣外）。</li>
+      </ul>
+      <h3>查高度</h3>
+      <ul>
+        <li>點一下地面：顯示海拔，右上角的平面圖也會標出同一點；點平面圖也會在 3D 上標出。</li>
+        <li>平面圖上的紅色扇形是目前看的方向。</li>
+      </ul>
+      <p class="note">高度由這個範圍的首曲線（每 10 m 一條）推算，等高線之間是內插估計的，只適合教學使用。<br>資料來源：內政部國土測繪中心 1/25,000 經建版地形圖。</p>
+      <div class="actions"><button class="go" id="helpClose" type="button">知道了</button></div>
+    </div>
+  </div>
+  <div class="overlay" id="msg" hidden>
+    <div class="dialog card" role="alertdialog" aria-labelledby="msgTitle">
+      <h2 id="msgTitle"></h2>
+      <div id="msgBody"></div>
+      <div class="actions" id="msgActions"></div>
+    </div>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</main>
+<script>
+'use strict';
+/* ============================================================
+ * 灰階經建地形圖產生器：3D 模型檢視
+ * 讀取主網頁存在這個瀏覽器（IndexedDB gray-topo-3d / models / latest）的模型：
+ *   { cols, rows, cellM, dem (Float32Array，每格中心的海拔), min, max, stepM, frame{z,x,y,w,h}, texture (PNG), title, created, stats }
+ * 以 WebGL 繪製（不需外部函式庫）。
+ * ============================================================ */
+const $ = s => document.querySelector(s);
+const DB_NAME = 'gray-topo-3d', STORE = 'models', KEY = 'latest', CHANNEL = 'gray-topo-3d';
+const HELP_KEY = 'gray-topo-3d-help-v1';
+const FONT = '"Noto Sans TC","Microsoft JhengHei","PingFang TC","Heiti TC",sans-serif';
+const FOV = 45 * Math.PI / 180;
+const PITCH_MIN = 8 * Math.PI / 180, PITCH_MAX = 89 * Math.PI / 180, PITCH0 = 38 * Math.PI / 180;
+const LIGHT = (() => { const az = 315 * Math.PI / 180, alt = 45 * Math.PI / 180; return [Math.sin(az) * Math.cos(alt), Math.sin(alt), -Math.cos(az) * Math.cos(alt)]; })();   // 西北方 45° 的光
+
+/* ---------- TWD97 TM2 與 Web Mercator（與主網頁相同） ---------- */
+const TM2 = (() => {
+  const a = 6378137.0, f = 1 / 298.257222101, k0 = 0.9999, lon0 = 121 * Math.PI / 180, FE = 250000;
+  const e2 = 2 * f - f * f, e4 = e2 * e2, e6 = e4 * e2, ep2 = e2 / (1 - e2);
+  const c0 = 1 - e2 / 4 - 3 * e4 / 64 - 5 * e6 / 256, c2 = 3 * e2 / 8 + 3 * e4 / 32 + 45 * e6 / 1024,
+        c4 = 15 * e4 / 256 + 45 * e6 / 1024, c6 = 35 * e6 / 3072, D2R = Math.PI / 180;
+  function forward(lat, lng) {
+    const p = lat * D2R, s = Math.sin(p), c = Math.cos(p), t = Math.tan(p);
+    const N = a / Math.sqrt(1 - e2 * s * s), T = t * t, C = ep2 * c * c, A = (lng * D2R - lon0) * c;
+    const M = a * (c0 * p - c2 * Math.sin(2 * p) + c4 * Math.sin(4 * p) - c6 * Math.sin(6 * p));
+    const x = FE + k0 * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * A ** 5 / 120);
+    const y = k0 * (M + N * t * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * A ** 6 / 720));
+    return [x, y];
+  }
+  return { forward };
+})();
+const MERC = {
+  unproject(x, y, z) {
+    const s = 256 * Math.pow(2, z), n = Math.PI - 2 * Math.PI * y / s;
+    return [180 / Math.PI * Math.atan(Math.sinh(n)), x / s * 360 - 180];
+  },
+};
+
+/* ---------- 4×4 矩陣（行優先，與 WebGL 相同） ---------- */
+const M4 = {
+  perspective(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+    return [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0];
+  },
+  lookAt(e, c, u) {
+    let zx = e[0] - c[0], zy = e[1] - c[1], zz = e[2] - c[2], l = Math.hypot(zx, zy, zz);
+    zx /= l; zy /= l; zz /= l;
+    let xx = u[1] * zz - u[2] * zy, xy = u[2] * zx - u[0] * zz, xz = u[0] * zy - u[1] * zx;
+    l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return [xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+      -(xx * e[0] + xy * e[1] + xz * e[2]), -(yx * e[0] + yy * e[1] + yz * e[2]), -(zx * e[0] + zy * e[1] + zz * e[2]), 1];
+  },
+  mul(a, b) {
+    const o = new Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+      o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    }
+    return o;
+  },
+  invert(m) {
+    const [a00, a01, a02, a03, a10, a11, a12, a13, a20, a21, a22, a23, a30, a31, a32, a33] = m;
+    const b00 = a00 * a11 - a01 * a10, b01 = a00 * a12 - a02 * a10, b02 = a00 * a13 - a03 * a10, b03 = a01 * a12 - a02 * a11;
+    const b04 = a01 * a13 - a03 * a11, b05 = a02 * a13 - a03 * a12, b06 = a20 * a31 - a21 * a30, b07 = a20 * a32 - a22 * a30;
+    const b08 = a20 * a33 - a23 * a30, b09 = a21 * a32 - a22 * a31, b10 = a21 * a33 - a23 * a31, b11 = a22 * a33 - a23 * a32;
+    const det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06;
+    if (!det) return null;
+    const d = 1 / det;
+    return [(a11 * b11 - a12 * b10 + a13 * b09) * d, (a02 * b10 - a01 * b11 - a03 * b09) * d, (a31 * b05 - a32 * b04 + a33 * b03) * d, (a22 * b04 - a21 * b05 - a23 * b03) * d,
+      (a12 * b08 - a10 * b11 - a13 * b07) * d, (a00 * b11 - a02 * b08 + a03 * b07) * d, (a32 * b02 - a30 * b05 - a33 * b01) * d, (a20 * b05 - a22 * b02 + a23 * b01) * d,
+      (a10 * b10 - a11 * b08 + a13 * b06) * d, (a01 * b08 - a00 * b10 - a03 * b06) * d, (a30 * b04 - a31 * b02 + a33 * b00) * d, (a21 * b02 - a20 * b04 - a23 * b00) * d,
+      (a11 * b07 - a10 * b09 - a12 * b06) * d, (a00 * b09 - a01 * b07 + a02 * b06) * d, (a31 * b01 - a30 * b03 - a32 * b00) * d, (a20 * b03 - a21 * b01 + a22 * b00) * d];
+  },
+  apply(m, x, y, z, w) {
+    return [m[0] * x + m[4] * y + m[8] * z + m[12] * w, m[1] * x + m[5] * y + m[9] * z + m[13] * w,
+      m[2] * x + m[6] * y + m[10] * z + m[14] * w, m[3] * x + m[7] * y + m[11] * z + m[15] * w];
+  },
+};
+
+/* ---------- 共用 ---------- */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let toastTimer = 0;
+function toast(t, ms = 3500) {
+  const el = $('#toast'); el.textContent = t; el.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+function showMsg(title, html, actions) {
+  $('#msgTitle').textContent = title; $('#msgBody').innerHTML = html;
+  $('#msgActions').innerHTML = actions || '';
+  $('#msg').hidden = false; $('#loading').hidden = true;
+}
+function readModel() {
+  return new Promise(res => {
+    let rq;
+    try { rq = indexedDB.open(DB_NAME, 1); } catch (e) { res(null); return; }
+    rq.onupgradeneeded = () => { if (!rq.result.objectStoreNames.contains(STORE)) rq.result.createObjectStore(STORE); };
+    rq.onerror = () => res(null);
+    rq.onsuccess = () => {
+      const db = rq.result;
+      try {
+        const g = db.transaction(STORE).objectStore(STORE).get(KEY);
+        g.onsuccess = () => { db.close(); res(g.result || null); };
+        g.onerror = () => { db.close(); res(null); };
+      } catch (e) { db.close(); res(null); }
+    };
+  });
+}
+function validModel(m) {
+  return !!m && m.v === 1 && m.cols >= 2 && m.rows >= 2 && m.dem && m.dem.length === m.cols * m.rows && m.cellM > 0
+    && m.frame && m.frame.w > 0 && m.frame.h > 0 && m.texture instanceof Blob;
+}
+async function decodeImage(blob) {
+  if (window.createImageBitmap) { try { return await createImageBitmap(blob); } catch (e) { /* 改用 Image */ } }
+  return new Promise((res, rej) => {
+    const im = new Image(), u = URL.createObjectURL(blob);
+    im.onload = () => { URL.revokeObjectURL(u); res(im); };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('無法讀取表面的地圖')); };
+    im.src = u;
+  });
+}
+
+/* ============================================================
+ * WebGL
+ * ============================================================ */
+const cv = $('#gl');
+const GL_OPTS = { antialias: true, preserveDrawingBuffer: true, alpha: false };
+let gl = cv.getContext('webgl2', GL_OPTS);
+const isGL2 = !!gl;
+if (!gl) gl = cv.getContext('webgl', GL_OPTS) || cv.getContext('experimental-webgl', GL_OPTS);
+const bigIndex = !!gl && (isGL2 || !!gl.getExtension('OES_element_index_uint'));
+
+const VS_TERRAIN = `
+attribute vec3 aPos; attribute vec2 aGrad;
+uniform mat4 uMVP; uniform float uEx; uniform vec4 uUV;
+varying vec2 vUV; varying vec3 vN; varying float vH;
+void main() {
+  vUV = vec2(aPos.x * uUV.x + uUV.y, aPos.z * uUV.z + uUV.w);
+  vN = vec3(-aGrad.x * uEx, 1.0, -aGrad.y * uEx);
+  vH = aPos.y;
+  gl_Position = uMVP * vec4(aPos.x, aPos.y * uEx, aPos.z, 1.0);
+}`;
+const FS_TERRAIN = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D uTex; uniform float uTint, uLight, uMin, uMax; uniform vec3 uL;
+varying vec2 vUV; varying vec3 vN; varying float vH;
+vec3 ramp(float t) {
+  vec3 c0 = vec3(0.45, 0.68, 0.42), c1 = vec3(0.71, 0.82, 0.48), c2 = vec3(0.95, 0.88, 0.58);
+  vec3 c3 = vec3(0.86, 0.66, 0.42), c4 = vec3(0.66, 0.47, 0.33), c5 = vec3(0.94, 0.93, 0.91);
+  if (t < 0.2) return mix(c0, c1, t / 0.2);
+  if (t < 0.45) return mix(c1, c2, (t - 0.2) / 0.25);
+  if (t < 0.7) return mix(c2, c3, (t - 0.45) / 0.25);
+  if (t < 0.9) return mix(c3, c4, (t - 0.7) / 0.2);
+  return mix(c4, c5, (t - 0.9) / 0.1);
+}
+void main() {
+  vec3 c = texture2D(uTex, vUV).rgb;
+  if (uTint > 0.5) {
+    float lum = dot(c, vec3(0.299, 0.587, 0.114));
+    vec3 t = vH < 0.5 ? vec3(0.72, 0.84, 0.93) : ramp(clamp((vH - uMin) / max(uMax - uMin, 1.0), 0.0, 1.0));
+    c = t * mix(1.0, lum, 0.85);
+  }
+  if (uLight > 0.5) {
+    float d = max(dot(normalize(vN), uL), 0.0);
+    c *= clamp((0.38 + 0.62 * d) / (0.38 + 0.62 * uL.y), 0.0, 1.25);
+  }
+  gl_FragColor = vec4(min(c, vec3(1.0)), 1.0);
+}`;
+const VS_SIDE = `
+attribute vec4 aPos; attribute vec3 aNrm;
+uniform mat4 uMVP; uniform float uEx, uBase;
+varying vec3 vN; varying float vT;
+void main() {
+  vN = aNrm; vT = 1.0 - aPos.w;
+  gl_Position = uMVP * vec4(aPos.x, aPos.w > 0.5 ? uBase : aPos.y * uEx, aPos.z, 1.0);
+}`;
+const FS_SIDE = `
+precision mediump float;
+uniform vec3 uL; uniform float uLight;
+varying vec3 vN; varying float vT;
+void main() {
+  vec3 col = vec3(0.79, 0.73, 0.63);
+  float s = uLight > 0.5 ? 0.62 + 0.38 * max(dot(normalize(vN), uL), 0.0) : 0.86;
+  if (vN.y < -0.5) { col = vec3(0.55, 0.52, 0.48); s = 1.0; }
+  gl_FragColor = vec4(col * s * (0.8 + 0.2 * vT), 1.0);
+}`;
+function program(vs, fs, attrs) {
+  const sh = (type, src) => {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || '著色器編譯失敗');
+    return s;
+  };
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+  attrs.forEach((a, i) => gl.bindAttribLocation(p, i, a));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || '著色器連結失敗');
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const nm = gl.getActiveUniform(p, i).name; u[nm] = gl.getUniformLocation(p, nm); }
+  return { p, u };
+}
+const VS_FLAT = `
+attribute vec3 aPos; attribute vec3 aCol;
+uniform mat4 uMVP;
+varying vec3 vC;
+void main() { vC = aCol; gl_Position = uMVP * vec4(aPos, 1.0); }`;
+const FS_FLAT = `
+precision mediump float;
+varying vec3 vC;
+void main() { gl_FragColor = vec4(vC, 1.0); }`;
+let progT = null, progS = null, progF = null;
+if (gl) {
+  try {
+    progT = program(VS_TERRAIN, FS_TERRAIN, ['aPos', 'aGrad']);
+    progS = program(VS_SIDE, FS_SIDE, ['aPos', 'aNrm']);
+    progF = program(VS_FLAT, FS_FLAT, ['aPos', 'aCol']);
+  } catch (e) { console.error(e); gl = null; }
+}
+
+/* ============================================================
+ * 模型：格網、側面與底座、表面的地圖
+ * ============================================================ */
+let model = null;       // 目前顯示的模型紀錄
+let geo = null;         // { terrain, side, Wm, Dm, S, relief, cellPx, ... }
+let plan = null;        // 平面圖用的小圖
+const cam = { tx: 0, tz: 0, tyM: 0, dist: 1000, yaw: 0, pitch: PITCH0, sx: 0, sy: 0 };   // sx、sy：畫面中心的偏移（正規化座標）
+const opt = { ex: 1.5, tint: false, light: false, scale: true, surface: 'map' };
+let probe = null;       // { x, z, h }
+
+function heightAt(x, z) {
+  const m = model, fi = x / m.cellM + (m.cols - 1) / 2, fj = z / m.cellM + (m.rows - 1) / 2;
+  if (!(fi >= 0 && fj >= 0 && fi <= m.cols - 1 && fj <= m.rows - 1)) return NaN;
+  const i = Math.min(m.cols - 2, Math.floor(fi)), j = Math.min(m.rows - 2, Math.floor(fj)), u = fi - i, v = fj - j, d = m.dem, k = j * m.cols + i;
+  return (d[k] * (1 - u) + d[k + 1] * u) * (1 - v) + (d[k + m.cols] * (1 - u) + d[k + m.cols + 1] * u) * v;
+}
+function buildGeometry(m) {
+  const { cols, rows, cellM, dem } = m;
+  let s = 1;
+  if (!bigIndex) while ((Math.ceil((cols - 1) / s) + 1) * (Math.ceil((rows - 1) / s) + 1) > 65000) s++;
+  const pick = n => { const a = []; for (let i = 0; ; i += s) { a.push(Math.min(i, n - 1)); if (i >= n - 1) break; } return a; };
+  const xs = pick(cols), zs = pick(rows), nx = xs.length, nz = zs.length, N = nx * nz;
+  const X = i => (i - (cols - 1) / 2) * cellM, Z = j => (j - (rows - 1) / 2) * cellM, H = (i, j) => dem[j * cols + i];
+  const pos = new Float32Array(N * 3), grad = new Float32Array(N * 2);
+  let k = 0;
+  for (const j of zs) for (const i of xs) {
+    pos[k * 3] = X(i); pos[k * 3 + 1] = H(i, j); pos[k * 3 + 2] = Z(j);
+    const i0 = Math.max(0, i - 1), i1 = Math.min(cols - 1, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(rows - 1, j + 1);
+    grad[k * 2] = (H(i1, j) - H(i0, j)) / ((i1 - i0) * cellM);
+    grad[k * 2 + 1] = (H(i, j1) - H(i, j0)) / ((j1 - j0) * cellM);
+    k++;
+  }
+  const idx = new (N > 65535 ? Uint32Array : Uint16Array)((nx - 1) * (nz - 1) * 6);
+  k = 0;
+  for (let b = 0; b < nz - 1; b++) for (let a = 0; a < nx - 1; a++) {
+    const v = b * nx + a;
+    idx[k++] = v; idx[k++] = v + nx; idx[k++] = v + 1;
+    idx[k++] = v + 1; idx[k++] = v + nx; idx[k++] = v + nx + 1;
+  }
+  // 側面（四邊各一條帶狀面）與底座：每個頂點 (x, 海拔, z, 是否在底部)、法向量
+  const sp = [], sn = [], si = [];
+  const strip = (pts, n) => {
+    const base = sp.length / 4;
+    for (const [x, h, z] of pts) { sp.push(x, h, z, 0, x, h, z, 1); sn.push(...n, ...n); }
+    for (let q = 0; q < pts.length - 1; q++) { const v = base + q * 2; si.push(v, v + 1, v + 2, v + 2, v + 1, v + 3); }
+  };
+  strip(xs.map(i => [X(i), H(i, 0), Z(0)]), [0, 0, -1]);
+  strip(xs.map(i => [X(i), H(i, rows - 1), Z(rows - 1)]), [0, 0, 1]);
+  strip(zs.map(j => [X(0), H(0, j), Z(j)]), [-1, 0, 0]);
+  strip(zs.map(j => [X(cols - 1), H(cols - 1, j), Z(j)]), [1, 0, 0]);
+  const b0 = sp.length / 4;
+  for (const [x, z] of [[X(0), Z(0)], [X(cols - 1), Z(0)], [X(0), Z(rows - 1)], [X(cols - 1), Z(rows - 1)]]) { sp.push(x, 0, z, 1); sn.push(0, -1, 0); }
+  si.push(b0, b0 + 1, b0 + 2, b0 + 2, b0 + 1, b0 + 3);
+  const buf = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); return b; };
+  const Wm = (cols - 1) * cellM, Dm = (rows - 1) * cellM;
+  return {
+    terrain: { pos: buf(gl.ARRAY_BUFFER, pos), grad: buf(gl.ARRAY_BUFFER, grad), idx: buf(gl.ELEMENT_ARRAY_BUFFER, idx), n: idx.length, type: idx instanceof Uint32Array ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT },
+    side: { pos: buf(gl.ARRAY_BUFFER, new Float32Array(sp)), nrm: buf(gl.ARRAY_BUFFER, new Float32Array(sn)), idx: buf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(si)), n: si.length },
+    Wm, Dm, S: Math.max(Wm, Dm), relief: Math.max(1, m.max - m.min), cellPx: m.frame.w / cols, step: s,
+  };
+}
+function freeGeometry(g) {
+  if (!g) return;
+  for (const b of [g.terrain.pos, g.terrain.grad, g.terrain.idx, g.side.pos, g.side.nrm, g.side.idx]) gl.deleteBuffer(b);
+  if (g.tex) gl.deleteTexture(g.tex);
+}
+async function buildTexture(img) {
+  const max = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  let w = img.width, h = img.height, src = img;
+  if (isGL2) { const k = Math.min(1, max / w, max / h); w = Math.round(w * k); h = Math.round(h * k); }
+  else { const pot = v => Math.min(max, Math.pow(2, Math.round(Math.log2(v)))); w = pot(w); h = pot(h); }   // WebGL 1 需要 2 的次方才能用 mipmap
+  if (w !== img.width || h !== img.height) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h); src = c;
+  }
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const an = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+  if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+  return t;
+}
+function makePlanImage(img) {
+  const w = Math.min(480, img.width), h = Math.round(w * img.height / img.width);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, w, h);
+  return c;
+}
+/** 模型座標（公尺）↔ 範圍內的位置（0～1，以表面的地圖為準） */
+function toFrame(x, z) {
+  const m = model, g = geo;
+  return [(x / m.cellM + (m.cols - 1) / 2 + 0.5) * g.cellPx / m.frame.w, (z / m.cellM + (m.rows - 1) / 2 + 0.5) * g.cellPx / m.frame.h];
+}
+function fromFrame(u, v) {
+  const m = model, g = geo;
+  return [(u * m.frame.w / g.cellPx - 0.5 - (m.cols - 1) / 2) * m.cellM, (v * m.frame.h / g.cellPx - 0.5 - (m.rows - 1) / 2) * m.cellM];
+}
+function tm2Of(x, z) {
+  const m = model, [u, v] = toFrame(x, z);
+  const [lat, lng] = MERC.unproject(m.frame.x + u * m.frame.w, m.frame.y + v * m.frame.h, m.frame.z);
+  return TM2.forward(lat, lng);
+}
+
+/* ---------- 表面：2D 平台的地圖，或改貼主網頁的底圖 ---------- */
+const NLSC_SRC = '內政部國土測繪中心';
+const SURFACES = {
+  map: { name: '2D 平台的地圖' },
+  emap: { name: '通用電子地圖', url: 'https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/{z}/{y}/{x}', max: 19, src: NLSC_SRC },
+  google: { name: '谷歌地圖', url: 'https://mt{s}.google.com/vt/lyrs=m&hl=zh-TW&x={x}&y={y}&z={z}', sub: '0123', max: 20, src: 'Google' },
+  photo: { name: '通用正射影像', url: 'https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}', max: 19, src: NLSC_SRC },
+  topo: { name: '經建版地形圖（1/25000）', url: 'https://wmts.nlsc.gov.tw/wmts/B25000/default/GoogleMapsCompatible/{z}/{y}/{x}', max: 16, src: NLSC_SRC },
+  bao: { name: '台灣堡圖', url: 'https://gis.sinica.edu.tw/tileserver/file-exists.php?img=JM20K_1904-jpg-{z}-{x}-{y}', max: 16, src: '中研院人社中心 GIS 專題中心' },
+};
+const surfCache = new Map();   // 底圖 → { tex, plan }（最多留 2 個，避免顯示卡記憶體不夠）
+let surfToken = 0;             // 換選項或換模型時，讓還在載入的舊底圖作廢
+const curTex = () => (opt.surface !== 'map' && surfCache.get(opt.surface)) ? surfCache.get(opt.surface).tex : geo.tex;
+const curPlan = () => (opt.surface !== 'map' && surfCache.get(opt.surface)) ? surfCache.get(opt.surface).plan : plan;
+function tileUrl(s, z, x, y) {
+  return s.url.replace('{z}', z).replace('{x}', x).replace('{y}', y).replace('{s}', s.sub ? s.sub[(x + y) % s.sub.length] : '');
+}
+async function fetchTile(url) {
+  let r;
+  try { r = await fetch(url, { mode: 'cors', credentials: 'omit' }); } catch (e) { return { blocked: true }; }   // 跨網域被拒或連不上
+  if (!r.ok) return { missing: true };                                                                           // 這裡沒有圖（例如海上）
+  try { return { bmp: await decodeImage(await r.blob()) }; } catch (e) { return { missing: true }; }
+}
+/** 把範圍內的底圖圖磚拼成一張圖（範圍和 2D 平台的地圖相同，所以貼圖位置一致） */
+async function buildSurfaceImage(key, token, onProgress) {
+  const s = SURFACES[key], f = model.frame;
+  const maxTex = Math.min(window.innerWidth <= 900 ? 2048 : 4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+  const tz = clamp(Math.floor(f.z + Math.log2(maxTex / Math.max(f.w, f.h))), 1, Math.min(s.max, Math.floor(f.z) + 3));
+  const k = Math.pow(2, tz - f.z), x0 = f.x * k, y0 = f.y * k;
+  const W = Math.max(1, Math.round(f.w * k)), H = Math.max(1, Math.round(f.h * k));
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  const tiles = [];
+  for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + H - 1) / 256); ty++)
+    for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + W - 1) / 256); tx++) tiles.push([tx, ty]);
+  let next = 0, done = 0, ok = 0, blocked = 0;
+  const run = async () => {
+    while (next < tiles.length && token === surfToken) {
+      const [tx, ty] = tiles[next++], t = await fetchTile(tileUrl(s, tz, tx, ty));
+      if (t.bmp) { x.drawImage(t.bmp, Math.round(tx * 256 - x0), Math.round(ty * 256 - y0), 256, 256); if (t.bmp.close) t.bmp.close(); ok++; }
+      else if (t.blocked) blocked++;
+      onProgress(++done, tiles.length);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(8, tiles.length) }, run));
+  return { canvas: c, ok, blocked, total: tiles.length };
+}
+function freeSurfaces() {
+  surfToken++;
+  for (const v of surfCache.values()) gl.deleteTexture(v.tex);
+  surfCache.clear();
+  $('#busy').hidden = true;
+}
+async function setSurface(key) {
+  const sel = $('#surface');
+  if (!model) return;
+  if (!SURFACES[key] || key === 'map') { surfToken++; $('#busy').hidden = true; opt.surface = 'map'; sel.value = 'map'; updateAttrib(); requestRender(); return; }
+  if (surfCache.has(key)) { surfToken++; $('#busy').hidden = true; opt.surface = key; sel.value = key; updateAttrib(); requestRender(); return; }
+  const token = ++surfToken, s = SURFACES[key], busy = $('#busy');
+  busy.textContent = `正在載入「${s.name}」…`; busy.hidden = false;
+  try {
+    const r = await buildSurfaceImage(key, token, (d, n) => { if (token === surfToken) busy.textContent = `正在載入「${s.name}」… ${d}／${n}`; });
+    if (token !== surfToken) return;
+    if (!r.ok) throw new Error(r.blocked
+      ? `讀不到「${s.name}」：這個底圖的伺服器不允許其他網站把圖貼到 3D 模型上，或目前連不上網路。請改選其他底圖。`
+      : `這個範圍沒有「${s.name}」的圖。`);
+    const tex = await buildTexture(r.canvas);
+    if (token !== surfToken) { gl.deleteTexture(tex); return; }
+    if (surfCache.size >= 2) { const [k0, v0] = surfCache.entries().next().value; gl.deleteTexture(v0.tex); surfCache.delete(k0); }
+    surfCache.set(key, { tex, plan: makePlanImage(r.canvas) });
+    opt.surface = key;
+    if (r.blocked) toast(`「${s.name}」有 ${r.blocked} 張圖讀不到，模型上會有空白的地方。`, 5000);
+  } catch (e) {
+    if (token === surfToken) toast(e.message, 7000);
+  } finally {
+    if (token === surfToken) { busy.hidden = true; sel.value = opt.surface; updateAttrib(); requestRender(); }
+  }
+}
+function sourceText() {
+  const s = SURFACES[opt.surface] || SURFACES.map;
+  return opt.surface === 'map' ? '資料來源：內政部國土測繪中心 1/25,000 經建版地形圖'
+    : `表面：${s.name} © ${s.src}｜高度：內政部國土測繪中心 1/25,000 經建版地形圖`;
+}
+function updateAttrib() {
+  if (!model) return;
+  $('#attrib').textContent = sourceText() + (opt.surface === 'map' && model.scale ? `｜原圖 A4 列印比例約 1:${Number(model.scale).toLocaleString('en-US')}` : '');
+}
+
+/* ---------- 比例尺：畫在靠近相機那一側的模型邊緣外（底座的地面上） ---------- */
+const NICE_LEN = [20, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000];
+let lastSB = null, sbBuf = null;
+function scaleBarLayout() {
+  const g = geo, by = baseY();
+  const fx = Math.sin(cam.yaw), fz = -Math.cos(cam.yaw), rx = Math.cos(cam.yaw), rz = Math.sin(cam.yaw);
+  const edges = [
+    { n: [0, 1], c: [0, g.Dm / 2], d: [1, 0], len: g.Wm }, { n: [0, -1], c: [0, -g.Dm / 2], d: [1, 0], len: g.Wm },
+    { n: [1, 0], c: [g.Wm / 2, 0], d: [0, 1], len: g.Dm }, { n: [-1, 0], c: [-g.Wm / 2, 0], d: [0, 1], len: g.Dm },
+  ];
+  let e = edges[0], best = -Infinity;
+  for (const q of edges) { const v = -(q.n[0] * fx + q.n[1] * fz); if (v > best) { best = v; e = q; } }
+  let [dx, dz] = e.d;
+  if (dx * rx + dz * rz < 0) { dx = -dx; dz = -dz; }                    // 由左往右讀
+  let L = NICE_LEN[0];
+  for (const v of NICE_LEN) if (v <= e.len * 0.45) L = v;
+  const gap = 0.025 * g.S, th = 0.014 * g.S, inset = e.len * 0.05;
+  const sx = e.c[0] - dx * e.len / 2 + dx * inset + e.n[0] * gap, sz = e.c[1] - dz * e.len / 2 + dz * inset + e.n[1] * gap;
+  const at = (a, b) => [sx + dx * a + e.n[0] * b, by, sz + dz * a + e.n[1] * b];   // a：沿著邊，b：往模型外
+  const km = L >= 1000, f = v => km ? String(+(v / 1000).toFixed(2)) : String(Math.round(v));
+  return { L, th, at, labels: ['0', f(L / 2), f(L) + (km ? ' 公里' : ' 公尺')], pts: [0, L / 2, L].map(a => at(a, th * 1.7)) };
+}
+function drawScaleBar(mvp) {
+  const sb = scaleBarLayout(), { L, th, at } = sb, pad = th * 0.2, pos = [], col = [];
+  const dark = [0.16, 0.19, 0.22], white = [0.98, 0.98, 0.96];
+  const quad = (a0, a1, b0, b1, c) => { for (const p of [at(a0, b0), at(a1, b0), at(a1, b1), at(a0, b0), at(a1, b1), at(a0, b1)]) { pos.push(...p); col.push(...c); } };
+  for (let i = 0; i < 4; i++) quad(L * i / 4, L * (i + 1) / 4, 0, th, i % 2 ? white : dark);
+  quad(-pad, L + pad, -pad, th + pad, dark);                             // 外框，往後推一點
+  if (!sbBuf) sbBuf = { pos: gl.createBuffer(), col: gl.createBuffer() };
+  const P = progF;
+  gl.useProgram(P.p);
+  gl.uniformMatrix4fv(P.u.uMVP, false, mvp);
+  gl.bindBuffer(gl.ARRAY_BUFFER, sbBuf.pos); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.DYNAMIC_DRAW); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, sbBuf.col); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(col), gl.DYNAMIC_DRAW); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 24);
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(2, 2);
+  gl.drawArrays(gl.TRIANGLES, 24, 6);
+  gl.disable(gl.POLYGON_OFFSET_FILL);
+  lastSB = sb;
+}
+
+/* ---------- 視角 ---------- */
+function clampCam() {
+  const g = geo;
+  cam.dist = clamp(cam.dist, 0.03 * g.S, 4 * g.S);
+  cam.pitch = clamp(cam.pitch, PITCH_MIN, PITCH_MAX);
+  cam.tx = clamp(cam.tx, -0.6 * g.Wm, 0.6 * g.Wm);
+  cam.tz = clamp(cam.tz, -0.6 * g.Dm, 0.6 * g.Dm);
+  cam.yaw = ((cam.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+}
+const baseY = () => model.min * opt.ex - (0.025 * geo.S + 0.12 * geo.relief * opt.ex);   // 底座底面
+/** 手機版的操作面板橫跨畫面底部：模型要放在面板上方 */
+function bottomInset() {
+  const p = $('#panel');
+  if (p.hidden) return 0;
+  const r = p.getBoundingClientRect(), c = cv.getBoundingClientRect();
+  return r.width > c.width * 0.7 ? Math.max(0, c.bottom - r.top + 6) : 0;
+}
+function resetView() {
+  const g = geo, m = model;
+  Object.assign(cam, { tx: 0, tz: 0, tyM: m.mean, yaw: 0, pitch: PITCH0, sx: 0, sy: 0 });
+  const W = Math.max(1, cv.clientWidth), H = Math.max(1, cv.clientHeight), ib = Math.min(bottomInset(), H * 0.5);
+  const halfW = 0.9, halfH = (H - ib) / H * 0.9, by = baseY(), corners = [];
+  for (const x of [-g.Wm / 2, g.Wm / 2]) for (const z of [-g.Dm / 2, g.Dm / 2]) for (const y of [by, m.max * opt.ex]) corners.push([x, y, z]);
+  // 調整距離，讓整個模型（含底座）剛好放進畫面，再把投影外框移到畫面中央
+  let d = 0.5 * Math.hypot(g.Wm, g.Dm, g.relief * opt.ex) / Math.sin(FOV / 2 * Math.min(1, W / H)), ext = null;
+  for (let it = 0; it < 12; it++) {
+    cam.dist = d;
+    const M = viewProj();
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, behind = false;
+    for (const [x, y, z] of corners) {
+      const c = M4.apply(M, x, y, z, 1);
+      if (c[3] <= 1e-6) { behind = true; break; }
+      const nx = c[0] / c[3], ny = c[1] / c[3];
+      x0 = Math.min(x0, nx); x1 = Math.max(x1, nx); y0 = Math.min(y0, ny); y1 = Math.max(y1, ny);
+    }
+    if (behind) { d *= 1.5; continue; }
+    ext = [x0, x1, y0, y1];
+    const k = Math.max((x1 - x0) / 2 / halfW, (y1 - y0) / 2 / halfH);
+    if (Math.abs(k - 1) < 0.005) break;
+    d *= k;
+  }
+  cam.dist = d;
+  if (ext) { cam.sx = -(ext[0] + ext[1]) / 2; cam.sy = -(ext[2] + ext[3]) / 2 + ib / H; }
+  clampCam(); requestRender();
+}
+function eye() {
+  const cp = Math.cos(cam.pitch);
+  return [cam.tx - Math.sin(cam.yaw) * cp * cam.dist, cam.tyM * opt.ex + Math.sin(cam.pitch) * cam.dist, cam.tz + Math.cos(cam.yaw) * cp * cam.dist];
+}
+let VP = null;
+function viewProj() {
+  const e = eye(), g = geo;
+  const near = Math.max(cam.dist * 0.01, 0.5), far = cam.dist + 3 * g.S + 3 * g.relief * opt.ex;
+  const P = M4.perspective(FOV, Math.max(1, cv.clientWidth) / Math.max(1, cv.clientHeight), near, far);
+  for (let k = 0; k < 4; k++) { P[k * 4] += cam.sx * P[k * 4 + 3]; P[k * 4 + 1] += cam.sy * P[k * 4 + 3]; }   // 畫面中心偏移
+  return M4.mul(P, M4.lookAt(e, [cam.tx, cam.tyM * opt.ex, cam.tz], [0, 1, 0]));
+}
+function project(x, y, z) {
+  const c = M4.apply(VP, x, y, z, 1);
+  if (c[3] <= 0) return null;
+  return [(c[0] / c[3] + 1) / 2 * cv.clientWidth, (1 - c[1] / c[3]) / 2 * cv.clientHeight];
+}
+/** 螢幕上的一點（畫布 CSS 像素）→ 地面上的點 { x, z, h }，沒點到地面回傳 null */
+function pickGround(px, py) {
+  if (!VP) return null;
+  const inv = M4.invert(VP);
+  if (!inv) return null;
+  const nx = px / cv.clientWidth * 2 - 1, ny = 1 - py / cv.clientHeight * 2;
+  const un = w => { const c = M4.apply(inv, nx, ny, w, 1); return [c[0] / c[3], c[1] / c[3], c[2] / c[3]]; };
+  const a = un(-1), b = un(1), d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const g = geo, m = model, ex = opt.ex;
+  let t0 = 0, t1 = 1;
+  for (const [o, dd, lo, hi] of [[a[0], d[0], -g.Wm / 2, g.Wm / 2], [a[2], d[2], -g.Dm / 2, g.Dm / 2], [a[1], d[1], m.min * ex - 1, m.max * ex + 1]]) {
+    if (Math.abs(dd) < 1e-12) { if (o < lo || o > hi) return null; continue; }
+    let ta = (lo - o) / dd, tb = (hi - o) / dd;
+    if (ta > tb) [ta, tb] = [tb, ta];
+    t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+    if (t0 > t1) return null;
+  }
+  const at = t => [a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t];
+  const below = t => { const [x, y, z] = at(t), h = heightAt(x, z); return h === h && y <= h * ex; };
+  const steps = clamp(Math.ceil(Math.hypot(d[0], d[2]) * (t1 - t0) / (m.cellM * 0.5)), 16, 6000);
+  let prev = t0;
+  for (let s = 0; s <= steps; s++) {
+    const t = t0 + (t1 - t0) * s / steps;
+    if (below(t)) {
+      let lo = prev, hi = t;
+      for (let it = 0; it < 30; it++) { const md = (lo + hi) / 2; if (below(md)) hi = md; else lo = md; }
+      const [x, , z] = at(hi), h = heightAt(x, z);
+      return h === h ? { x, z, h } : null;
+    }
+    prev = t;
+  }
+  return null;
+}
+
+/* ---------- 繪製 ---------- */
+let raf = 0;
+function requestRender() { if (!raf) raf = requestAnimationFrame(render); }
+function resize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+}
+function render() {
+  raf = 0;
+  if (!model || !geo || !gl) return;
+  resize();
+  VP = viewProj();
+  const mvp = new Float32Array(VP), g = geo, m = model;
+  gl.viewport(0, 0, cv.width, cv.height);
+  gl.clearColor(0.933, 0.953, 0.969, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+  // 地表
+  let P = progT;
+  gl.useProgram(P.p);
+  gl.uniformMatrix4fv(P.u.uMVP, false, mvp);
+  gl.uniform1f(P.u.uEx, opt.ex);
+  const [u0] = toFrame(0, 0), [u1] = toFrame(1, 0), [, v0] = toFrame(0, 0), [, v1] = toFrame(0, 1);
+  gl.uniform4f(P.u.uUV, u1 - u0, u0, v1 - v0, v0);
+  gl.uniform1f(P.u.uTint, opt.tint ? 1 : 0); gl.uniform1f(P.u.uLight, opt.light ? 1 : 0);
+  gl.uniform1f(P.u.uMin, m.min); gl.uniform1f(P.u.uMax, m.max);
+  gl.uniform3fv(P.u.uL, LIGHT);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, curTex()); gl.uniform1i(P.u.uTex, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, g.terrain.pos); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, g.terrain.grad); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.terrain.idx);
+  gl.drawElements(gl.TRIANGLES, g.terrain.n, g.terrain.type, 0);
+  // 側面與底座
+  P = progS;
+  gl.useProgram(P.p);
+  gl.uniformMatrix4fv(P.u.uMVP, false, mvp);
+  gl.uniform1f(P.u.uEx, opt.ex);
+  gl.uniform1f(P.u.uBase, baseY());
+  gl.uniform3fv(P.u.uL, LIGHT); gl.uniform1f(P.u.uLight, opt.light ? 1 : 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, g.side.pos); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, g.side.nrm); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.side.idx);
+  gl.drawElements(gl.TRIANGLES, g.side.n, gl.UNSIGNED_SHORT, 0);
+  // 比例尺
+  if (opt.scale) drawScaleBar(mvp); else lastSB = null;
+  drawOverlays();
+}
+function drawOverlays() {
+  // 指北針
+  $('#needle').setAttribute('transform', `rotate(${(-cam.yaw * 180 / Math.PI).toFixed(2)} 26 26)`);
+  // 查詢點
+  const pin = $('#pin');
+  const sp = probe ? project(probe.x, probe.h * opt.ex, probe.z) : null;
+  if (sp && sp[0] >= 0 && sp[1] >= 0 && sp[0] <= cv.clientWidth && sp[1] <= cv.clientHeight) {
+    pin.hidden = false; pin.style.transform = `translate(${sp[0].toFixed(1)}px, ${sp[1].toFixed(1)}px)`;
+  } else pin.hidden = true;
+  // 比例尺的數字
+  const box = $('#sbar');
+  box.hidden = !lastSB;
+  if (lastSB) lastSB.pts.forEach((p, i) => {
+    const el = box.children[i], q = project(p[0], p[1], p[2]);
+    const inside = q && q[0] >= -40 && q[1] >= -20 && q[0] <= cv.clientWidth + 40 && q[1] <= cv.clientHeight;
+    el.hidden = !inside;
+    if (inside) { el.textContent = lastSB.labels[i]; el.style.transform = `translate(${q[0].toFixed(1)}px, ${q[1].toFixed(1)}px) translate(-50%, 0)`; }
+  });
+  drawPlan();
+}
+function planSize() {
+  const small = window.innerWidth <= 640, maxW = small ? 128 : 210, maxH = small ? 110 : 180;
+  const ar = model.frame.w / model.frame.h;
+  let w = maxW, h = Math.round(w / ar);
+  if (h > maxH) { h = maxH; w = Math.round(h * ar); }
+  return [w, h];
+}
+function drawPlan() {
+  const c = $('#plan'), [w, h] = planSize(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) {
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px';
+  }
+  const x = c.getContext('2d');
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  x.clearRect(0, 0, w, h);
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(curPlan(), 0, 0, w, h);
+  // 視角方向：在目前看的地方畫一個小扇形，尖端在相機那一側，往看的方向張開（張角 = 水平視角）
+  const [tu, tv] = toFrame(cam.tx, cam.tz), px = tu * w, py = tv * h;
+  const hfov = 2 * Math.atan(Math.tan(FOV / 2) * cv.clientWidth / Math.max(1, cv.clientHeight));
+  const ang = Math.atan2(-Math.cos(cam.yaw), Math.sin(cam.yaw)), half = Math.min(hfov / 2, 1.0), len = Math.max(18, Math.min(30, w * 0.16));
+  const ax = px - Math.cos(ang) * len * 0.5, ay = py - Math.sin(ang) * len * 0.5;
+  x.save();
+  x.beginPath(); x.rect(0, 0, w, h); x.clip();
+  x.beginPath(); x.moveTo(ax, ay);
+  x.arc(ax, ay, len, ang - half, ang + half);
+  x.closePath();
+  x.fillStyle = 'rgba(193,31,42,.22)'; x.fill();
+  x.strokeStyle = 'rgba(193,31,42,.9)'; x.lineWidth = 1.4; x.stroke();
+  x.beginPath(); x.arc(ax, ay, 2.6, 0, 2 * Math.PI); x.fillStyle = '#c11f2a'; x.fill();
+  if (probe) {
+    const [pu, pv] = toFrame(probe.x, probe.z), px = pu * w, py = pv * h;
+    x.beginPath(); x.arc(px, py, 5, 0, 2 * Math.PI); x.fillStyle = '#c11f2a'; x.fill();
+    x.lineWidth = 2; x.strokeStyle = '#fff'; x.stroke();
+  }
+  x.restore();
+}
+
+/* ---------- 查高度 ---------- */
+function setProbe(p) {
+  probe = p;
+  const ro = $('#readout');
+  if (!p) { ro.hidden = true; requestRender(); return; }
+  const [X, Y] = tm2Of(p.x, p.z);
+  $('#roH').textContent = Math.round(p.h).toLocaleString('zh-TW');
+  $('#roXY').textContent = `TM2（${(X / 1000).toFixed(3)}, ${(Y / 1000).toFixed(3)}）公里`;
+  ro.hidden = false;
+  requestRender();
+}
+$('#roClose').addEventListener('click', () => setProbe(null));
+$('#plan').addEventListener('click', e => {
+  if (!model) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const [x, z] = fromFrame((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+  const h = heightAt(x, z);
+  if (h === h) setProbe({ x, z, h });
+});
+
+/* ---------- 操作：滑鼠、觸控、鍵盤 ---------- */
+const ptrs = new Map();
+let tap = null, lastTap = null;
+function panBy(dx, dy) {
+  const wpp = 2 * cam.dist * Math.tan(FOV / 2) / Math.max(1, cv.clientHeight);
+  const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), f = 1 / Math.max(0.35, Math.sin(cam.pitch));
+  cam.tx += (-cy * dx + sy * dy * f) * wpp;
+  cam.tz += (-sy * dx - cy * dy * f) * wpp;
+  clampCam(); requestRender();
+}
+function rotateBy(dx, dy) {
+  cam.yaw += dx * 0.006; cam.pitch += dy * 0.005;
+  clampCam(); requestRender();
+}
+function zoomBy(k) { cam.dist *= k; clampCam(); requestRender(); }
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => {
+  if (!model) return;
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* */ }
+  cv.focus({ preventScroll: true });
+  const rot = e.pointerType === 'mouse' && (e.button === 2 || e.shiftKey || e.ctrlKey || e.altKey);
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, rot });
+  tap = ptrs.size === 1 && (e.pointerType !== 'mouse' || e.button === 0) ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+  e.preventDefault();
+});
+cv.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId);
+  if (!p) return;
+  if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 6) tap = null;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  if (ptrs.size === 1) {
+    if (p.rot || (e.buttons & 2)) rotateBy(dx, dy); else panBy(dx, dy);
+  } else if (ptrs.size === 2) {
+    let o = null;
+    for (const [id, q] of ptrs) if (id !== e.pointerId) o = q;
+    const d0 = Math.hypot(p.x - o.x, p.y - o.y), d1 = Math.hypot(e.clientX - o.x, e.clientY - o.y);
+    let da = Math.atan2(e.clientY - o.y, e.clientX - o.x) - Math.atan2(p.y - o.y, p.x - o.x);
+    if (da > Math.PI) da -= 2 * Math.PI; else if (da < -Math.PI) da += 2 * Math.PI;
+    if (d0 > 12 && d1 > 12) { cam.dist *= d0 / d1; cam.yaw -= da; }   // 捏合縮放、轉動旋轉
+    cam.pitch += (dy / 2) * 0.008;                                     // 兩指一起上下滑：俯仰
+    clampCam(); requestRender();
+  }
+  p.x = e.clientX; p.y = e.clientY;
+});
+function endPointer(e, cancelled) {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (!cancelled && tap && !ptrs.size && performance.now() - tap.t < 450) {
+    const now = performance.now();
+    if (lastTap && now - lastTap.t < 450 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { lastTap = null; resetView(); }
+    else {
+      lastTap = { x: e.clientX, y: e.clientY, t: now };
+      const r = cv.getBoundingClientRect(), p = pickGround(e.clientX - r.left, e.clientY - r.top);
+      if (p) setProbe(p);
+    }
+  }
+  if (!ptrs.size) tap = null;
+}
+cv.addEventListener('pointerup', e => endPointer(e, false));
+cv.addEventListener('pointercancel', e => endPointer(e, true));
+cv.addEventListener('wheel', e => {
+  if (!model) return;
+  e.preventDefault();
+  const d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+  zoomBy(Math.exp(clamp(d, -200, 200) * 0.0015));
+}, { passive: false });
+cv.addEventListener('keydown', e => {
+  if (!model) return;
+  const k = e.key, D = 5 * Math.PI / 180;
+  if (k === 'ArrowLeft') { cam.yaw -= D; } else if (k === 'ArrowRight') { cam.yaw += D; }
+  else if (k === 'ArrowUp') { cam.pitch -= D; } else if (k === 'ArrowDown') { cam.pitch += D; }
+  else if (k === '+' || k === '=') { cam.dist /= 1.2; } else if (k === '-' || k === '_') { cam.dist *= 1.2; }
+  else if (k === '0' || k === 'Home') { resetView(); e.preventDefault(); return; }
+  else return;
+  e.preventDefault(); clampCam(); requestRender();
+});
+$('#compass').addEventListener('click', () => { cam.yaw = 0; clampCam(); requestRender(); });
+$('#btnReset').addEventListener('click', resetView);
+$('#ex').addEventListener('input', e => { opt.ex = +e.target.value; $('#exOut').textContent = '×' + opt.ex; requestRender(); });
+$('#tint').addEventListener('change', e => { opt.tint = e.target.checked; requestRender(); });
+$('#light').addEventListener('change', e => { opt.light = e.target.checked; requestRender(); });
+$('#scale').addEventListener('change', e => { opt.scale = e.target.checked; requestRender(); });
+$('#surface').addEventListener('change', e => setSurface(e.target.value));
+$('#btnFold').addEventListener('click', () => {
+  const p = $('#panel'), min = p.classList.toggle('min');
+  $('#btnFold').textContent = min ? '展開' : '收合'; $('#btnFold').setAttribute('aria-expanded', String(!min));
+});
+window.addEventListener('resize', requestRender);
+if (window.ResizeObserver) new ResizeObserver(requestRender).observe(cv);
+
+/* ---------- 說明 ---------- */
+function openHelp() { $('#help').hidden = false; $('#helpClose').focus(); }
+function closeHelp() { $('#help').hidden = true; try { localStorage.setItem(HELP_KEY, '1'); } catch (e) { /* */ } cv.focus({ preventScroll: true }); }
+$('#btnHelp').addEventListener('click', openHelp);
+$('#helpClose').addEventListener('click', closeHelp);
+$('#help').addEventListener('click', e => { if (e.target.id === 'help') closeHelp(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#help').hidden) closeHelp(); });
+
+/* ---------- 下載圖片（目前的畫面＋說明文字） ---------- */
+$('#btnShot').addEventListener('click', () => {
+  if (!model) return;
+  if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  render();
+  const dpr = cv.width / Math.max(1, cv.clientWidth), W = cv.width, H = cv.height, foot = Math.round(34 * dpr);
+  const c = document.createElement('canvas'); c.width = W; c.height = H + foot;
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  x.drawImage(cv, 0, 0);
+  // 指北針
+  const r = 28 * dpr, cx = 14 * dpr + r, cy = 14 * dpr + r;
+  x.save(); x.translate(cx, cy);
+  x.beginPath(); x.arc(0, 0, r, 0, 2 * Math.PI); x.fillStyle = 'rgba(255,255,255,.92)'; x.fill(); x.strokeStyle = '#9aa8b4'; x.lineWidth = dpr; x.stroke();
+  x.rotate(-cam.yaw); const s = r / 26;
+  x.beginPath(); x.moveTo(0, -19 * s); x.lineTo(6 * s, 1 * s); x.lineTo(0, -2 * s); x.lineTo(-6 * s, 1 * s); x.closePath(); x.fillStyle = '#c11f2a'; x.fill();
+  x.beginPath(); x.moveTo(0, 19 * s); x.lineTo(-6 * s, 1 * s); x.lineTo(0, 4 * s); x.lineTo(6 * s, 1 * s); x.closePath(); x.fillStyle = '#8a97a3'; x.fill();
+  x.fillStyle = '#17324a'; x.font = `700 ${10 * s}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillText('北', 0, -19.5 * s);
+  x.restore();
+  // 比例尺的數字
+  if (lastSB) {
+    x.font = `700 ${Math.round(12.5 * dpr)}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'top';
+    x.lineJoin = 'round'; x.lineWidth = 3 * dpr; x.strokeStyle = '#fff'; x.fillStyle = '#1c2731';
+    lastSB.pts.forEach((p, i) => {
+      const q = project(p[0], p[1], p[2]);
+      if (q && q[1] <= cv.clientHeight) { x.strokeText(lastSB.labels[i], q[0] * dpr, q[1] * dpr); x.fillText(lastSB.labels[i], q[0] * dpr, q[1] * dpr); }
+    });
+  }
+  x.fillStyle = '#333'; x.font = `500 ${Math.round(12.5 * dpr)}px ${FONT}`; x.textBaseline = 'middle'; x.textAlign = 'left';
+  const name = model.title || '3D 模型';
+  x.fillText(`${name}　高度倍率 ×${opt.ex}　海拔約 ${Math.round(model.min)}～${Math.round(model.max)} m　${sourceText()}（高度由等高線推算）`, 12 * dpr, H + foot / 2);
+  c.toBlob(b => {
+    if (!b) { toast('無法產生圖片'); return; }
+    const a = document.createElement('a'), d = new Date();
+    const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    a.href = URL.createObjectURL(b); a.download = `3D模型_${(model.title || '範圍').replace(/\s+/g, '')}_${stamp}.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }, 'image/png');
+});
+
+/* ============================================================
+ * 載入模型
+ * ============================================================ */
+const NO_MODEL_HTML = '<p>這個瀏覽器還沒有 3D 模型。請回到「灰階經建地形圖產生器」：</p>'
+  + '<ol><li>把地圖放大到 Zoom 14 以上，調整好範圍。</li><li>勾選要貼在模型表面的圖層。</li><li>按「確定範圍」，再按「生成3D模型」。</li></ol>'
+  + '<p class="note">完成後這一頁會自動顯示新的模型。模型只存在這台電腦的這個瀏覽器裡。</p>';
+let loadedStamp = null;
+async function loadModel(isUpdate) {
+  const m = await readModel();
+  if (!gl) {
+    showMsg('無法顯示 3D', '<p>這個瀏覽器無法使用 WebGL（3D 繪圖）。請改用新版的 Chrome、Edge、Safari 或 Firefox，或確認瀏覽器設定中的「硬體加速」已開啟。</p>');
+    return;
+  }
+  if (!validModel(m)) {
+    if (isUpdate && model) return;
+    showMsg(m ? '模型格式不符' : '還沒有 3D 模型', m ? '<p>這個模型是舊版網頁做的，請回到地形圖產生器重新按「生成3D模型」。</p>' : NO_MODEL_HTML,
+      '<a class="go" href="./">回到地形圖產生器</a>');
+    return;
+  }
+  if (isUpdate && model && m.created === loadedStamp) return;
+  let img;
+  try { img = await decodeImage(m.texture); } catch (e) { showMsg('無法讀取模型', `<p>${e.message}</p>`); return; }
+  const g = buildGeometry(m), hadModel = !!model;
+  g.tex = await buildTexture(img);
+  freeGeometry(geo);
+  freeSurfaces();
+  const wantSurface = opt.surface;
+  opt.surface = 'map';
+  let sum = 0;
+  for (let i = 0; i < m.dem.length; i++) sum += m.dem[i];
+  m.mean = sum / m.dem.length;
+  model = m; geo = g; plan = makePlanImage(img); loadedStamp = m.created;
+  if (img.close) img.close();
+  probe = null; $('#readout').hidden = true;
+  $('#ex').value = String(opt.ex); $('#exOut').textContent = '×' + opt.ex;
+  $('#surface').value = 'map';
+  const d = new Date(m.created);
+  const when = isNaN(d) ? '' : `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  $('#meta').textContent = [m.title || '（未指定縣市）', `範圍約 ${(g.Wm / 1000).toFixed(1)} × ${(g.Dm / 1000).toFixed(1)} 公里`,
+    `海拔約 ${Math.round(m.min)}～${Math.round(m.max)} m`, when && `建立於 ${when}`].filter(Boolean).join('｜');
+  document.title = `3D 模型${m.title ? '：' + m.title : ''}｜灰階經建地形圖產生器`;
+  const st = m.stats || {};
+  $('#info').innerHTML = `高度由首曲線（每 ${m.stepM || 10} m 一條）推算，等高線之間是內插估計${st.flagged ? `；已排除高程和周圍不一致的線 ${st.flagged} 段` : ''}。`;
+  updateAttrib();
+  for (const id of ['#panel', '#inset', '#compass', '#attrib']) $(id).hidden = false;
+  if (!hadModel && window.innerWidth <= 640) { $('#panel').classList.add('min'); $('#btnFold').textContent = '展開'; $('#btnFold').setAttribute('aria-expanded', 'false'); }
+  $('#msg').hidden = true; $('#loading').hidden = true; $('#btnShot').disabled = false;
+  resetView();
+  if (wantSurface !== 'map') setSurface(wantSurface);          // 換了模型：照原本選的底圖重新載入
+  if (hadModel) toast('已換成剛生成的 3D 模型');
+  else { let seen = false; try { seen = !!localStorage.getItem(HELP_KEY); } catch (e) { /* */ } if (!seen) openHelp(); }
+}
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); showMsg('3D 顯示中斷', '<p>瀏覽器暫停了 3D 繪圖（可能是記憶體不足）。請重新整理這一頁。</p>', '<button class="go" type="button" onclick="location.reload()">重新整理</button>'); });
+// 主網頁生成新模型時通知這一頁；不支援的瀏覽器，回到這一頁時再檢查
+let loadChain = Promise.resolve();
+const queueLoad = isUpdate => { loadChain = loadChain.then(() => loadModel(isUpdate)).catch(err => { console.error(err); showMsg('無法讀取模型', `<p>${err.message}</p>`); }); };
+try { const bc = new BroadcastChannel(CHANNEL); bc.onmessage = ev => { if (ev.data && ev.data.type === 'model') queueLoad(true); }; } catch (e) { /* */ }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') queueLoad(true); });
+window.__m3 = { cam, opt, get model() { return model; }, get geo() { return geo; }, get scaleBar() { return lastSB; }, surfCache, pickGround, project, heightAt, tm2Of, setProbe, render, get VP() { return VP; } };
+queueLoad(false);
+</script>
+</body>
+</html>
