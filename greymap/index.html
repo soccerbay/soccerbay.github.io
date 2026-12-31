@@ -521,10 +521,10 @@ const CONFIG = {
   // 可填單一 .pmtiles 網址，或分割圖磚的 index.json 網址；也可在網址後加 ?pmtiles=...（.pmtiles 或 index.json）
   // Cloudflare R2 上 .pmtiles 的公開網址（建議用自訂網域），例：'https://tiles.example.com/Taiwan_25K_Topo_EPSG4326.pmtiles'
   // 也可填分割圖磚的 index.json；留空則等待使用者載入本機檔
-  PMTILES_URL: '',
+  PMTILES_URL: 'https://pub-ec479c9d5fbb4f58b701bf435ebf116e.r2.dev/Taiwan_25K_Topo_EPSG4326_v3.pmtiles',
   // 教師登入：填了 Worker 網址，就改由 Cloudflare Worker 一次一張地提供圖磚，開啟網頁時要先以 email 和通關碼登入（不再使用 PMTILES_URL）
-  TILE_API: 'https://greymap-tiles.soccerbay.workers.dev',                           // 例：'https://greymap-tiles.xxxx.workers.dev'
-  REGISTER_FORM_URL: 'https://forms.gle/tWSN8g4JhZqzcW2u8',                  // 申請通關碼的 Google 表單網址
+  TILE_API: '',                           // 例：'https://greymap-tiles.xxxx.workers.dev'
+  REGISTER_FORM_URL: '',                  // 申請通關碼的 Google 表單網址
   MAIL_SENDER: 't170966@gs.hs.ntnu.edu.tw',   // 通關碼信件的寄件者（提醒老師檢查垃圾郵件匣）
   IDLE_LOGOUT_MIN: 60,                    // 閒置多少分鐘自動登出（請與 Worker 的 SESSION_IDLE_MIN 相同）
   // 生成 3D 模型：Zoom 下限、DEM 解析度（以 A4 輸出地圖框計算的 dpi）、使用的等高距
@@ -3630,10 +3630,15 @@ function collectDemLines(tiles, dz, z, x0, y0, cell) {
   }
   return { lines, features: used.size, skipped: { none: skipped.none.size, bad: skipped.bad.size, step: skipped.step.size } };
 }
-async function build3D() {
+let busy3D = false;
+/** 生成 3D 模型。opts.view：載入 3D 存檔時要套用的視角與選項；opts.from：來自哪個存檔。回傳 { ok, msg } */
+async function build3D(opts = {}) {
+  if (busy3D) return { ok: false, msg: '正在生成 3D 模型，請稍候' };
+  busy3D = true;
   const ov = $('#exportOverlay'), prog = $('#exportProg'), msg = $('#exportMsg');
   ov.hidden = false; prog.value = 0; msg.textContent = '正在讀取等高線…';
   const tick = () => new Promise(r => setTimeout(r, 0));
+  const recipe = captureSave();                                   // 生成方式：和存檔相同的內容，日後可依此重新生成
   try {
     const z = map.getZoom(), pbMin = map.getPixelBounds().min, size = map.getSize();
     const Lay = exportLayout(size, fs('coord'));
@@ -3677,14 +3682,18 @@ async function build3D() {
       frame: { z, x: pbMin.x, y: pbMin.y, w: size.x, h: size.y }, scale: ex.scale, gridStep: ex.gridStep,
       texture: png, texW: cv.width, texH: cv.height,
       stats: { lines: features, segments: nContour, coast: lines.length - nContour, flagged: res.flagged.length, domes: res.domes, ...skipped },
+      recipe, view: opts.view || null, from: opts.from || null,
     });
     has3D = true; update3DLink();
     try { const bc = new BroadcastChannel('gray-topo-3d'); bc.postMessage({ type: 'model', created }); bc.close(); } catch (e) { /* 不支援時，3D 分頁回到前景會自己檢查 */ }
     const ex1 = res.flagged.length ? `；另有 ${res.flagged.length} 段首曲線的高程和周圍不一致，已排除` : '';
-    toast(`3D 模型已完成（海拔約 ${Math.round(mn)}～${Math.round(mx)} m${ex1}）。按上方「檢視3D模型」會在新分頁開啟。`, 7000);
+    toast(opts.from ? `已依存檔「${opts.from.name}」重新生成 3D 模型（海拔約 ${Math.round(mn)}～${Math.round(mx)} m）。按上方「檢視3D模型」查看。`
+      : `3D 模型已完成（海拔約 ${Math.round(mn)}～${Math.round(mx)} m${ex1}）。按上方「檢視3D模型」會在新分頁開啟。`, 7000);
+    return { ok: true };
   } catch (err) {
     console.error(err); toast('生成 3D 模型失敗：' + err.message, 6000);
-  } finally { ov.hidden = true; }
+    return { ok: false, msg: '生成 3D 模型失敗：' + err.message };
+  } finally { ov.hidden = true; busy3D = false; }
 }
 
 /* ---------- 存檔：儲存、另存、載入、刪除（存在這個瀏覽器；教師登入時存在帳號，見下方「雲端存檔」）；輸出、載入存檔檔案（.json） ---------- */
@@ -3770,7 +3779,7 @@ function refreshSaveList(selectId) {
   saveSel.appendChild(head);
   for (const s of saves) {
     const o = document.createElement('option'); o.value = s.id;
-    const t = fmtSaveTime(s.savedAt); o.textContent = t ? `${s.name}（${t}）` : s.name;
+    const t = fmtSaveTime(s.savedAt); o.textContent = (s.m3 ? '［3D］' : '') + (t ? `${s.name}（${t}）` : s.name);
     saveSel.appendChild(o);
   }
   const pend = inCloud ? localNotInCloud() : [];
@@ -3891,8 +3900,15 @@ btnLoadSave.addEventListener('click', async () => {
   const s = saves.find(x => x.id === saveSel.value);
   if (!s) { toast('請先在「載入」右邊的選單選取存檔'); saveSel.focus(); return; }
   if (state.locked && !confirm(`載入「${s.name}」會取代目前的地圖範圍、圖層與註記（尚未儲存的變更會遺失）。\n確定要載入嗎？`)) return;
-  try { applySave(s); } catch (err) { console.error(err); toast('載入失敗：' + err.message, 6000); }
+  try { applySave(s); } catch (err) { console.error(err); toast('載入失敗：' + err.message, 6000); return; }
+  if (s.m3) loadModelSave(s);                                     // 3D 模型存檔：接著重新生成 3D 模型
 });
+/** 3D 模型存檔：地圖已還原後，依存檔重新生成 3D 模型（3D 分頁會套用存檔時的視角與選項） */
+async function loadModelSave(s) {
+  if (map.getZoom() < M3.minZoom - 1e-9) return { ok: false, msg: `存檔的比例尺不到 Zoom ${M3.minZoom}，無法生成 3D 模型` };
+  await new Promise(r => setTimeout(r, 50));
+  return build3D({ view: s.m3, from: { id: s.id, name: s.name } });
+}
 btnDelSave.addEventListener('click', async () => {
   const inCloud = cloudOn();
   if (inCloud && cloud.busy) return;
@@ -4192,6 +4208,72 @@ saveSel.addEventListener('change', () => {
 });
 saveSel.addEventListener('focus', () => { if (cloudOn() && cloud.state === 'error' && !cloud.sync) cloudSync(true).catch(() => {}); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && cloud.email && cloud.state !== 'off') cloudSync(false).catch(() => {}); });
+
+/* ---------- 3D 分頁的「模型存檔」：存的是生成方式（和一般存檔相同的內容）加上 3D 視角與選項，由這一頁代辦（這一頁有登入狀態與圖資） ---------- */
+const M3_TAB = newSaveId();
+let m3Active = Date.now(), m3Chan = null;
+for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, () => { m3Active = Date.now(); }, { capture: true, passive: true });
+function m3Reply(rid, o) { try { m3Chan.postMessage({ ...o, rid, tab: M3_TAB }); } catch (e) { /* */ } }
+function m3Where() {
+  if (AUTH_API && !session) return { ok: false, needLogin: true, msg: '主網頁目前沒有登入：請先到主網頁登入' };
+  return { ok: true, cloud: cloudOn(), email: cloudOn() ? cloud.email : '' };
+}
+async function m3List() {
+  if (cloudOn()) await cloudReady();
+  return savesHere().filter(s => s.m3).sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')))
+    .map(s => ({ id: s.id, name: s.name, savedAt: s.savedAt, title: s.m3.title || '' }));
+}
+async function m3Save(d) {
+  const name = String(d.name || '').trim(), recipe = d.recipe;
+  if (!name) return { ok: false, msg: '請輸入檔名' };
+  if (name.length > 100) return { ok: false, msg: '檔名太長（最多 100 字）' };
+  if (!recipe || !validSave({ ...recipe, name })) return { ok: false, msg: '這個模型沒有生成方式的紀錄（是舊版網頁做的）：請在主網頁重新生成一次再存檔' };
+  const inCloud = cloudOn();
+  if (inCloud) {
+    if (cloud.busy) return { ok: false, msg: '雲端存檔正在處理中，請稍後再試' };
+    try { await cloudReady(); } catch (err) { return { ok: false, msg: '無法讀取雲端存檔：' + err.message }; }
+  }
+  const list = savesHere(), old = list.find(s => s.name === name);
+  if (old && !d.overwrite) return { ok: false, exists: true, savedAt: old.savedAt, is3d: !!old.m3 };
+  const m3 = d.m3 && typeof d.m3 === 'object' ? d.m3 : {};
+  const rec = { ...recipe, id: old ? old.id : newSaveId(), name, savedAt: new Date().toISOString(), app: 'gray-topo', version: 1, m3 };
+  if (inCloud) {
+    cloud.busy = true;
+    try { await cloudPut([rec]); }
+    catch (err) {
+      const loc = readSaves(), twin = loc.find(s => s.id === rec.id) || loc.find(s => s.name === name);
+      const kept = writeSaves(twin ? loc.map(s => (s === twin ? { ...rec, id: twin.id } : s)) : [...loc, rec]);
+      refreshSaveList();
+      return { ok: false, msg: `無法存到雲端：${err.message}${kept ? '。已先存在這台電腦的瀏覽器，下次登入時可以上傳到帳號' : ''}` };
+    } finally { cloud.busy = false; }
+  } else if (!writeSaves(old ? list.map(s => (s.id === old.id ? rec : s)) : [...list, rec])) return { ok: false, msg: '這個瀏覽器無法存檔（可能是無痕視窗或空間已滿）' };
+  refreshSaveList(rec.id);
+  saveName.value = name; updateSaveUI();
+  return { ok: true, id: rec.id, name, msg: inCloud ? `已存到雲端「${name}」（帳號 ${cloud.email}）` : `已存在這台電腦的瀏覽器：「${name}」` };
+}
+async function m3Load(id) {
+  if (cloudOn()) await cloudReady();
+  const s = savesHere().find(x => x.id === id);
+  if (!s || !s.m3) return { ok: false, msg: '找不到這個存檔（可能已被刪除）' };
+  if (busy3D) return { ok: false, msg: '主網頁正在生成 3D 模型，請稍候再試' };
+  applySave(s);
+  saveSel.value = s.id; saveName.value = s.name; updateSaveUI();
+  return loadModelSave(s);
+}
+async function m3Handle(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.type === 'm3-alive') { noteActivity(); return; }      // 3D 分頁有人在操作：不算閒置
+  if (d.type === 'm3-ping') { m3Reply(d.rid, { type: 'm3-pong', ...m3Where(), active: m3Active }); return; }
+  if (d.to !== M3_TAB || !['m3-list', 'm3-save', 'm3-load'].includes(d.type)) return;
+  noteActivity();
+  const w = m3Where();
+  if (!w.ok) { m3Reply(d.rid, { type: d.type + '-r', ...w }); return; }        // 沒登入時主網頁本來就顯示登入畫面
+  try {
+    const r = d.type === 'm3-list' ? { ok: true, items: await m3List() } : d.type === 'm3-save' ? await m3Save(d) : await m3Load(d.id);
+    m3Reply(d.rid, { type: d.type + '-r', ...w, ...r });
+  } catch (err) { m3Reply(d.rid, { type: d.type + '-r', ...w, ok: false, msg: err.message }); }
+}
+try { m3Chan = new BroadcastChannel('gray-topo-3d'); m3Chan.onmessage = e => { m3Handle(e.data); }; } catch (e) { /* 舊瀏覽器：3D 分頁會說明要在主網頁操作 */ }
 
 /* ---------- 版面與縮放把手 ---------- */
 /** 地圖可用的最右邊界：選單打開時到選單左緣，收合時只留分頁標籤的寬度 */

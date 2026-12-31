@@ -51,6 +51,21 @@ button,input{font-family:inherit}
 .panel .srow{display:flex;align-items:center;gap:8px;margin:6px 0 2px}
 .panel .srow select{flex:1;min-width:0;height:30px;padding:0 6px;border:1px solid #9fb1c2;border-radius:5px;background:#fff;color:var(--ink);font-family:inherit;font-size:14px}
 .sb-lab{position:absolute;left:0;top:0;font-size:12.5px;font-weight:700;color:#1c2731;white-space:nowrap;pointer-events:none;z-index:2;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+.sv-where{margin:0 0 4px;font-size:14px;color:#33434f}
+.sv-row{display:flex;gap:8px}
+.sv-row input{flex:1;min-width:0;height:38px;padding:0 10px;border:1px solid #9fb1c2;border-radius:6px;font-family:inherit;font-size:15px}
+.dialog .sv-list{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto;border:1px solid var(--rule);border-radius:6px}
+.sv-list li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-top:1px solid var(--rule)}
+.sv-list li:first-child{border-top:0}
+.sv-list .nm{flex:1;min-width:0}
+.sv-list .nm b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv-list .nm span{font-size:12.5px;color:var(--muted)}
+.sv-list .empty{color:var(--muted);font-size:14px}
+.sv-btn{flex:none;height:32px;padding:0 12px;border:1px solid var(--survey);border-radius:5px;background:#fff;color:var(--survey);font-family:inherit;font-size:14px;cursor:pointer}
+.sv-btn:hover{background:var(--survey-soft)}
+.sv-btn:disabled,.dialog .go:disabled{opacity:.45;cursor:not-allowed}
+.sv-msg{min-height:1.4em;margin:10px 0 0;font-size:14px;color:#17324a}
+.sv-msg.err{color:var(--alert)}
 .busy{position:absolute;left:50%;top:60px;transform:translateX(-50%);padding:7px 14px;font-size:14px;color:#17324a;z-index:4}
 .panel .info{margin-top:8px;padding-top:7px;border-top:1px solid var(--rule);font-size:12.5px;line-height:1.5;color:#33434f}
 .attrib{position:absolute;right:8px;bottom:6px;max-width:calc(100% - 16px);padding:2px 6px;border-radius:4px;background:rgba(255,255,255,.75);font-size:11.5px;color:#4a5a66;z-index:2;pointer-events:none}
@@ -117,6 +132,7 @@ button,input{font-family:inherit}
 <header class="topbar">
   <h1>3D 模型</h1>
   <div class="meta" id="meta"></div>
+  <button class="hbtn" id="btnSaves" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3"/><path d="M8 21v-7h8v7"/></svg><span class="lg">模型存檔</span><span class="sm">存檔</span></button>
   <button class="hbtn" id="btnHelp" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span class="lg">操作說明</span><span class="sm">說明</span></button>
   <button class="hbtn" id="btnShot" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="lg">下載圖片</span><span class="sm">下載</span></button>
 </header>
@@ -181,6 +197,11 @@ button,input{font-family:inherit}
         <li>表面：預設貼 2D 平台目前的地圖；也可以改貼主網頁的底圖（通用電子地圖、正射影像、經建版地形圖…），要連網載入。</li>
         <li>分層設色、光影（預設關閉）、比例尺（預設開啟，畫在靠近你的那一側模型邊緣外）。</li>
       </ul>
+      <h3>模型存檔</h3>
+      <ul>
+        <li>按上方「模型存檔」可以存下目前的模型，日後再載入。存檔和主網頁的存檔放在一起：登入時存在你的帳號（換電腦也能載入）。</li>
+        <li>存檔、載入要由主網頁處理，主網頁要開著。</li>
+      </ul>
       <h3>查高度</h3>
       <ul>
         <li>點一下地面：顯示海拔，右上角的平面圖也會標出同一點；點平面圖也會在 3D 上標出。</li>
@@ -188,6 +209,19 @@ button,input{font-family:inherit}
       </ul>
       <p class="note">高度由這個範圍的首曲線（每 10 m 一條）推算，等高線之間是內插估計的，只適合教學使用。<br>資料來源：內政部國土測繪中心 1/25,000 經建版地形圖。</p>
       <div class="actions"><button class="go" id="helpClose" type="button">知道了</button></div>
+    </div>
+  </div>
+  <div class="overlay" id="saveDlg" hidden>
+    <div class="dialog card" role="dialog" aria-modal="true" aria-labelledby="svTitle">
+      <h2 id="svTitle">模型存檔</h2>
+      <p class="sv-where" id="svWhere"></p>
+      <h3>存下目前的模型</h3>
+      <div class="sv-row"><input id="svName" maxlength="100" placeholder="輸入檔名" aria-label="存檔名稱"><button class="go" id="svSave" type="button" disabled>儲存</button></div>
+      <p class="note">存的是生成方式（範圍、比例尺、圖層、註記）和目前的視角、高度倍率、表面與勾選項目，不是模型本身；載入時由主網頁重新生成，約需數秒。這些存檔也會出現在主網頁的存檔選單（標示［3D］），一樣可以輸出成 .json。</p>
+      <h3>載入</h3>
+      <ul class="sv-list" id="svList"></ul>
+      <p class="sv-msg" id="svMsg" role="status"></p>
+      <div class="actions"><button class="go" id="svClose" type="button">關閉</button></div>
     </div>
   </div>
   <div class="overlay" id="msg" hidden>
@@ -1059,7 +1093,7 @@ async function loadModel(isUpdate) {
   $('#surface').value = 'map';
   const d = new Date(m.created);
   const when = isNaN(d) ? '' : `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  $('#meta').textContent = [m.title || '（未指定縣市）', `範圍約 ${(g.Wm / 1000).toFixed(1)} × ${(g.Dm / 1000).toFixed(1)} 公里`,
+  $('#meta').textContent = [m.from && m.from.name ? `存檔「${m.from.name}」` : '', m.title || '（未指定縣市）', `範圍約 ${(g.Wm / 1000).toFixed(1)} × ${(g.Dm / 1000).toFixed(1)} 公里`,
     `海拔約 ${Math.round(m.min)}～${Math.round(m.max)} m`, when && `建立於 ${when}`].filter(Boolean).join('｜');
   document.title = `3D 模型${m.title ? '：' + m.title : ''}｜灰階經建地形圖產生器`;
   const st = m.stats || {};
@@ -1067,19 +1101,147 @@ async function loadModel(isUpdate) {
   updateAttrib();
   for (const id of ['#panel', '#inset', '#compass', '#attrib']) $(id).hidden = false;
   if (!hadModel && window.innerWidth <= 640) { $('#panel').classList.add('min'); $('#btnFold').textContent = '展開'; $('#btnFold').setAttribute('aria-expanded', 'false'); }
-  $('#msg').hidden = true; $('#loading').hidden = true; $('#btnShot').disabled = false;
+  $('#msg').hidden = true; $('#loading').hidden = true; $('#btnShot').disabled = false; $('#btnSaves').disabled = false;
   resetView();
-  if (wantSurface !== 'map') setSurface(wantSurface);          // 換了模型：照原本選的底圖重新載入
-  if (hadModel) toast('已換成剛生成的 3D 模型');
+  if (m.view) applyView(m.view);                               // 3D 模型存檔：套用存檔時的視角與選項
+  else if (wantSurface !== 'map') setSurface(wantSurface);     // 換了模型：照原本選的底圖重新載入
+  if (hadModel) toast(m.from ? `已載入存檔「${m.from.name}」` : '已換成剛生成的 3D 模型');
   else { let seen = false; try { seen = !!localStorage.getItem(HELP_KEY); } catch (e) { /* */ } if (!seen) openHelp(); }
 }
 cv.addEventListener('webglcontextlost', e => { e.preventDefault(); showMsg('3D 顯示中斷', '<p>瀏覽器暫停了 3D 繪圖（可能是記憶體不足）。請重新整理這一頁。</p>', '<button class="go" type="button" onclick="location.reload()">重新整理</button>'); });
 // 主網頁生成新模型時通知這一頁；不支援的瀏覽器，回到這一頁時再檢查
 let loadChain = Promise.resolve();
 const queueLoad = isUpdate => { loadChain = loadChain.then(() => loadModel(isUpdate)).catch(err => { console.error(err); showMsg('無法讀取模型', `<p>${err.message}</p>`); }); };
-try { const bc = new BroadcastChannel(CHANNEL); bc.onmessage = ev => { if (ev.data && ev.data.type === 'model') queueLoad(true); }; } catch (e) { /* */ }
+let chan = null;
+const pongs = new Map(), waits = new Map();
+function onChan(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.type === 'model') { queueLoad(true); return; }
+  if (d.type === 'm3-pong') { const a = pongs.get(d.rid); if (a) a.push(d); return; }
+  if (/^m3-(list|save|load)-r$/.test(d.type)) { const w = waits.get(d.rid); if (w && d.tab === w.tab) { waits.delete(d.rid); w.resolve(d); } }
+}
+try { chan = new BroadcastChannel(CHANNEL); chan.onmessage = ev => onChan(ev.data); } catch (e) { /* 舊瀏覽器 */ }
+// 在 3D 分頁操作也算使用中：通知主網頁，登入才不會因閒置而登出
+let aliveAt = 0;
+for (const t of ['pointerdown', 'wheel', 'keydown']) addEventListener(t, () => {
+  const n = Date.now();
+  if (chan && n - aliveAt > 30000) { aliveAt = n; try { chan.postMessage({ type: 'm3-alive' }); } catch (e) { /* */ } }
+}, { capture: true, passive: true });
+
+/* ---------- 模型存檔：存生成方式＋目前的視角與選項；存檔、載入都由主網頁代辦（主網頁有登入狀態與圖資） ---------- */
+let mainTab = null;
+const newRid = () => Math.random().toString(36).slice(2, 10);
+const pad2 = n => String(n).padStart(2, '0');
+function fmtTime(iso) { const d = new Date(iso); return isNaN(d) ? '' : `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+async function findMain() {
+  if (!chan) return null;
+  const id = newRid(), got = [];
+  pongs.set(id, got);
+  chan.postMessage({ type: 'm3-ping', rid: id });
+  await new Promise(r => setTimeout(r, 600));
+  pongs.delete(id);
+  got.sort((a, b) => (Number(b.ok) - Number(a.ok)) || ((b.active || 0) - (a.active || 0)));   // 有登入、最近有人操作的主網頁優先
+  return got[0] || null;
+}
+function askMain(type, body, ms) {
+  return new Promise(res => {
+    const id = newRid(), tab = mainTab && mainTab.tab;
+    const timer = setTimeout(() => { waits.delete(id); res(null); }, ms);
+    waits.set(id, { tab, resolve: d => { clearTimeout(timer); res(d); } });
+    chan.postMessage({ type, rid: id, to: tab, ...body });
+  });
+}
+function currentView() {
+  return { cam: { tx: cam.tx, tz: cam.tz, dist: cam.dist, yaw: cam.yaw, pitch: cam.pitch, sx: cam.sx, sy: cam.sy },
+    ex: opt.ex, surface: opt.surface, tint: opt.tint, light: opt.light, scale: opt.scale, title: model.title || '' };
+}
+function applyView(v) {
+  if (!v || typeof v !== 'object') return;
+  if (Number.isFinite(+v.ex)) opt.ex = clamp(Math.round(+v.ex * 10) / 10, 1, 3);
+  opt.tint = !!v.tint; opt.light = !!v.light; opt.scale = v.scale !== false;
+  $('#ex').value = String(opt.ex); $('#exOut').textContent = '×' + opt.ex;
+  $('#tint').checked = opt.tint; $('#light').checked = opt.light; $('#scale').checked = opt.scale;
+  const c = v.cam || {};
+  for (const k of ['tx', 'tz', 'dist', 'yaw', 'pitch', 'sx', 'sy']) if (Number.isFinite(c[k])) cam[k] = c[k];
+  clampCam(); requestRender();
+  if (v.surface && v.surface !== 'map' && SURFACES[v.surface]) setSurface(v.surface);
+}
+const svMsg = (t, err) => { const el = $('#svMsg'); el.textContent = t || ''; el.classList.toggle('err', !!err); };
+const canSave = () => !!(model && model.recipe && mainTab && mainTab.ok);
+function svBusy(b) { $('#svSave').disabled = b || !canSave(); for (const x of $('#svList').querySelectorAll('button')) x.disabled = b; }
+function defaultSaveName() {
+  if (model.from && model.from.name) return model.from.name;
+  const d = new Date();
+  return `${model.title ? model.title + ' ' : ''}3D 模型 ${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+async function openSaveDlg() {
+  if (!model) return;
+  $('#saveDlg').hidden = false;
+  $('#svName').value = defaultSaveName();
+  $('#svList').innerHTML = ''; svMsg('');
+  $('#svWhere').textContent = '正在聯絡主網頁…'; $('#svSave').disabled = true;
+  mainTab = await findMain();
+  if ($('#saveDlg').hidden) return;
+  if (!mainTab) {
+    $('#svWhere').innerHTML = '找不到開著的主網頁。存檔與載入要由主網頁（灰階經建地形圖產生器）處理：請先<a href="./" target="_blank" rel="opener">開啟主網頁</a>並登入，再回到這裡重新按「模型存檔」。';
+    return;
+  }
+  if (!mainTab.ok) { $('#svWhere').textContent = mainTab.msg || '主網頁目前無法存檔'; return; }
+  $('#svWhere').textContent = mainTab.cloud ? `存在帳號 ${mainTab.email}（雲端存檔，換電腦登入也能載入）` : '存在這台電腦的瀏覽器（主網頁沒有使用教師登入）';
+  if (!model.recipe) svMsg('這個模型是舊版網頁做的，沒有生成方式的紀錄：請在主網頁重新生成一次，才能存檔。', true);
+  $('#svSave').disabled = !canSave();
+  $('#svName').focus(); $('#svName').select();
+  await refreshSvList();
+}
+async function refreshSvList() {
+  const ul = $('#svList');
+  ul.innerHTML = '<li class="empty">讀取中…</li>';
+  const r = await askMain('m3-list', {}, 20000);
+  ul.innerHTML = '';
+  if (!r || !r.ok) { ul.innerHTML = '<li class="empty">無法讀取存檔</li>'; svMsg(r ? r.msg : '主網頁沒有回應，請確認主網頁還開著', true); return; }
+  if (!r.items.length) { ul.innerHTML = '<li class="empty">還沒有 3D 模型存檔</li>'; return; }
+  for (const it of r.items) {
+    const li = document.createElement('li');
+    li.innerHTML = '<div class="nm"><b></b><span></span></div><button class="sv-btn" type="button">載入</button>';
+    li.querySelector('b').textContent = it.name;
+    li.querySelector('span').textContent = fmtTime(it.savedAt);
+    li.querySelector('button').addEventListener('click', () => loadSaved(it));
+    ul.appendChild(li);
+  }
+}
+async function saveModel(overwrite) {
+  const name = $('#svName').value.trim();
+  if (!name) { svMsg('請輸入檔名', true); $('#svName').focus(); return; }
+  if (!canSave()) return;
+  svBusy(true); svMsg('正在存檔…');
+  const slow = setTimeout(() => svMsg('等候主網頁回應…（如果主網頁要求重新登入，請切過去登入，登入後會自動完成）'), 6000);
+  const r = await askMain('m3-save', { name, recipe: model.recipe, m3: currentView(), overwrite: !!overwrite }, 180000);
+  clearTimeout(slow); svBusy(false);
+  if (!r) { svMsg('主網頁沒有回應，請確認主網頁還開著', true); return; }
+  if (r.exists) {
+    if (confirm(`已有名為「${name}」的${r.is3d ? ' 3D 模型' : ''}存檔（${fmtTime(r.savedAt)}）。\n確定要用目前的模型覆蓋它嗎？`)) { await saveModel(true); return; }
+    svMsg('沒有存檔：請換一個檔名'); return;
+  }
+  svMsg(r.msg || (r.ok ? '已存檔' : '存檔失敗'), !r.ok);
+  if (r.ok) refreshSvList();
+}
+async function loadSaved(it) {
+  if (!confirm(`載入「${it.name}」：主網頁會換成這個存檔的範圍、圖層與註記（主網頁上還沒存檔的編輯會被取代），再重新生成 3D 模型。\n確定要載入嗎？`)) return;
+  svBusy(true); svMsg(`主網頁正在依「${it.name}」重新生成 3D 模型…`);
+  const r = await askMain('m3-load', { id: it.id }, 240000);
+  svBusy(false);
+  if (!r) { svMsg('主網頁沒有回應，請確認主網頁還開著', true); return; }
+  if (!r.ok) { svMsg(r.msg || '載入失敗', true); return; }
+  $('#saveDlg').hidden = true;                                   // 新模型會由主網頁的通知帶進來
+}
+$('#btnSaves').addEventListener('click', openSaveDlg);
+$('#svSave').addEventListener('click', () => saveModel(false));
+$('#svName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!$('#svSave').disabled) saveModel(false); } });
+$('#svClose').addEventListener('click', () => { $('#saveDlg').hidden = true; cv.focus({ preventScroll: true }); });
+$('#saveDlg').addEventListener('click', e => { if (e.target.id === 'saveDlg') $('#saveDlg').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#saveDlg').hidden) $('#saveDlg').hidden = true; });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') queueLoad(true); });
-window.__m3 = { cam, opt, get model() { return model; }, get geo() { return geo; }, get scaleBar() { return lastSB; }, surfCache, pickGround, project, heightAt, tm2Of, setProbe, render, get VP() { return VP; } };
+window.__m3 = { cam, opt, currentView, get model() { return model; }, get geo() { return geo; }, get scaleBar() { return lastSB; }, surfCache, pickGround, project, heightAt, tm2Of, setProbe, render, get VP() { return VP; } };
 queueLoad(false);
 </script>
 </body>
