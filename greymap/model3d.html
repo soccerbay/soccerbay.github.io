@@ -938,7 +938,7 @@ cv.addEventListener('pointerdown', e => {
   cv.focus({ preventScroll: true });
   const rot = e.pointerType === 'mouse' && (e.button === 2 || e.shiftKey || e.ctrlKey || e.altKey);
   ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, rot });
-  tap = ptrs.size === 1 && (e.pointerType !== 'mouse' || e.button === 0) ? { x: e.clientX, y: e.clientY, t: performance.now() } : null;
+  tap = ptrs.size === 1 && (e.pointerType !== 'mouse' || e.button === 0) ? { x: e.clientX, y: e.clientY, t: e.timeStamp || performance.now() } : null;   // 用事件發生的時間，畫面忙碌時點兩下才判斷得準
   e.preventDefault();
 });
 cv.addEventListener('pointermove', e => {
@@ -963,8 +963,8 @@ cv.addEventListener('pointermove', e => {
 function endPointer(e, cancelled) {
   if (!ptrs.has(e.pointerId)) return;
   ptrs.delete(e.pointerId);
-  if (!cancelled && tap && !ptrs.size && performance.now() - tap.t < 450) {
-    const now = performance.now();
+  const now = e.timeStamp || performance.now();
+  if (!cancelled && tap && !ptrs.size && now - tap.t < 450) {
     if (lastTap && now - lastTap.t < 450 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) { lastTap = null; resetView(); }
     else {
       lastTap = { x: e.clientX, y: e.clientY, t: now };
@@ -1059,7 +1059,7 @@ $('#btnShot').addEventListener('click', () => {
  * 載入模型
  * ============================================================ */
 const NO_MODEL_HTML = '<p>這個瀏覽器還沒有 3D 模型。請回到「灰階經建地形圖產生器」：</p>'
-  + '<ol><li>把地圖放大到 Zoom 14 以上，調整好範圍。</li><li>勾選要貼在模型表面的圖層。</li><li>按「確定範圍」，再按「生成3D模型」。</li></ol>'
+  + '<ol><li>把地圖放大到 Zoom 13.5 以上（只能整數縮放的版本是 Zoom 14），調整好範圍。</li><li>勾選要貼在模型表面的圖層。</li><li>按「確定範圍」，再按「生成3D模型」。</li></ol>'
   + '<p class="note">完成後這一頁會自動顯示新的模型。模型只存在這台電腦的這個瀏覽器裡。</p>';
 let loadedStamp = null;
 async function loadModel(isUpdate) {

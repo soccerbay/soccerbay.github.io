@@ -411,7 +411,7 @@ a.hbtn{text-decoration:none}
     </div>
     <div class="dt-row dt-actions" role="group" aria-label="確定範圍與輸出">
       <button class="abtn confirm" type="button" id="btnConfirm" aria-pressed="false">確定範圍</button>
-      <button class="abtn d3" type="button" id="btn3D" aria-disabled="true" title="請先按「確定範圍」（Zoom 14 以上）">生成3D模型</button>
+      <button class="abtn d3" type="button" id="btn3D" aria-disabled="true" title="請先按「確定範圍」">生成3D模型</button>
       <button class="abtn go" type="button" id="btnExport" title="輸出 A4、300 dpi 黑白 PNG（不含底圖）">輸出圖檔</button>
     </div>
     <div class="dt-row dt-save" role="group" aria-label="載入或刪除存檔">
@@ -523,12 +523,12 @@ const CONFIG = {
   // 也可填分割圖磚的 index.json；留空則等待使用者載入本機檔
   PMTILES_URL: '',
   // 教師登入：填了 Worker 網址，就改由 Cloudflare Worker 一次一張地提供圖磚，開啟網頁時要先以 email 和通關碼登入（不再使用 PMTILES_URL）
-  TILE_API: '',                           // 例：'https://greymap-tiles.xxxx.workers.dev'
-  REGISTER_FORM_URL: '',                  // 申請通關碼的 Google 表單網址
+  TILE_API: 'https://greymap-tiles.soccerbay.workers.dev',
+  REGISTER_FORM_URL: 'https://forms.gle/uWQYVe4aB4HMrJJK9',   // 申請通關碼的 Google 表單網址
   MAIL_SENDER: 't170966@gs.hs.ntnu.edu.tw',   // 通關碼信件的寄件者（提醒老師檢查垃圾郵件匣）
   IDLE_LOGOUT_MIN: 60,                    // 閒置多少分鐘自動登出（請與 Worker 的 SESSION_IDLE_MIN 相同）
   // 生成 3D 模型：Zoom 下限、DEM 解析度（以 A4 輸出地圖框計算的 dpi）、使用的等高距
-  MODEL3D: { minZoom: 13.5, dpi: 50, stepM: 10, viewer: 'model3d.html' },
+  MODEL3D: { minZoom: 13.5, dpi: 50, stepM: 10, viewer: 'model3d.html' },   // 只能整數縮放的版本，實際是 Zoom 14 起
   MAP_MIN_ZOOM: 7,
   MAP_MAX_ZOOM: 17,                       // 16、17 級以 15 級圖磚放大顯示（向量不會模糊）
   ZOOM_SNAP: 0,                           // 0 = 無段式縮放（可停在 14.37 這類小數層級）；1 = 只停在整數層級（舊版行為）
@@ -3542,7 +3542,8 @@ $('#btnExport').addEventListener('click', async () => {
 });
 
 /* ---------- 生成 3D 模型：以確定的範圍、首曲線（10 m）算出 DEM，表面貼上地圖；存在這個瀏覽器，另開分頁檢視 ---------- */
-const M3 = CONFIG.MODEL3D || { minZoom: 14, dpi: 50, stepM: 10, viewer: 'model3d.html' };
+const M3 = CONFIG.MODEL3D || { minZoom: 13.5, dpi: 50, stepM: 10, viewer: 'model3d.html' };
+const M3_MIN_TXT = String(CONFIG.ZOOM_SNAP === 0 ? M3.minZoom : Math.ceil(M3.minZoom - 1e-9));   // 畫面上顯示的 Zoom 下限（整數縮放時取整數）
 const M3_DB = 'gray-topo-3d', M3_STORE = 'models', M3_KEY = 'latest';
 let has3D = false;
 function m3db() {
@@ -3571,8 +3572,8 @@ async function m3exists() {
 }
 function update3DUI() {
   const b = $('#btn3D'), z = map.getZoom();
-  const why = !state.locked ? `請先按「確定範圍」（Zoom ${M3.minZoom} 以上）`
-    : z < M3.minZoom - 1e-9 ? `3D 模型需要 Zoom ${M3.minZoom} 以上：請按「解除範圍」，放大後再確定範圍`
+  const why = !state.locked ? `請先按「確定範圍」（Zoom ${M3_MIN_TXT} 以上）`
+    : z < M3.minZoom - 1e-9 ? `3D 模型需要 Zoom ${M3_MIN_TXT} 以上：請按「解除範圍」，放大後再確定範圍`
     : !state.store ? '尚未載入圖資' : '';
   b.setAttribute('aria-disabled', String(!!why));
   b.title = why || `以這個範圍的首曲線（${M3.stepM} m）計算地形，表面貼上目前的地圖`;
@@ -3584,7 +3585,7 @@ function update3DLink() {
   a.title = has3D ? '在新分頁檢視最近一次生成的 3D 模型' : '還沒有 3D 模型：請先按「確定範圍」，再按「生成3D模型」';
 }
 $('#btnView3D').addEventListener('click', e => {
-  if (!has3D) { e.preventDefault(); toast(`還沒有 3D 模型：請放大到 Zoom ${M3.minZoom} 以上，按「確定範圍」後再按「生成3D模型」。`, 5000); }
+  if (!has3D) { e.preventDefault(); toast(`還沒有 3D 模型：請放大到 Zoom ${M3_MIN_TXT} 以上，按「確定範圍」後再按「生成3D模型」。`, 5000); }
 });
 $('#btn3D').addEventListener('click', () => {
   const why = $('#btn3D').dataset.why;
@@ -3905,7 +3906,7 @@ btnLoadSave.addEventListener('click', async () => {
 });
 /** 3D 模型存檔：地圖已還原後，依存檔重新生成 3D 模型（3D 分頁會套用存檔時的視角與選項） */
 async function loadModelSave(s) {
-  if (map.getZoom() < M3.minZoom - 1e-9) return { ok: false, msg: `存檔的比例尺不到 Zoom ${M3.minZoom}，無法生成 3D 模型` };
+  if (map.getZoom() < M3.minZoom - 1e-9) return { ok: false, msg: `存檔的比例尺不到 Zoom ${M3_MIN_TXT}，無法生成 3D 模型` };
   await new Promise(r => setTimeout(r, 50));
   return build3D({ view: s.m3, from: { id: s.id, name: s.name } });
 }
@@ -4390,7 +4391,7 @@ const TOUR_STEPS = [
     text: ['點選「輸出存檔」即可把所有存檔打包下載。',
            '點選「載入存檔」可把其他電腦輸出的存檔載入此處，繼續編修。'] },
   { sec: '10. 3D 模型', title: '生成與檢視 3D 模型', target: () => [$('#btn3D'), $('#btnView3D')],
-    text: ['放大到 Zoom 14 以上並按「確定範圍」後，點選「生成3D模型」，會以範圍內的首曲線計算地形高度，表面貼上目前的地圖。',
+    text: [`放大到 Zoom ${M3_MIN_TXT} 以上並按「確定範圍」後，點選「生成3D模型」，會以範圍內的首曲線計算地形高度，表面貼上目前的地圖。`,
            '點選上方「檢視3D模型」，會在新分頁開啟 3D 模型，可以旋轉、縮放、調整垂直誇張，點地面可查海拔。'] },
 ];
 const tour = { i: 0, open: false };
