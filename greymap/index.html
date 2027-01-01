@@ -165,6 +165,15 @@ body.anno-clean .anno-box .ah{display:none}
 .legend #legendTitle[contenteditable="true"],.legend .lg-label[contenteditable="true"]{background:#fffbe6;outline:1px solid #e0c060;cursor:text;user-select:text}
 .drawer-top{flex:none;display:grid;gap:8px;padding:10px 12px 12px;background:#f7f9fb;border-bottom:2px solid var(--rule);font-size:15px}
 .dt-row{display:flex;align-items:center;gap:8px}
+/* 「地圖設定與存檔」收合 */
+.dt-fold{display:flex;align-items:center;gap:8px;width:100%;min-height:28px;margin:-4px 0 -2px;padding:2px 4px;border:0;border-radius:4px;background:none;color:#17324a;font:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer}
+.dt-fold:hover{background:var(--survey-soft)}
+.dt-fold .dt-fold-sum{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;font-size:13px;color:var(--muted)}
+.dt-fold .dt-chev{flex:none;font-size:12px;color:var(--muted);transition:transform .15s}
+.drawer-top.folded .dt-fold .dt-chev{transform:rotate(-90deg)}
+.dt-fold-body{display:contents}
+.drawer-top.folded .dt-fold-body > *{display:none !important}
+.drawer-top.folded.is-locked .dt-fold-body > .keep-locked{display:flex !important}
 .dt-row > label{white-space:nowrap}
 .dt-row select{flex:1;min-width:0;height:32px;padding:0 6px;border:1px solid #9fb0bf;border-radius:4px;background:#fff;color:var(--ink);font:inherit;cursor:pointer}
 .drawer-top .zoombox input{flex:1;min-width:70px;width:auto;accent-color:var(--survey)}
@@ -379,6 +388,10 @@ a.hbtn{text-decoration:none}
 <aside class="drawer" id="drawer" aria-label="圖層選單">
   <button class="drawer-tab" id="drawerTab" type="button" aria-expanded="true" aria-label="圖層選單"><span>圖</span><span>層</span><span>選</span><span>單</span></button>
   <div class="drawer-top" id="drawerTop">
+    <button type="button" class="dt-fold" id="dtFold" aria-expanded="true" aria-controls="dtFoldBody dtFoldBody2" title="收合或展開「地圖設定與存檔」；螢幕不夠高時收起，下方的圖層清單會比較長">
+      <span>地圖設定與存檔</span><span class="dt-fold-sum" id="dtFoldSum"></span><span class="dt-chev" aria-hidden="true">▼</span>
+    </button>
+    <div class="dt-fold-body" id="dtFoldBody">
     <div class="dt-row">
       <label for="baseSelect">底圖</label>
       <select id="baseSelect" aria-label="切換底圖">
@@ -409,22 +422,25 @@ a.hbtn{text-decoration:none}
       <button class="sbtn" type="button" id="btnInspect" aria-pressed="false" title="點地圖上的圖徵，顯示屬性欄位與代碼">查詢屬性</button>
       <button class="sbtn" type="button" id="btnResetGray" title="把所有圖層的灰階恢復為預設值">灰階恢復預設</button>
     </div>
+    </div>
     <div class="dt-row dt-actions" role="group" aria-label="確定範圍與輸出">
       <button class="abtn confirm" type="button" id="btnConfirm" aria-pressed="false">確定範圍</button>
       <button class="abtn d3" type="button" id="btn3D" aria-disabled="true" title="請先按「確定範圍」">生成3D模型</button>
       <button class="abtn go" type="button" id="btnExport" title="輸出 A4、300 dpi 黑白 PNG（不含底圖）">輸出圖檔</button>
     </div>
+    <div class="dt-fold-body" id="dtFoldBody2">
     <div class="dt-row dt-save" role="group" aria-label="載入或刪除存檔">
       <label for="saveSel">載入</label>
       <select id="saveSel" aria-label="選取存檔"><option value="">（沒有存檔）</option></select>
       <button class="svbtn" type="button" id="btnLoadSave" aria-disabled="true" title="載入選取的存檔">載入</button>
       <button class="svbtn" type="button" id="btnDelSave" aria-disabled="true" title="刪除選取的存檔">刪除</button>
     </div>
-    <div class="dt-row dt-save" role="group" aria-label="儲存目前的成果">
+    <div class="dt-row dt-save keep-locked" role="group" aria-label="儲存目前的成果">
       <label for="saveName">存檔</label>
       <input type="text" id="saveName" maxlength="40" autocomplete="off" placeholder="輸入檔名" aria-label="存檔的檔名">
       <button class="svbtn" type="button" id="btnSave" aria-disabled="true" title="請先按「確定範圍」">儲存</button>
       <button class="svbtn" type="button" id="btnSaveAs" aria-disabled="true" title="請先按「確定範圍」">另存</button>
+    </div>
     </div>
     <div class="dt-cloud" id="cloudAsk" hidden role="group" aria-label="上傳這台電腦的存檔">
       <span id="cloudAskText"></span>
@@ -533,6 +549,7 @@ const CONFIG = {
   MAP_MAX_ZOOM: 17,                       // 16、17 級以 15 級圖磚放大顯示（向量不會模糊）
   ZOOM_SNAP: 0,                           // 0 = 無段式縮放（可停在 14.37 這類小數層級）；1 = 只停在整數層級（舊版行為）
   ZOOM_STEP: 0.25,                        // 鍵盤 +/－ 與雙擊每次縮放的層級；滾輪與雙指縮放為連續的
+  WHEEL_STEP: 0.25,                       // 滑鼠滾輪每轉一格縮放的層級（Windows、Mac 相同）；觸控板依移動量連續縮放
   START_VIEW: { lat: 23.72, lng: 120.95, zoom: 8 },
   RADAR: { lat: 24.4975, lng: 121.0707, halfSizeM: 6000 },    // 樂山（鹿場大山北峰附近），往東西南北各 6 公里（12×12 = 144 km²）
   GRID_STEP_M: 1000,
@@ -2191,6 +2208,7 @@ const map = L.map(mapEl, {
   zoomControl: false, minZoom: CONFIG.MAP_MIN_ZOOM, maxZoom: CONFIG.MAP_MAX_ZOOM,
   zoomSnap: CONFIG.ZOOM_SNAP, zoomDelta: CONFIG.ZOOM_SNAP ? 1 : CONFIG.ZOOM_STEP,
   wheelPxPerZoomLevel: CONFIG.ZOOM_SNAP ? 90 : 120, wheelDebounceTime: CONFIG.ZOOM_SNAP ? 40 : 20,
+  scrollWheelZoom: false,                 // 改用下方的 wheelZoom：Leaflet 依捲動像素換算，Mac 的滑鼠滾輪一格只有約 4 px，幾乎不會動
   touchZoom: true, bounceAtZoomLimits: false, maxBounds: L.latLngBounds([18.0, 113.5], [29.0, 127.5]), maxBoundsViscosity: 0.6,
 }).fitBounds(TAIWAN_BOUNDS, { padding: [12, 12] });     // 每次開啟都顯示台灣全島
 map.attributionControl.setPrefix(false);
@@ -2214,6 +2232,65 @@ map.attributionControl.setPrefix(false);
     map.setZoomAround(pt, z, { animate: false });
   }, { passive: false });
   el.addEventListener('gestureend', e => { e.preventDefault(); if (z0 !== null) { z0 = null; map.fire('moveend'); } }, { passive: false });
+})();
+/*
+ * 滾輪縮放（取代 Leaflet 內建的 scrollWheelZoom）
+ * - 滑鼠滾輪：每轉一格固定縮放 CONFIG.WHEEL_STEP 層，以游標位置為中心。
+ *   各系統回報的量不同（Windows 約 100 px；Mac 的 Chrome、Safari 約 4 px，加速時是 4 的倍數；Firefox 以「行」計），這裡一律當成一格。
+ * - 觸控板的雙指捲動、雙指縮放：依移動量連續縮放（速度和原本相同）。
+ */
+const wheelZoom = (() => {
+  const el = map.getContainer(), B = L.Browser || {};
+  const MAC_NOTCH = 4.000244140625;                                     // macOS 上 Chrome、Safari 的滑鼠滾輪一格
+  const pxFactor = (B.win && B.chrome) ? 2 * (window.devicePixelRatio || 1) : B.gecko ? (window.devicePixelRatio || 1) : 1;
+  const ctl = { on: true, enable() { this.on = true; }, disable() { this.on = false; } };
+  let notches = 0, px = 0, pt = null, raf = 0, target = null, lastZoomAt = 0, asked = [];   // asked：滾輪要求過的層級
+  const notchOf = e => {                                                // 滑鼠滾輪：回傳格數（含方向）；觸控板：回傳 null
+    const d = e.deltaY;
+    if (!d) return 0;
+    if (e.deltaMode === 1) return Math.sign(d) * Math.max(1, Math.round(Math.abs(d) / 3));
+    if (e.deltaMode === 2) return Math.sign(d);
+    if (e.ctrlKey) return null;                                          // 觸控板的雙指縮放
+    const r = Math.abs(d) / MAC_NOTCH;
+    if (r >= 1 && Math.abs(r - Math.round(r)) < 1e-6) return Math.sign(d);
+    if (Math.abs(d) >= 50 && Number.isInteger(d) && !e.deltaX) return Math.sign(d);
+    return null;
+  };
+  const clampZ = z => Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), z));
+  function apply() {
+    raf = 0;
+    if (!ctl.on) { notches = 0; px = 0; return; }
+    const now = performance.now();
+    if (notches) {
+      const base = (target !== null && now - lastZoomAt < 350) ? target : map.getZoom();
+      target = clampZ(base - notches * (CONFIG.WHEEL_STEP || CONFIG.ZOOM_STEP || 0.25));
+      notches = 0; lastZoomAt = now;
+      if (Math.abs(target - map.getZoom()) > 1e-6) { asked.push(target); if (asked.length > 20) asked.shift(); map.setZoomAround(pt, target); }
+    } else if (px) {
+      const z = clampZ(map.getZoom() - px / pxFactor / 166);
+      px = 0; target = null; asked = [];
+      if (Math.abs(z - map.getZoom()) > 1e-6) map.setZoomAround(pt, z, { animate: false });
+    }
+  }
+  // Leaflet 在縮放動畫進行中會略過新的縮放：動畫結束後補到最後要的層級（快速連轉幾格時不會少算）
+  map.on('zoomend', () => {
+    if (target === null) return;
+    const z = map.getZoom();
+    // 停在滾輪要求過的某一層（表示沒有被滑桿、鍵盤等其他操作改過），才補到最後要的層級
+    if (!ctl.on || performance.now() - lastZoomAt > 800 || !asked.some(a => Math.abs(a - z) < 1e-6)) { target = null; asked = []; return; }
+    if (Math.abs(target - z) > 1e-6) requestAnimationFrame(() => { if (target !== null && Math.abs(target - map.getZoom()) > 1e-6) map.setZoomAround(pt, target); });
+    else asked = [];
+  });
+  el.addEventListener('wheel', e => {
+    if (!ctl.on) return;
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    pt = L.point(e.clientX - r.left, e.clientY - r.top);
+    const n = notchOf(e);
+    if (n === null) px += e.deltaY * (e.deltaMode === 1 ? 20 : 1); else notches += n;
+    if (!raf) raf = requestAnimationFrame(apply);
+  }, { passive: false });
+  return ctl;
 })();
 for (const [name, z] of [['vectorPane', 350], ['gridPane', 380], ['annoPane', 620], ['maskPane', 650], ['maskLabelPane', 660]]) {
   const p = map.createPane(name); p.style.zIndex = z;
@@ -2950,7 +3027,42 @@ async function viewTiles(onProgress) {
 
 /* ---------- 確定範圍 ---------- */
 const btnConfirm = $('#btnConfirm');
-const interactions = () => [map.dragging, map.scrollWheelZoom, map.doubleClickZoom, map.boxZoom, map.keyboard, map.touchZoom].filter(Boolean);
+const interactions = () => [map.dragging, wheelZoom, map.doubleClickZoom, map.boxZoom, map.keyboard, map.touchZoom].filter(Boolean);
+
+/*
+ * 上方的「地圖設定與存檔」可收合；「確定範圍／生成3D模型／輸出圖檔」一律顯示。
+ * - 螢幕高度不到 DT_SHORT_PX 時預設收起；按標題切換後記住（下次開啟沿用）。
+ * - 小螢幕按「確定範圍」後自動收起，讓註記區有空間；鎖定時「存檔」那一列仍顯示。解除範圍後回到原本的狀態。
+ * - 快速導覽進行中一律展開，才照得到裡面的控制項。
+ */
+var DT_FOLD_KEY = 'gray-topo-dtfold-v1', DT_SHORT_PX = 800;
+var dtFoldUser = null, dtFoldLock = false, dtFoldTour = false;        // 使用者選的（null＝依螢幕高度）、確定範圍時自動收起、導覽時展開
+try { const v = localStorage.getItem(DT_FOLD_KEY); if (v === '1' || v === '0') dtFoldUser = v === '1'; } catch (e) { /* 忽略 */ }
+function dtFolded() {
+  if (dtFoldTour) return false;
+  if (dtFoldLock) return true;
+  return dtFoldUser !== null ? dtFoldUser : window.innerHeight < DT_SHORT_PX;
+}
+function updateDtFold() {
+  const top = $('#drawerTop'), f = dtFolded();
+  if (!top) return;
+  top.classList.toggle('folded', f);
+  top.classList.toggle('is-locked', !!state.locked);
+  $('#dtFold').setAttribute('aria-expanded', String(!f));
+  const sel = $('#baseSelect'), base = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text : '';
+  $('#dtFoldSum').textContent = f ? `Zoom ${fmtZoom(Math.round(map.getZoom() * 100) / 100)}・${base}` : '';
+}
+$('#dtFold').addEventListener('click', () => {
+  const f = !dtFolded();
+  dtFoldLock = false; dtFoldUser = f;
+  try { localStorage.setItem(DT_FOLD_KEY, f ? '1' : '0'); } catch (e) { /* 忽略 */ }
+  updateDtFold();
+});
+map.on('zoomend', () => { if ($('#drawerTop').classList.contains('folded')) updateDtFold(); });
+$('#baseSelect').addEventListener('change', updateDtFold);
+window.addEventListener('resize', updateDtFold);
+updateDtFold();
+
 function lockRange() {
   state.locked = true;
   interactions().forEach(h => h.disable());
@@ -2967,6 +3079,8 @@ function lockRange() {
   toast('範圍已鎖定。可在「4. 註記」加入文字，調整完成後按「輸出圖檔」。');
   updateSaveUI();
   update3DUI();
+  if (window.innerHeight < DT_SHORT_PX && dtFoldUser !== false) dtFoldLock = true;   // 小螢幕：收起上方，讓註記區有空間
+  updateDtFold();
 }
 function unlockRange() {
   state.locked = false;
@@ -2979,6 +3093,8 @@ function unlockRange() {
   requestVectorRedraw(true);
   updateSaveUI();
   update3DUI();
+  dtFoldLock = false;
+  updateDtFold();
 }
 btnConfirm.addEventListener('click', () => (state.locked ? unlockRange() : lockRange()));
 
@@ -4352,50 +4468,48 @@ const TOUR_KEY = 'gray-topo-tour';
 const TOUR_VIDEO_DIR = 'tour/';
 const dtRow = sel => () => { const el = $(sel); return el && (el.closest('.dt-row') || el); };
 const TOUR_STEPS = [
-  { sec: '', title: '歡迎使用灰階經建地形圖產生器',
+  { sec: '歡迎', title: '歡迎使用灰階經建地形圖產生器',
     text: ['這是一個可供老師自由挑選 1/25000 經建版地形圖中的圖層，並生成可用油印機印製的黑白地形圖產生器，希望可以有效解決教學或命題時地圖不清楚的問題。'] },
-  { sec: '', title: '底圖', target: dtRow('#baseSelect'),
-    text: ['此選單可以任選一個地圖做為底圖，也可完全關閉。'] },
-  { sec: '', title: '縮放', target: dtRow('#zoomSlider'),
+  { sec: '1. 底圖與地圖操作', title: '底圖', target: dtRow('#baseSelect'),
+    text: ['此選單可以任選一個地圖做為底圖，也可完全關閉。',
+           '螢幕比較矮時（例如 1024×768），上方這一區會收合成「地圖設定與存檔」一行，按一下即可展開；「確定範圍」「生成3D模型」「輸出圖檔」一律顯示。'] },
+  { sec: '1. 底圖與地圖操作', title: '縮放', target: dtRow('#zoomSlider'),
     text: ['縮放滑桿和滑鼠滾輪都可以調整地圖比例尺。'] },
-  { sec: '', title: '捷徑', target: dtRow('#btnTaiwan'),
+  { sec: '1. 底圖與地圖操作', title: '捷徑', target: dtRow('#btnTaiwan'),
     text: ['用選單快速聚焦地圖至行政區，也可一鍵回到全台。'] },
-  { sec: '', title: 'A4 橫式 / 直式', target: () => $('.drawer-top .a4btns'),
+  { sec: '1. 底圖與地圖操作', title: 'A4 橫式／直式', target: () => $('.drawer-top .a4btns'),
     text: ['可把地圖版型調整為橫式或直式。'] },
-  { sec: '', title: '調整地圖大小', target: () => $('#mapWrap .rh-se'), pad: 14,
+  { sec: '1. 底圖與地圖操作', title: '調整地圖大小', target: () => $('#mapWrap .rh-se'), pad: 14,
     text: ['滑鼠拖曳地圖右下角或右側可調整地圖寬度或高度。'] },
-  { sec: '', title: '新增圖資、刪除點位、調整灰階', target: () => $('.sec[data-group="point"]'), video: 'tour1.mp4',
+  { sec: '2. 建物符號', title: '新增圖資、刪除點位、調整灰階', target: () => $('.sec[data-group="point"]'), video: 'tour1.mp4',
     text: ['勾選任何需要的資料，該圖層即顯示在地圖上。',
            '勾選建物符號和交通設施，會預先出現點位名稱，若不需要該地點，請按右上角 × 刪除，刪除的點可回復。',
            '所有圖層都有獨立的灰階滑桿可以調整灰階值。'] },
-  { sec: '', title: '確定範圍', target: () => $('#btnConfirm'),
-    text: ['整張地圖準備就緒後，點選「確定範圍」，進入註記模式。'] },
-  { sec: '', title: '註記模式', video: 'tour2.mp4',
-    text:['地圖上的文字方塊可以用滑鼠平移、旋轉、個別調整字體大小、加遮罩，雙擊可修改文字內容。',
-          '註記階段仍然可以直接刪除任何點位，也可以加入額外的點位和文字方塊。'] },
-  { sec: '', title: '各類註記與字級', video: 'tour3.mp4',
+  { sec: '3. 確定範圍與註記模式', title: '確定範圍與註記模式', target: () => $('#btnConfirm'), video: 'tour2.mp4',
+    text: ['整張地圖準備就緒後，點選「確定範圍」，進入註記模式。',
+           '建物和交通設施的文字可以用滑鼠平移、旋轉、加白底遮罩，雙擊可修改文字內容。',
+           '註記階段仍然可以直接刪除任何點位，也可以加入額外的點位和文字方塊。'] },
+  { sec: '4. 各類註記與字級', title: '各類註記與字級', video: 'tour3.mp4',
     text: ['地圖中可能有未顯示的隱藏註記，可切換是否顯示，若顯示會有字級滑桿可調整字體大小。'] },
-  { sec: '', title: '圖例', target: () => $('#legend'), video: 'tour4.mp4',
+  { sec: '5. 圖例', title: '圖例', target: () => $('#legend'), video: 'tour4.mp4',
     text: ['勾選的圖層會列入圖例中，雙擊文字方塊即可修改文字內容。',
            '拖曳 ⠿ 符號可以調整地圖中圖層呈現的順序。',
-           '點選右上角的四個方格，可調整圖例在地圖中的位置。',
            '若不需要圖例，把「輸出圖檔時附上圖例」取消即可。'] },
-  { sec: '', title: '字級滑桿', video: 'tour5.mp4',
+  { sec: '6. 字級滑桿', title: '字級滑桿', video: 'tour5.mp4',
     text: ['整張地圖的所有文字都有獨立的字級滑桿，方便微調各種註記的大小。'] },
-  { sec: '', title: '輸出圖檔', target: () => $('#btnExport'),
+  { sec: '7. 輸出圖檔', title: '輸出圖檔', target: () => $('#btnExport'),
     text: ['點選「輸出圖檔」，即可下載 300 dpi 的 .png 檔以供使用。'] },
-  { sec: '', title: '存檔和載入', target: () => [$('#btnConfirm'), ...document.querySelectorAll('#drawerTop .dt-save')],
+  { sec: '8. 存檔和載入', title: '存檔和載入', target: () => [$('#btnConfirm'), ...document.querySelectorAll('#drawerTop .dt-save')],
     text: ['點選「確定範圍」進入註記模式後，即可把目前的地圖設定儲存，以供日後載入。',
            '點選「儲存」可複寫目前的存檔，點選「另存」可儲存新版本存檔。',
            '點選「載入」可讀取已有的存檔，點選「刪除」可移除已有的存檔。',
            ...(AUTH_API ? ['登入後，存檔會存在你的帳號（綁定 email），在其他電腦登入也能載入。'] : [])] },
-  { sec: '', title: '帶得走的存檔', target: () => [$('#btnExportSaves'), $('#saveImport').closest('label')],
+  { sec: '9. 輸出/載入存檔', title: '帶得走的存檔', target: () => [$('#btnExportSaves'), $('#saveImport').closest('label')],
     text: ['點選「輸出存檔」即可把所有存檔打包下載。',
            '點選「載入存檔」可把其他電腦輸出的存檔載入此處，繼續編修。'] },
-  { sec: '', title: '生成 3D 模型', target: () => [$('#btn3D')],
-    text: ['放大到 Zoom 13.5 以上並按「確定範圍」後，點選「生成3D模型」，會以範圍內的首曲線計算地形高度，表面貼上目前的地圖。'] },
-  { sec: '', title: '檢視 3D 模型', target: () => [$('#btnView3D')],
-    text: ['點選上方「檢視3D模型」，會在新分頁開啟 3D 模型，可以旋轉、縮放、調整垂直誇張，點地面可查海拔高度。'] },
+  { sec: '10. 3D 模型', title: '生成與檢視 3D 模型', target: () => [$('#btn3D'), $('#btnView3D')],
+    text: [`放大到 Zoom ${M3_MIN_TXT} 以上並按「確定範圍」後，點選「生成3D模型」，會以範圍內的首曲線計算地形高度，表面貼上目前的地圖。`,
+           '點選上方「檢視3D模型」，會在新分頁開啟 3D 模型，可以旋轉、縮放、調整垂直誇張，點地面可查海拔。'] },
 ];
 const tour = { i: 0, open: false };
 function tourHidden() {
@@ -4481,6 +4595,7 @@ function renderTour() {
 }
 function openTour(start = 0) {
   tour.i = start; tour.open = true;
+  dtFoldTour = true; updateDtFold();                 // 導覽時展開上方，才照得到底圖、縮放等控制項
   $('#tourHide').checked = tourHidden();
   $('#tour').hidden = false;
   renderTour();
@@ -4491,6 +4606,7 @@ function closeTour() {
   setTourHidden($('#tourHide').checked);
   $('#tourBody').innerHTML = '';               // 停止播放影片
   $('#tour').hidden = true;
+  dtFoldTour = false; updateDtFold();
   $('#btnHelp').focus();
 }
 function tourGo(d) {
